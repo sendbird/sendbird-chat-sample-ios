@@ -104,6 +104,7 @@ struct ManageOperatorsView: View {
         }
         .onDisappear {
             SendbirdChat.removeChannelDelegate(forIdentifier: events.identifier)
+            events.onOperatorsUpdate = { }
         }
         .errorAlert($error)
     }
@@ -117,7 +118,6 @@ struct ManageOperatorsView: View {
             } else {
                 try await channel.addOperators(userIds: [member.userId])
             }
-            listID = UUID()
         } catch {
             self.error = error
         }
