@@ -42,8 +42,25 @@ class GroupChannelViewController: UIViewController {
     private let timestampStorage: TimestampStorage
     var showPinnedMessages:Bool = false{
         didSet{
+            if showPinnedMessages {
+                loadPinnedMessages()
+            }
             tableView.reloadData()
         }
+    }
+    
+    /// All pinned messages of the channel, loaded with a `PinnedMessageListQuery`.
+    /// They can be older than the messages loaded in the table.
+    private var pinnedMessages: [BaseMessage] = []
+    
+    /// The messages shown in the table: all messages, or only the pinned ones.
+    private var displayedMessages: [BaseMessage] {
+        showPinnedMessages ? pinnedMessages : messageListUseCase.messages
+    }
+    
+    /// Whether the message is pinned in the channel.
+    func isPinned(_ message: BaseMessage) -> Bool {
+        channel.pinnedMessageIds?.contains(message.messageId) ?? false
     }
     
     public private(set) lazy var messageListUseCase: GroupChannelMessageListUseCase = {
@@ -130,7 +147,7 @@ class GroupChannelViewController: UIViewController {
         let touchPoint = sender.location(in: tableView)
         guard let indexPath = tableView.indexPathForRow(at: touchPoint) else { return }
         
-        let message = messageListUseCase.messages[indexPath.row]
+        let message = displayedMessages[indexPath.row]
         
         handleLongPress(for: message)
     }
@@ -142,22 +159,12 @@ class GroupChannelViewController: UIViewController {
 extension GroupChannelViewController: UITableViewDataSource {
     
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        if showPinnedMessages {
-            return messageListUseCase.messages.filter({ channel.pinnedMessageIds?.contains($0.messageId) ?? true }).count
-        }else{
-            return messageListUseCase.messages.count
-        }
+        displayedMessages.count
     }
     
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        let messages:[BaseMessage]
-        if showPinnedMessages {
-            messages = messageListUseCase.messages.filter({channel.pinnedMessageIds?.contains($0.messageId) ?? true })
-        }else{
-            messages =  messageListUseCase.messages
-        }
-        let message = messages[indexPath.row]
-        let isPinned = channel.pinnedMessageIds?.contains(message.messageId) ?? false
+        let message = displayedMessages[indexPath.row]
+        let isPinned = isPinned(message)
         if let fileMessage = message as? FileMessage {
             let cell: PinFileCell = tableView.dequeueReusableCell(for: indexPath)
             cell.configure(with: fileMessage, isPinned: isPinned)
@@ -216,7 +223,11 @@ extension GroupChannelViewController: GroupChannelMessageListUseCaseDelegate {
     }
     
     func groupChannelMessageListUseCase(_ useCase: GroupChannelMessageListUseCase, didUpdateChannel channel: GroupChannel) {
+        // A pin or an unpin updates `pinnedMessageIds` of the channel, then the collection reports the channel update.
         title = channel.name
+        if showPinnedMessages {
+            loadPinnedMessages()
+        }
         tableView.reloadData()
     }
     
@@ -252,13 +263,13 @@ extension GroupChannelViewController: MessageInputViewDelegate {
 //MARK: -PinUnpinMessage
 
 extension GroupChannelViewController{
+    // The completion only reports the result of the request. `pinnedMessageIds` changes when
+    // the pin event arrives, and the message collection then calls `didUpdateChannel`.
     func pinMessage(messageId:Int64){
         channel.pinMessage(messageId: messageId, completionHandler: {[weak self] error in
             if let error = error {
                 self?.presentAlert(error: error)
-                return
             }
-            self?.tableView.reloadData()
         })
     }
     
@@ -266,9 +277,25 @@ extension GroupChannelViewController{
         channel.unpinMessage(messageId: messageId, completionHandler: {[weak self] error in
             if let error = error{
                 self?.presentAlert(error: error)
+            }
+        })
+    }
+    
+    /// Loads the pinned messages of the channel, newest message first.
+    func loadPinnedMessages() {
+        let query = channel.createPinnedMessageListQuery { params in
+            params.limit = 50
+        }
+        query?.loadNextPage { [weak self] pinnedMessages, error in
+            guard let self else { return }
+            if let error {
+                self.presentAlert(error: error)
                 return
             }
-            self?.tableView.reloadData()
-        })
+            self.pinnedMessages = pinnedMessages?.compactMap(\.message) ?? []
+            if self.showPinnedMessages {
+                self.tableView.reloadData()
+            }
+        }
     }
 }

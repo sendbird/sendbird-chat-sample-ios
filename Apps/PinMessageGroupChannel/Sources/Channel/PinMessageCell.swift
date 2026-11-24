@@ -13,7 +13,7 @@ class PinMessageCell : BasicMessageCell{
     func configure(with message: BaseMessage, isPinned: Bool) {
         super.configure(with: message)
         if isPinned{
-            messageLabel.text = "Pinned:\n\(messageLabel.text!)"
+            messageLabel.text = "Pinned:\n\(messageLabel.text ?? "")"
         }
     }
 }
@@ -22,7 +22,7 @@ class PinFileCell : BasicFileCell{
     func configure(with message: FileMessage, isPinned: Bool) {
         super.configure(with: message)
         if isPinned{
-            messageLabel.text = "Pinned:\n\(messageLabel.text!)"
+            messageLabel.text = "Pinned:\n\(messageLabel.text ?? "")"
         }
     }
 }
