@@ -187,12 +187,13 @@ struct RestrictedUserListView<Accessory: View>: View {
         .errorAlert($users.error)
     }
 
-    /// For example "Muted in the sample, until 10:30 AM". `endAt` is in milliseconds, and 0 or -1 for restrictions without an end.
+    /// `endAt` is in milliseconds, and -1 for a mute without an end. The server stores a ban without an end
+    /// (`seconds: -1`) as ending 10 years later.
     private func restrictionDescription(_ info: RestrictionInfo) -> String {
         let reason = info.desc ?? (info.restrictionType == .muted ? "Muted" : "Banned")
         guard info.endAt > 0 else { return reason }
         let end = Date(timeIntervalSince1970: TimeInterval(info.endAt) / 1000)
-        return "\(reason), until \(end.formatted(date: .omitted, time: .shortened))"
+        return "\(reason), until \(end.formatted(date: .abbreviated, time: .shortened))"
     }
 }
 
