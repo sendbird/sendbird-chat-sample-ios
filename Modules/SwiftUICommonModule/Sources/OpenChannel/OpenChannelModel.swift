@@ -185,6 +185,12 @@ public final class OpenChannelModel {
         }
     }
 
+    /// Shows a message this device sent outside the model, such as a reply sent from a thread screen.
+    /// The SDK doesn't report a message back to the device that sent it in an open channel.
+    public func add(_ message: BaseMessage) {
+        upsert(message)
+    }
+
     /// Call after applying an event to a message in place, such as a reaction event.
     public func refresh() {
         revision += 1

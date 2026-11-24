@@ -49,7 +49,7 @@ struct MessageThreadingSampleView: View {
             }
             .environment(replyCounts)
             .sheet(item: $openThread) { thread in
-                ThreadView(parent: thread.parent, channel: thread.channelModel.channel)
+                ThreadView(parent: thread.parent, channel: thread.channelModel.channel, onReplySent: thread.channelModel.add)
                     // The SDK doesn't report replies sent from this device back to it.
                     .onDisappear {
                         Task { await replyCounts.refresh(parentId: thread.parent.messageId, in: thread.channelModel) }
@@ -173,8 +173,8 @@ struct ThreadView: View {
     @State private var thread: ThreadModel
     @Environment(\.dismiss) private var dismiss
 
-    init(parent: BaseMessage, channel: OpenChannel) {
-        _thread = State(initialValue: ThreadModel(parent: parent, channel: channel))
+    init(parent: BaseMessage, channel: OpenChannel, onReplySent: @escaping (BaseMessage) -> Void) {
+        _thread = State(initialValue: ThreadModel(parent: parent, channel: channel, onReplySent: onReplySent))
     }
 
     var body: some View {
@@ -248,10 +248,12 @@ final class ThreadModel: NSObject, @preconcurrency OpenChannelDelegate, @preconc
     private(set) var revision = 0
     var error: Error?
     @ObservationIgnored private let identifier = UUID().uuidString
+    @ObservationIgnored private let onReplySent: (BaseMessage) -> Void
 
-    init(parent: BaseMessage, channel: OpenChannel) {
+    init(parent: BaseMessage, channel: OpenChannel, onReplySent: @escaping (BaseMessage) -> Void) {
         self.parent = parent
         self.channel = channel
+        self.onReplySent = onReplySent
     }
 
     func start() async {
@@ -296,6 +298,7 @@ final class ThreadModel: NSObject, @preconcurrency OpenChannelDelegate, @preconc
         do {
             let reply = try await channel.sendUserMessage(params: params)
             append(reply)
+            onReplySent(reply)
         } catch {
             self.error = error
         }
