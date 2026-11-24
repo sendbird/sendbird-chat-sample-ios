@@ -9,8 +9,8 @@ import ProjectDescription
 
 let dependencies = Dependencies(
     swiftPackageManager: [
-        .remote(url: "https://github.com/sendbird/sendbird-chat-sdk-ios", requirement: .exact("4.39.5")),
-        .remote(url: "https://github.com/onevcat/Kingfisher", requirement: .exact("8.1.0")),
+        .remote(url: "https://github.com/sendbird/sendbird-chat-sdk-ios", requirement: .exact("4.39.15")),
+        .remote(url: "https://github.com/onevcat/Kingfisher", requirement: .exact("8.16.0")),
     ],
     platforms: [.iOS]
 )
