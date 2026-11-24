@@ -37,6 +37,9 @@ open class OpenChannelMessageListUseCase: NSObject {
     private var hasNextMessages: Bool = false
     
     private var isLoading: Bool = false
+    
+    /// Messages received in real time while the latest messages are reloaded after a reconnection.
+    private var messagesReceivedWhileReloading: [BaseMessage]?
         
     public init(channel: OpenChannel) {
         self.channel = channel
@@ -190,7 +193,14 @@ extension OpenChannelMessageListUseCase: BaseChannelDelegate, OpenChannelDelegat
     }
     
     open func channel(_ sender: BaseChannel, didReceive message: BaseMessage) {
-        guard sender.channelURL == channel.channelURL, hasNextMessages == false else { return }
+        guard sender.channelURL == channel.channelURL else { return }
+        
+        if messagesReceivedWhileReloading != nil {
+            // Added after the reload, unless the reloaded messages already include it.
+            messagesReceivedWhileReloading?.append(message)
+            return
+        }
+        guard hasNextMessages == false else { return }
         
         appendNewMessage(message)
     }
@@ -208,20 +218,23 @@ extension OpenChannelMessageListUseCase: BaseChannelDelegate, OpenChannelDelegat
     }
     
     private func appendNewMessage(_ message: BaseMessage) {
-        guard messages.contains(where: { $0.messageId == message.messageId }) == false else { return }
+        guard messages.contains(where: { isSameMessage($0, message) }) == false else { return }
         
         self.messages.append(message)
     }
     
     private func replaceMessages(_ newMessages: [BaseMessage]) {
         newMessages.forEach { newMessage in
-            if let index = messages.firstIndex(where: {
-                $0.messageId == newMessage.messageId
-                || $0.requestId == newMessage.requestId
-            }) {
+            if let index = messages.firstIndex(where: { isSameMessage($0, newMessage) }) {
                 messages[index] = newMessage
             }
         }
+    }
+    
+    /// Pending and failed messages have no message ID (0) yet, so they are matched by their request ID.
+    private func isSameMessage(_ lhs: BaseMessage, _ rhs: BaseMessage) -> Bool {
+        if lhs.messageId != 0, lhs.messageId == rhs.messageId { return true }
+        return lhs.requestId.isEmpty == false && lhs.requestId == rhs.requestId
     }
     
     private func deleteMessages(byMessageIds messageIds: [Int64]) {
@@ -243,28 +256,42 @@ extension OpenChannelMessageListUseCase: BaseChannelDelegate, OpenChannelDelegat
 
 extension OpenChannelMessageListUseCase: ConnectionDelegate {
     open func didSucceedReconnection() {
-        hasNextMessages = true
+        // Messages sent while disconnected are not received in real time, so reload the latest messages.
+        // Messages received during the reload are kept aside and added after it, so none is lost or added twice.
+        messagesReceivedWhileReloading = []
         fetchMessagesOnReconnect(sinceTimestamp: .max)
     }
     
     private func fetchMessagesOnReconnect(sinceTimestamp timestamp: Int64) {
-        let params = MessageListParams()
-        params.isInclusive = true
-        params.previousResultSize = Constant.previousResultSize
+        // Same options as the initial load, such as meta arrays and parent messages, but only the latest messages.
+        let params = createMessageListParams()
+        params.nextResultSize = 0
         
         channel.getMessagesByTimestamp(timestamp, params: params) { [weak self] messages, error in
             guard let self = self else { return }
             
-            if let error = error {
-                self.delegate?.openChannelMessageListUseCase(self, didReceiveError: error)
+            let receivedMessages = self.messagesReceivedWhileReloading ?? []
+            self.messagesReceivedWhileReloading = nil
+            
+            guard let messages = messages, error == nil else {
+                // Keep the current list and the messages received meanwhile.
+                receivedMessages.forEach { self.appendNewMessage($0) }
+                if let error = error {
+                    self.delegate?.openChannelMessageListUseCase(self, didReceiveError: error)
+                }
                 return
             }
             
-            guard let messages = messages else { return }
-            
+            let newerMessages = receivedMessages.filter { received in
+                messages.contains(where: { self.isSameMessage($0, received) }) == false
+                    && received.createdAt > (messages.last?.createdAt ?? 0)
+            }
+            // Keep the messages that are still being sent or failed, so they can be resent.
+            let unsentMessages = self.messages.filter { message in
+                message.messageId == 0 && messages.contains(where: { self.isSameMessage($0, message) }) == false
+            }
             self.hasPreviousMessages = messages.count >= Constant.previousResultSize
-            self.messages = messages
-            self.delegate?.openChannelMessageListUseCase(self, didUpdateMessages: self.messages)
+            self.messages = messages + newerMessages + unsentMessages
         }
     }
     
