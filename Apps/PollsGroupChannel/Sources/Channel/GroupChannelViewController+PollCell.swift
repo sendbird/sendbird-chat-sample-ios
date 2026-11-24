@@ -11,15 +11,15 @@ extension GroupChannelViewController: PollCellDelegate {
 
     func pollOptionVoted(_ pollCell: PollCell, _ poll: SendbirdChatSDK.Poll, _ optionVoted: SendbirdChatSDK.PollOption) {
         let optionsIds = poll.options.map({ $0.pollOptionId })
-        var listToUpdate = [Int64]()
+        var listToUpdate = poll.votedPollOptionIds
         if poll.allowMultipleVotes {
-            listToUpdate = poll.votedPollOptionIds
             if let index = listToUpdate.firstIndex(of: optionVoted.pollOptionId) {
                 listToUpdate.remove(at: index)
             } else {
                 listToUpdate.append(optionVoted.pollOptionId)
             }
         } else {
+            // Tapping the voted option again removes the vote.
             if listToUpdate.contains(optionVoted.pollOptionId) {
                 listToUpdate = [Int64]()
             } else {
@@ -36,6 +36,8 @@ extension GroupChannelViewController: PollCellDelegate {
     }
 
     func pollOptionLongPressed(_ pollCell: PollCell, _ poll: Poll, _ option: PollOption) {
+        // Only the creator of an open poll can delete its options.
+        guard SendbirdChat.getCurrentUser()?.userId == poll.createdBy, poll.status == .open else { return }
         let alert = UIAlertController(title: "Choose action for PollOption", message: "", preferredStyle: .actionSheet)
         alert.addAction(
                 UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in

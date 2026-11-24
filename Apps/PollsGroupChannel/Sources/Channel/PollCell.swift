@@ -54,7 +54,7 @@ class PollCell: UITableViewCell {
     }()
 
     private var poll: Poll? = nil
-    var delegate: PollCellDelegate? = nil
+    weak var delegate: PollCellDelegate? = nil
 
     public override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
@@ -91,27 +91,33 @@ class PollCell: UITableViewCell {
     func configure(_ poll: Poll) {
         self.poll = poll
         var pollTitle = poll.title
-        if poll.status == .closed {
+        // `closeAt` is in Unix seconds. A poll past its close time is closed even if its status is still open.
+        let isClosed = poll.status != .open || (poll.closeAt > 0 && TimeInterval(poll.closeAt) <= Date().timeIntervalSince1970)
+        if isClosed {
             pollTitle = "\(pollTitle) - closed"
         }
-        if poll.status == .open && poll.closeAt > 0 {
+        if !isClosed && poll.closeAt > 0 {
             pollTitle = "\(pollTitle)\nClose At \(Date(timeIntervalSince1970: TimeInterval(poll.closeAt)).sbu_toString(format: .yyyyMMddhhmm))"
         }
         pollLabel.text = pollTitle
-        closeButton.isHidden = !(SendbirdChat.getCurrentUser()?.userId == poll.createdBy && poll.status == .open)
+        closeButton.isHidden = !(SendbirdChat.getCurrentUser()?.userId == poll.createdBy && !isClosed)
         poll.options.forEach { option in
             let optionView = PollOptionView()
             optionView.configure(option)
+            optionView.isEnabled = !isClosed
             optionView.delegate = self
             optionsStackView.addArrangedSubview(optionView)
         }
-        if poll.allowUserSuggestion && poll.status == .open {
+        // Members can add options when the poll allows suggestions. Its creator always can.
+        let isCreator = SendbirdChat.getCurrentUser()?.userId == poll.createdBy
+        if (poll.allowUserSuggestion || isCreator) && !isClosed {
             optionsStackView.addArrangedSubview(addOptionButton)
         }
         optionsStackView.layoutIfNeeded()
     }
 
     override func prepareForReuse() {
+        super.prepareForReuse()
         pollLabel.text = nil
         poll = nil
         optionsStackView.subviews.forEach { subView in

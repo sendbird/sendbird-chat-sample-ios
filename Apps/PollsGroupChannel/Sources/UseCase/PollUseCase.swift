@@ -8,24 +8,14 @@
 import Foundation
 import SendbirdChatSDK
 
-protocol PollUseCaseDelegate: AnyObject{
-    func pollUseCase(_ pollUseCase:PollUseCase, didVotePoll event: PollVoteEvent)
-    func pollUseCase(_ pollUseCase:PollUseCase, updatedPoll poll: Poll)
-}
-
-class PollUseCase : GroupChannelDelegate{
-    
-    public weak var delegate: PollUseCaseDelegate?
+/// Creates polls and changes them. The message collection of the channel receives the poll events,
+/// including the current user's votes, and updates the poll messages, so this use case needs no channel delegate.
+class PollUseCase {
     
     private let channel:GroupChannel
     
     init(channel: GroupChannel) {
         self.channel = channel
-        SendbirdChat.addChannelDelegate(self, identifier: String(describing: self))
-    }
-    
-    func channel(_ channel: GroupChannel, didVotePoll event: PollVoteEvent) {
-        delegate?.pollUseCase(self, didVotePoll: event)
     }
     
     func createPoll(pollTitle:String, pollOptions:[String], closeAt:Int64?, allowUserSuggestions:Bool, allowMultipleVotes:Bool, onPollCreated: @escaping (SBError?) -> Void){
@@ -44,6 +34,7 @@ class PollUseCase : GroupChannelDelegate{
                 return
             }
             guard let poll = poll else { return }
+            // A poll shows in the channel once it is attached to a user message.
             let userMessageParams = UserMessageCreateParams(message: pollTitle)
             userMessageParams.pollId = poll.pollId
             self?.channel.sendUserMessage(params: userMessageParams, completionHandler: { message, error in
@@ -57,35 +48,22 @@ class PollUseCase : GroupChannelDelegate{
     }
     
     func closePoll(poll:Poll, onPollClosed: @escaping (SBError?) -> Void){
-        channel.closePoll(pollId: poll.pollId, completionHandler: {[weak self] poll, error in
-            if let error = error {
-                DispatchQueue.main.async { onPollClosed(error) }
-                return
-            }
-            guard let poll = poll, let self = self else { return }
-            self.delegate?.pollUseCase(self, updatedPoll: poll)
+        channel.closePoll(pollId: poll.pollId, completionHandler: { _, error in
+            onPollClosed(error)
         })
     }
     
     func votePollOptions(_ poll:Poll, _  pollOptionIds: [Int64], _ onOptionVoted: @escaping (SBError?) -> Void){
-        channel.votePoll(pollId: poll.pollId, pollOptionIds: pollOptionIds, completionHandler: { [weak self] pollVoteEvent, error in
-            if let error = error{
-                DispatchQueue.main.async { onOptionVoted(error) }
-                return
-            }
-            guard let pollVoteEvent = pollVoteEvent, let self = self else { return }
-            self.delegate?.pollUseCase(self, didVotePoll: pollVoteEvent)
+        channel.votePoll(pollId: poll.pollId, pollOptionIds: pollOptionIds, completionHandler: { _, error in
+            onOptionVoted(error)
         })
     }
     
     func addPollOption(_ poll: Poll, _ optionText:String, onOptionAdded: @escaping(SBError) -> Void){
-        channel.addPollOption(pollId: poll.pollId, optionText: optionText, completionHandler: { [weak self] poll, error in
+        channel.addPollOption(pollId: poll.pollId, optionText: optionText, completionHandler: { _, error in
             if let error = error {
-                DispatchQueue.main.async { onOptionAdded(error) }
-                return
+                onOptionAdded(error)
             }
-            guard let poll = poll, let self = self else { return }
-            self.delegate?.pollUseCase(self, updatedPoll: poll)
         })
     }
 }

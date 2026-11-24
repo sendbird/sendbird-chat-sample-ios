@@ -87,6 +87,7 @@ class CreatePollViewController : UIViewController{
     private lazy var multipleVotesSwitch:UISwitch = {
         let uiSwitch = UISwitch()
         uiSwitch.translatesAutoresizingMaskIntoConstraints = false
+        uiSwitch.accessibilityLabel = "Allow multiple votes"
         return uiSwitch
     }()
     
@@ -101,6 +102,7 @@ class CreatePollViewController : UIViewController{
     private lazy var userSuggestionSwitch:UISwitch = {
         let uiSwitch = UISwitch()
         uiSwitch.translatesAutoresizingMaskIntoConstraints = false
+        uiSwitch.accessibilityLabel = "Allow user suggestions"
         return uiSwitch
     }()
     
@@ -237,10 +239,9 @@ class CreatePollViewController : UIViewController{
     
     @objc private func createPoll(){
         guard let pollTitle = pollTitleTextField.text else { return }
-        let pollOptions:[String] = optionsCotainerView.subviews.map( {view  in
-            let optionView = view as! CreatePollOptionView
-            return optionView.getOptionName()!
-        }).filter({!$0.isEmpty})
+        let pollOptions:[String] = optionsCotainerView.arrangedSubviews
+            .compactMap { ($0 as? CreatePollOptionView)?.getOptionName() }
+            .filter({!$0.isEmpty})
         let allowMultipleVotes = multipleVotesSwitch.isOn
         let allowUserSugestions = userSuggestionSwitch.isOn
         var closeAt:Int64? = nil

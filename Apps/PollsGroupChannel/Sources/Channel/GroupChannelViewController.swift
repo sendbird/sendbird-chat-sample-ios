@@ -64,7 +64,6 @@ class GroupChannelViewController: UIViewController {
         self.channel = channel
         self.timestampStorage = timestampStorage
         super.init(nibName: nil, bundle: nil)
-        self.pollUseCase.delegate = self
     }
     
     required init?(coder: NSCoder) {
