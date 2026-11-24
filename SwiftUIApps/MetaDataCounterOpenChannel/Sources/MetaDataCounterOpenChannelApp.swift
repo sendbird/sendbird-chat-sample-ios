@@ -113,8 +113,8 @@ final class ChannelMetaModel: NSObject, @preconcurrency OpenChannelDelegate {
     }
 
     /// Increases the like counter by one, atomically on the server. `increaseMetaCounters` doesn't create
-    /// a missing key (error 400201), so the first like creates the counter. If another participant created it
-    /// in the meantime (error 400202), the like increases it after all.
+    /// a missing key (`ChatError.notFoundInDatabase`), so the first like creates the counter. If another participant created it
+    /// in the meantime (`ChatError.duplicatedData`), the like increases it after all.
     func like() async {
         do {
             likes = try await increaseLikes()
@@ -131,8 +131,8 @@ final class ChannelMetaModel: NSObject, @preconcurrency OpenChannelDelegate {
         }
     }
 
-    private static let keyNotFoundCode = 400201
-    private static let keyExistsCode = 400202
+    private static let keyNotFoundCode = ChatError.notFoundInDatabase.rawValue
+    private static let keyExistsCode = ChatError.duplicatedData.rawValue
 
     private func increaseLikes() async throws -> Int {
         try await channel.increaseMetaCounters([Self.likesKey: 1])[Self.likesKey] ?? likes
