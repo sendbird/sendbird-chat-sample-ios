@@ -92,14 +92,16 @@ struct MarkAllAsReadButton: View {
     var body: some View {
         Button("Read All") {
             Task {
-                // The SDK accepts one call per second, so the button waits for the call to finish.
+                // The SDK fails a call made within a second of the previous one with `markAsReadRateLimitExceeded`.
                 isMarking = true
-                defer { isMarking = false }
+                let start = ContinuousClock.now
                 do {
                     try await SendbirdChat.markAllChannelsAsRead()
                 } catch {
                     self.error = error
                 }
+                try? await Task.sleep(until: start + .seconds(1))
+                isMarking = false
             }
         }
         .disabled(isMarking)
