@@ -13,7 +13,10 @@ extension UIAlertController{
     convenience init(title:String, onDateSelected: @escaping (Date) -> Void){
         self.init(title: title, message: nil, preferredStyle: .actionSheet)
         let datePicker = UIDatePicker()
-        datePicker.date = Date()
+        // With the default settings of the application, the server accepts a time from 5 minutes to 30 days later.
+        datePicker.minimumDate = Date().addingTimeInterval(6 * 60)
+        datePicker.maximumDate = Date().addingTimeInterval(30 * 24 * 60 * 60)
+        datePicker.date = datePicker.minimumDate ?? Date()
         datePicker.locale = .current
         datePicker.preferredDatePickerStyle = .wheels
         
@@ -21,8 +24,7 @@ extension UIAlertController{
         addAction(UIAlertAction(title: "Done", style: .cancel, handler: { action in
             onDateSelected(datePicker.date)
         }))
-        let height: NSLayoutConstraint = NSLayoutConstraint(item: view!, attribute: .height, relatedBy: .equal, toItem: nil, attribute: .notAnAttribute, multiplier: 1.1, constant: 300)
-        view.addConstraint(height)
+        view.heightAnchor.constraint(equalToConstant: 300).isActive = true
         
         datePicker.translatesAutoresizingMaskIntoConstraints = false
         datePicker.topAnchor.constraint(equalTo: view.topAnchor, constant: 15).isActive = true
