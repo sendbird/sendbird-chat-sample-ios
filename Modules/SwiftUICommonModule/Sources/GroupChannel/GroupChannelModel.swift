@@ -7,18 +7,12 @@ import Foundation
 import Observation
 @preconcurrency import SendbirdChatSDK
 
-/// Keeps the messages of a group channel up to date with a `MessageCollection`, and sends messages.
-///
-/// The collection loads messages from the local cache and the server, adds the messages you send
-/// as pending until they succeed or fail, and calls its delegate on every change.
 @MainActor
 @Observable
 public final class GroupChannelModel {
 
-    /// The latest state of the channel.
     public private(set) var channel: GroupChannel
 
-    /// Succeeded, pending and failed messages, oldest first.
     public private(set) var messages: [BaseMessage] = []
     /// Increases on every change of the messages or the channel, except typing status changes,
     /// which no message shows. The SDK updates channels and messages in place, and `@Observable`
@@ -40,9 +34,6 @@ public final class GroupChannelModel {
     @ObservationIgnored private let makeParams: () -> MessageListParams
     @ObservationIgnored private var fileDataForResending: [String: Data] = [:]
 
-    /// - Parameters:
-    ///   - channel: The channel to show.
-    ///   - makeParams: Builds the parameters of the collection, for example to include reactions or thread info.
     public init(channel: GroupChannel, makeParams: @escaping () -> MessageListParams = GroupChannelModel.defaultParams) {
         self.channel = channel
         self.makeParams = makeParams
@@ -59,7 +50,6 @@ public final class GroupChannelModel {
         events.onHugeGap = { [weak self] in Task { await self?.start() } }
     }
 
-    /// 20 messages around the starting point, with replies, thread info and parent message info.
     nonisolated public static func defaultParams() -> MessageListParams {
         let params = MessageListParams()
         params.previousResultSize = 20
@@ -86,7 +76,6 @@ public final class GroupChannelModel {
             collection.startCollection(
                 initPolicy: .cacheAndReplaceByApi,
                 cacheResultHandler: { [events] _, _ in
-                    // The cached messages arrive first. Show them while the server responds.
                     MainActor.assumeIsolated { events.onMessagesChange() }
                 },
                 apiResultHandler: { _, error in
@@ -101,7 +90,6 @@ public final class GroupChannelModel {
         isLoading = false
     }
 
-    /// Loads older messages, if any.
     public func loadPrevious() async {
         guard let collection, collection.hasPrevious, isLoading == false else { return }
         isLoading = true
@@ -114,7 +102,6 @@ public final class GroupChannelModel {
         }
     }
 
-    /// Loads newer messages, if any.
     public func loadNext() async {
         guard let collection, collection.hasNext, isLoading == false else { return }
         isLoading = true
@@ -127,7 +114,6 @@ public final class GroupChannelModel {
         }
     }
 
-    /// Stops receiving message events.
     public func dispose() {
         collection?.dispose()
         collection = nil
@@ -135,19 +121,17 @@ public final class GroupChannelModel {
 
     // MARK: Sending
 
-    /// Sends a text message.
     public func sendMessage(_ text: String) async {
         await sendMessage(params: UserMessageCreateParams(message: text))
     }
 
-    /// Sends a user message. The collection shows it as pending right away.
+    /// The collection shows it as pending right away.
     public func sendMessage(params: UserMessageCreateParams) async {
         await send { completion in
             channel.sendUserMessage(params: params) { message, error in completion(message, error) }
         }
     }
 
-    /// Sends a file message with a thumbnail for images.
     public func sendFile(_ file: SampleFile) async {
         let params = FileMessageCreateParams(file: file.data)
         params.fileName = file.name
@@ -157,7 +141,7 @@ public final class GroupChannelModel {
         await sendFile(params: params, data: file.data)
     }
 
-    /// Sends a file message. `data` is kept to resend the message if it fails.
+    /// `data` is kept to resend the message if it fails.
     public func sendFile(params: FileMessageCreateParams, data: Data?) async {
         await send { completion in
             let pending = channel.sendFileMessage(params: params) { message, error in completion(message, error) }
@@ -166,7 +150,6 @@ public final class GroupChannelModel {
         }
     }
 
-    /// Resends a failed user or file message.
     public func resend(_ message: BaseMessage) async {
         if let userMessage = message as? UserMessage {
             await send { completion in
@@ -180,7 +163,6 @@ public final class GroupChannelModel {
         }
     }
 
-    /// Updates the text of a user message.
     public func update(_ message: UserMessage, text: String) async {
         do {
             try await channel.updateUserMessage(messageId: message.messageId, params: UserMessageUpdateParams(message: text))
@@ -189,7 +171,6 @@ public final class GroupChannelModel {
         }
     }
 
-    /// Deletes a sent message, or removes a failed one from the collection.
     public func delete(_ message: BaseMessage) async {
         if message.sendingStatus == .failed {
             // The collection removes failed messages asynchronously and sends no event, so redraw when it is done.
@@ -206,19 +187,17 @@ public final class GroupChannelModel {
         }
     }
 
-    /// Marks all messages in the channel as read.
     public func markAsRead() async {
         try? await channel.markAsRead()
     }
 
     // MARK: Private
 
-    /// Redraws the channel and its messages, for example after applying a reaction event to a message in place.
+    /// Call after applying an event to a message in place, such as a reaction event.
     public func refresh() {
         syncMessages()
     }
 
-    /// Waits for the result of a send or a resend. The collection shows the message as pending, then as sent or failed.
     private func send(_ start: (@escaping (BaseMessage?, SBError?) -> Void) -> BaseMessage?) async {
         let result = await withCheckedContinuation { (continuation: CheckedContinuation<UncheckedBox<(message: BaseMessage?, error: SBError?)>, Never>) in
             _ = start { message, error in
@@ -253,7 +232,7 @@ public final class GroupChannelModel {
     }
 }
 
-/// Receives the events of a `MessageCollection` on the main queue, where the SDK calls delegates by default.
+/// The SDK calls delegates on the main queue by default.
 @MainActor
 final class MessageCollectionEvents: NSObject, @preconcurrency MessageCollectionDelegate {
     var onMessagesChange: () -> Void = { }

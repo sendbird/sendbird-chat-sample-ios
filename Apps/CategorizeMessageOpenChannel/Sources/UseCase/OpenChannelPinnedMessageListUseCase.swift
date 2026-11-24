@@ -10,7 +10,6 @@ import Foundation
 import CommonModule
 import SendbirdChatSDK
 
-/// Loads the latest 100 messages whose custom type is "Pinned".
 /// Paging builds new params without the custom type filter, so this list turns paging off.
 class OpenChannelPinnedMessageListUseCase: OpenChannelMessageListUseCase {
     override func createMessageListParams() -> MessageListParams {

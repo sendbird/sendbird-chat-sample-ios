@@ -71,7 +71,6 @@ class GroupChannelMemberCell: BasicChannelMemberCell {
         guard let useCase = useCase, let member = member else {
             return
         }
-        // Prevents a second request while the first one is in flight.
         muteButton.isEnabled = false
         
         if useCase.isMuted(user: member) {

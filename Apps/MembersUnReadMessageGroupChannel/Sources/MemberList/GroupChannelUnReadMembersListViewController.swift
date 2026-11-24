@@ -17,7 +17,7 @@ class GroupChannelUnReadMembersListViewController: UITableViewController {
 
     private lazy var useCase = MembersUnReadMessageUseCase(channel: channel)
     
-    /// A snapshot of the members, taken when the screen loads. The SDK updates the read status in place,
+    /// A snapshot taken when the screen loads. The SDK updates the read status in place,
     /// so the table keeps its own copy to stay consistent while it shows the rows.
     private var members: [Member] = []
         

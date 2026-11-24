@@ -32,7 +32,7 @@ extension GroupChannelViewController {
         present(alert, animated: true)
     }
     
-    /// Adds Pin, or Unpin for a pinned message. Only sent messages have a message ID to pin.
+    /// Only sent messages have a message ID to pin.
     private func addPinAction(to alert: UIAlertController, for message: BaseMessage) {
         guard message.sendingStatus == .succeeded else { return }
         if isPinned(message) {

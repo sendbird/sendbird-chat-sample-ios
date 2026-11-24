@@ -23,15 +23,12 @@ struct CopyMessageOpenChannelApp: App {
     }
 }
 
-/// A message to copy, and the channel it comes from.
 struct CopyRequest {
     let message: BaseMessage
     let sourceChannel: BaseChannel
 }
 
-/// The open channel sample with a "Copy to Channel" action on messages.
 struct CopyMessageSampleView: View {
-    /// The message being copied. The channel picker is shown while it is set.
     @State private var copyRequest: CopyRequest?
 
     var body: some View {
@@ -47,7 +44,6 @@ struct CopyMessageSampleView: View {
     }
 }
 
-/// The context menu item that starts copying one of the current user's sent user or file messages.
 struct CopyMenuItem: View {
     let message: BaseMessage
     let onCopy: (CopyRequest) -> Void
@@ -63,7 +59,6 @@ struct CopyMenuItem: View {
     }
 }
 
-/// Picks the open channel to copy the message to, then copies it.
 struct CopyMessageView: View {
     let request: CopyRequest
     @Environment(\.dismiss) private var dismiss
@@ -119,9 +114,8 @@ struct CopyMessageView: View {
         }
     }
 
-    /// Copies the message to the target channel. Copying sends a new message to the target,
-    /// and only participants can send messages to an open channel, so the user enters the target
-    /// for the copy, then exits it.
+    /// A copy is a new message in the target, and only participants can send to an open channel,
+    /// so the user enters the target for the copy, then exits it.
     private func copy(to target: OpenChannel) async {
         do {
             try await target.enter()
@@ -143,14 +137,12 @@ struct CopyMessageView: View {
 @MainActor
 extension BaseChannel {
 
-    /// Copies a user message to another channel and returns the new message.
     func copyUserMessage(_ message: UserMessage, to target: BaseChannel) async throws -> UserMessage {
         try await withSendbirdResult { completion in
             _ = copyUserMessage(message, toTargetChannel: target, completionHandler: completion)
         }
     }
 
-    /// Copies a file message to another channel and returns the new message.
     func copyFileMessage(_ message: FileMessage, to target: BaseChannel) async throws -> FileMessage {
         try await withSendbirdResult { completion in
             _ = copyFileMessage(message, toTargetChannel: target, completionHandler: completion)

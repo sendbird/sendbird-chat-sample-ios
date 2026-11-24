@@ -10,7 +10,6 @@ import UniformTypeIdentifiers
 
 // MARK: - Message list
 
-/// A scrollable list of messages that starts at the newest one and loads older ones at the top.
 public struct MessageListView<Row: View>: View {
     let messages: [BaseMessage]
     let revision: Int
@@ -21,9 +20,6 @@ public struct MessageListView<Row: View>: View {
     /// - Parameters:
     ///   - messages: The messages, oldest first.
     ///   - revision: The `revision` of the model. Rows redraw when it changes, because the SDK updates messages in place.
-    ///   - hasPrevious: Whether older messages can be loaded.
-    ///   - loadPrevious: Loads older messages when the top of the list appears.
-    ///   - row: The view of a message.
     public init(
         messages: [BaseMessage],
         revision: Int,
@@ -61,7 +57,6 @@ public struct MessageListView<Row: View>: View {
             .scrollDismissesKeyboard(.interactively)
             .accessibilityIdentifier("messageList")
             .onChange(of: messages.last?.listID) { _, lastID in
-                // Follow new messages, like the ones the user sends.
                 guard let lastID else { return }
                 withAnimation { proxy.scrollTo(lastID, anchor: .bottom) }
             }
@@ -71,7 +66,6 @@ public struct MessageListView<Row: View>: View {
 
 // MARK: - Message row
 
-/// A message row: the sender for others' messages, the bubble, and the accessory set with `.messageAccessory { }`.
 public struct MessageRow: View {
     let message: BaseMessage
     @Environment(\.messageContent) private var customContent
@@ -118,7 +112,6 @@ public struct MessageRow: View {
     }
 }
 
-/// The content of a user or file message in a bubble.
 public struct MessageBubble: View {
     let message: BaseMessage
 
@@ -143,7 +136,6 @@ public struct MessageBubble: View {
     }
 }
 
-/// An image preview for image files, or the file name for other files.
 public struct FileMessageContent: View {
     let message: FileMessage
 
@@ -170,7 +162,6 @@ public struct FileMessageContent: View {
     }
 }
 
-/// The time of a sent message, or its pending or failed state.
 public struct MessageStatusView: View {
     let message: BaseMessage
 
@@ -201,7 +192,6 @@ public struct MessageStatusView: View {
 
 // MARK: - Message input
 
-/// A text field with a send button and an attachment menu for photos, videos and files.
 public struct MessageInputBar: View {
     let placeholder: String
     let onSendText: (String) async -> Void
@@ -266,7 +256,6 @@ public struct MessageInputBar: View {
     private func send(_ item: PhotosPickerItem) async {
         guard let onSendFile, let data = try? await item.loadTransferable(type: Data.self) else { return }
         let type = item.supportedContentTypes.first ?? .jpeg
-        // Photos from the camera are several megabytes. Send a smaller JPEG, like most chat apps do.
         if type.conforms(to: .image), let image = UIImage(data: data), let jpeg = image.jpegDataForUpload() {
             await onSendFile(SampleFile(data: jpeg, name: "\(UUID().uuidString).jpg", mimeType: "image/jpeg"))
             return
@@ -287,7 +276,6 @@ public struct MessageInputBar: View {
 
 // MARK: - Message actions
 
-/// The default context menu items of a message: Copy, Edit, Resend and Delete.
 public struct DefaultMessageMenuItems: View {
     let message: BaseMessage
     let onEdit: (UserMessage) -> Void
@@ -327,8 +315,6 @@ public struct DefaultMessageMenuItems: View {
 // MARK: - Image upload
 
 public extension UIImage {
-    /// Scales the image down to fit `maxDimension` points on its longer side and encodes it as JPEG,
-    /// so photos upload quickly. Returns `nil` if the image cannot be encoded.
     func jpegDataForUpload(maxDimension: CGFloat = 1600, compressionQuality: CGFloat = 0.8) -> Data? {
         let longerSide = max(size.width, size.height)
         guard longerSide > maxDimension else { return jpegData(compressionQuality: compressionQuality) }

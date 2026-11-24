@@ -93,7 +93,6 @@ class GroupChannelViewController: UIViewController {
             messageInputView.topAnchor.constraint(equalTo: tableView.bottomAnchor),
             messageInputView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             messageInputView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            // The keyboard layout guide moves the input above the keyboard.
             messageInputView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
             messageInputView.heightAnchor.constraint(equalToConstant: 50)
         ])
@@ -239,7 +238,6 @@ extension GroupChannelViewController: MessageInputViewDelegate {
 
 extension GroupChannelViewController: iOSTrueUseCaseDelegate {
     func userConnection(_ useCase: iOSTrueUseCase, didUpdateUserStatus isOnline: Bool) {
-        // Shows the connection status of the current user above the channel name.
         navigationItem.prompt = isOnline ? "You are online" : "You are offline"
         if !isOnline {
             presentAlert(title: "User Status", message: "User is Offline. Please check your connection", closeHandler: nil)

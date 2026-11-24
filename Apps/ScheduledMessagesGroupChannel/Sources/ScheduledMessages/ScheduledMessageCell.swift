@@ -25,7 +25,7 @@ class ScheduledFileMessageCell: BasicFileCell{
 }
 
 extension BaseMessage {
-    /// When the scheduled message will be sent. `scheduledInfo.scheduledAt` is a Unix timestamp in milliseconds.
+    /// `scheduledInfo.scheduledAt` is a Unix timestamp in milliseconds.
     var scheduledDescription: String {
         guard let scheduledAt = scheduledInfo?.scheduledAt else { return "Scheduled" }
         return "Scheduled for \(Date.sbu_from(scheduledAt).sbu_toString(format:.yyyyMMddhhmm))"

@@ -24,9 +24,7 @@ struct UpdateMessageOpenChannelApp: App {
     }
 }
 
-/// The open channel sample with an "Update Message" action and the update time under updated messages.
 struct UpdateMessageSampleView: View {
-    /// The message being updated, and the model of its channel screen.
     @State private var updating: (message: UserMessage, model: OpenChannelModel)?
 
     var body: some View {
@@ -52,8 +50,7 @@ struct UpdateMessageSampleView: View {
             }
     }
 
-    /// Updates the text of the message on the server. The channel screen shows the new text
-    /// when `channel(_:didUpdate:)` arrives; `OpenChannelModel` applies it to the message list.
+    /// The channel screen shows the new text when `channel(_:didUpdate:)` arrives, which `OpenChannelModel` applies.
     private func update(_ message: UserMessage, text: String, in model: OpenChannelModel) async {
         let params = UserMessageUpdateParams(message: text)
         do {
@@ -64,7 +61,6 @@ struct UpdateMessageSampleView: View {
     }
 }
 
-/// The context menu item that starts updating one of the current user's sent text messages.
 struct UpdateMenuItem: View {
     let message: BaseMessage
     let onUpdate: ((message: UserMessage, model: OpenChannelModel)) -> Void

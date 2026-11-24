@@ -17,12 +17,10 @@ class ReactToMessageUseCase {
         self.channel = channel
     }
     
-    /// Whether the current user already reacted to the message with the key.
     func hasReacted(to message: BaseMessage, with key: String) -> Bool {
         message.reactions.first { $0.key == key }?.hasCurrentUserReacted ?? false
     }
     
-    /// Adds the reaction, or removes it when the current user already reacted with the same key.
     /// The SDK passes the reaction event to the message collection, which updates the message.
     func toggleReaction(_ key: String, on message: BaseMessage, completion: @escaping (SBError?) -> Void) {
         let handler: ReactionEventHandler = { _, error in

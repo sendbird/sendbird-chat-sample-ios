@@ -13,8 +13,7 @@ import SwiftUICommonModule
 
 @main
 struct MembersUnReadMessageGroupChannelApp: App {
-    /// The message whose members the sheet lists. The sheet lives here, above the message rows,
-    /// because the rows are recreated when messages or the channel change.
+    /// The sheet lives here, above the message rows, because the rows are recreated when messages or the channel change.
     @State private var shownMessage: ChannelMessage?
 
     init() {
@@ -34,12 +33,8 @@ struct MembersUnReadMessageGroupChannelApp: App {
     }
 }
 
-/// The number of members who have not read one of the current user's messages. Tap it to see who.
-///
-/// The SDK keeps the read status of every member in the channel object and updates it when members read
-/// the channel. The message collection of the channel screen reports these updates as channel updates,
-/// and the screen redraws its rows, so the count stays up to date.
-/// Supergroup channels don't keep read receipts, so the button is hidden there.
+/// The channel object's read status updates as members read, and the message collection reports it as a
+/// channel update that redraws the rows. Supergroup channels don't keep read receipts.
 struct UnreadMembersButton: View {
     let message: BaseMessage
     let showMembers: (ChannelMessage) -> Void
@@ -62,14 +57,12 @@ struct UnreadMembersButton: View {
     }
 }
 
-/// A message and its channel.
 struct ChannelMessage: Identifiable {
     let channel: GroupChannel
     let message: BaseMessage
     var id: String { message.listID }
 }
 
-/// The members who had not read a message when the sheet opened.
 struct UnreadMembersView: View {
     let channel: GroupChannel
     let message: BaseMessage

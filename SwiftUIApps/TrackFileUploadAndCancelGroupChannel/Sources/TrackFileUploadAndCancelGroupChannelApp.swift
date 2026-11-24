@@ -35,7 +35,6 @@ struct TrackFileUploadAndCancelGroupChannelApp: App {
 
 // MARK: - Upload
 
-/// One file upload and its progress.
 @MainActor
 @Observable
 final class FileUpload {
@@ -51,14 +50,13 @@ final class FileUpload {
     /// From 0 to 1.
     private(set) var progress: Double = 0
     private(set) var state: State = .uploading
-    /// The request ID of the pending message, which identifies the upload to cancel.
     private(set) var requestId: String?
 
     init(fileName: String) {
         self.fileName = fileName
     }
 
-    /// Sends the file and tracks its upload. The message collection of the channel shows the pending message.
+    /// The message collection of the channel shows the pending message.
     func start(_ file: SampleFile, in channel: GroupChannel) {
         let params = FileMessageCreateParams(file: file.data)
         params.fileName = file.name
@@ -91,7 +89,7 @@ final class FileUpload {
         requestId = pendingMessage?.requestId
     }
 
-    /// Cancels the upload. Files already uploaded cannot be canceled.
+    /// Files already uploaded cannot be canceled.
     func cancel() {
         guard let requestId, state == .uploading else { return }
         GroupChannel.cancelUploadingFileMessage(requestId: requestId) { _, _ in
@@ -102,7 +100,6 @@ final class FileUpload {
 
 // MARK: - Views
 
-/// The message input with the progress of the last upload above it.
 struct UploadTrackingInput: View {
     @Environment(GroupChannelModel.self) private var model
     @State private var upload: FileUpload?
@@ -144,7 +141,6 @@ struct UploadTrackingInput: View {
     }
 }
 
-/// The file name, a progress bar with the percentage, and a Cancel button while uploading.
 struct UploadProgressView: View {
     let upload: FileUpload
     let onClose: () -> Void
@@ -191,7 +187,6 @@ struct UploadProgressView: View {
 }
 
 extension SampleFile {
-    /// A file of zeros, large enough to watch its upload progress.
     static func generated(megabytes: Int) -> SampleFile {
         SampleFile(data: Data(count: megabytes * 1024 * 1024), name: "sample-\(megabytes)MB.bin", mimeType: "application/octet-stream")
     }

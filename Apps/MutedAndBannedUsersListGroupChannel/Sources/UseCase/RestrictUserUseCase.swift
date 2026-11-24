@@ -8,7 +8,6 @@
 import Foundation
 import SendbirdChatSDK
 
-/// Mutes and bans users so the muted and banned user lists have users to show, and lifts the restrictions.
 final class RestrictUserUseCase {
     
     /// How long a mute or a ban lasts, in seconds.

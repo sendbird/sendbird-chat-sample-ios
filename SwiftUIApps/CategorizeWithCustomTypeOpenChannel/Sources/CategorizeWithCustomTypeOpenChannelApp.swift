@@ -35,7 +35,6 @@ struct CategorizeWithCustomTypeOpenChannelApp: App {
     }
 }
 
-/// The categories of the sample, stored as the custom type of a channel.
 enum ChannelCategory: String, CaseIterable, Identifiable {
     case school = "School"
     case music = "Music"
@@ -45,9 +44,7 @@ enum ChannelCategory: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-/// The open channels of one category, or of all categories.
 struct CategorizedChannelListView: View {
-    /// The category to list, or `nil` for all channels.
     @State private var category: ChannelCategory?
     @State private var searchText = ""
     @State private var channels = PagedListModel<OpenChannel> { .channels(in: nil, named: "") }
@@ -91,7 +88,6 @@ struct CategorizedChannelListView: View {
         }
         .searchable(text: $searchText, prompt: "Search by channel name")
         .task(id: "\(category?.rawValue ?? "all")/\(searchText)") {
-            // Waits for the user to stop typing before querying the server.
             if searchText.isEmpty == false { try? await Task.sleep(for: .milliseconds(300)) }
             guard Task.isCancelled == false else { return }
             let (category, name) = (category, searchText)
@@ -108,7 +104,6 @@ struct CategorizedChannelListView: View {
 
 @MainActor
 extension PageSource where Item == OpenChannel {
-    /// The open channels of a category, whose name contains `name`.
     static func channels(in category: ChannelCategory?, named name: String) -> PageSource<OpenChannel> {
         let query = OpenChannel.createOpenChannelListQuery {
             $0.limit = 20
@@ -119,7 +114,6 @@ extension PageSource where Item == OpenChannel {
     }
 }
 
-/// The custom type of a channel, or "No category".
 struct CategoryBadge: View {
     let customType: String?
 
@@ -132,7 +126,6 @@ struct CategoryBadge: View {
     }
 }
 
-/// Creates an open channel in a category. The current user becomes its operator.
 struct CreateCategorizedChannelView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
@@ -166,7 +159,6 @@ struct CreateCategorizedChannelView: View {
         }
     }
 
-    /// Creates the channel with the category as its custom type.
     private func create() async {
         isCreating = true
         defer { isCreating = false }

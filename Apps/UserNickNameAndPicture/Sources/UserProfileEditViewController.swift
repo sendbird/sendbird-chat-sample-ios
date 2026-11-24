@@ -131,7 +131,6 @@ extension UserProfileEditViewController: ImagePickerRouterDelegate {
 }
 
 private extension UIImage {
-    /// The image scaled down so that its longer side is at most `maxLength` points.
     func resizedForProfile(maxLength: CGFloat = 512) -> UIImage {
         let scale = min(1, maxLength / max(size.width, size.height))
         guard scale < 1 else { return self }

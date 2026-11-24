@@ -27,7 +27,6 @@ struct MetaDataCounterOpenChannelApp: App {
     }
 }
 
-/// The like counter and the color of the channel, with buttons to change them.
 struct ChannelMetaHeader: View {
     @State private var meta: ChannelMetaModel
 
@@ -74,7 +73,6 @@ struct ChannelMetaHeader: View {
     }
 }
 
-/// Loads and changes the meta counters and meta data of one channel, and applies the changes made by others.
 @MainActor
 @Observable
 final class ChannelMetaModel: NSObject, @preconcurrency OpenChannelDelegate {
@@ -83,9 +81,7 @@ final class ChannelMetaModel: NSObject, @preconcurrency OpenChannelDelegate {
     static let colors: [(name: String, hex: String)] = [("Blue", "#0000FF"), ("Gray", "#808080")]
 
     let channel: OpenChannel
-    /// The value of the "likes" meta counter.
     private(set) var likes = 0
-    /// The value of the "color" meta data, a hex color.
     private(set) var colorHex: String?
     var error: Error?
     @ObservationIgnored private let identifier = UUID().uuidString
@@ -102,7 +98,6 @@ final class ChannelMetaModel: NSObject, @preconcurrency OpenChannelDelegate {
         colorHex.flatMap(Color.init(hex:)) ?? .clear
     }
 
-    /// Loads the current values and starts listening to changes.
     func start() async {
         SendbirdChat.addChannelDelegate(self, identifier: identifier)
         do {
@@ -143,7 +138,6 @@ final class ChannelMetaModel: NSObject, @preconcurrency OpenChannelDelegate {
         try await channel.increaseMetaCounters([Self.likesKey: 1])[Self.likesKey] ?? likes
     }
 
-    /// Decreases the like counter by one.
     func unlike() async {
         do {
             let updated = try await channel.decreaseMetaCounters([Self.likesKey: 1])
@@ -153,7 +147,6 @@ final class ChannelMetaModel: NSObject, @preconcurrency OpenChannelDelegate {
         }
     }
 
-    /// Switches the channel color between blue and gray.
     /// `updateMetaData` also creates the keys that don't exist yet (it upserts), so it works the first time too.
     func toggleColor() async {
         let next = colorHex == Self.colors[0].hex ? Self.colors[1].hex : Self.colors[0].hex
@@ -205,7 +198,6 @@ final class ChannelMetaModel: NSObject, @preconcurrency OpenChannelDelegate {
 }
 
 extension Color {
-    /// A color from a hex string such as `#0000FF`.
     init?(hex: String) {
         let digits = hex.hasPrefix("#") ? String(hex.dropFirst()) : hex
         guard digits.count == 6, let value = UInt32(digits, radix: 16) else { return nil }

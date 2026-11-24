@@ -43,7 +43,6 @@ struct CategorizeMessageGroupChannelApp: App {
     }
 }
 
-/// The categories of this sample. A message stores its category in `customType`.
 enum MessageCategory: String, CaseIterable, Identifiable {
     case important = "Important"
     case todo = "Todo"
@@ -51,7 +50,6 @@ enum MessageCategory: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    /// The category of a message, or `nil` when its custom type is not a category.
     init?(customType: String?) {
         guard let customType, let category = MessageCategory(rawValue: customType) else { return nil }
         self = category
@@ -68,8 +66,6 @@ enum MessageCategory: String, CaseIterable, Identifiable {
 
 // MARK: - Channel screen
 
-/// The shared channel screen with a filter in the toolbar.
-/// The filter recreates the message collection with `customTypes` set to the selected category.
 struct CategorizedChannelView: View {
     let channel: GroupChannel
     @State private var filter: MessageCategory?
@@ -78,7 +74,6 @@ struct CategorizedChannelView: View {
         GroupChannelView(channel: channel) { [filter] in
             let params = GroupChannelModel.defaultParams()
             if let filter {
-                // Only the messages whose custom type is one of these.
                 params.customTypes = [filter.rawValue]
             }
             return params
@@ -106,7 +101,6 @@ struct CategorizedChannelView: View {
 
 // MARK: - Sending in a category
 
-/// The message input with a category picker. The selected category becomes the custom type of the messages you send.
 struct CategorizedMessageInput: View {
     @Environment(GroupChannelModel.self) private var model
     @State private var category: MessageCategory?
@@ -139,7 +133,6 @@ struct CategorizedMessageInput: View {
 
 // MARK: - Changing the category
 
-/// Context menu items that change the category of your user message.
 struct CategoryMenuItems: View {
     let message: BaseMessage
     @Environment(GroupChannelModel.self) private var model
@@ -161,7 +154,6 @@ struct CategoryMenuItems: View {
         }
     }
 
-    /// Updates the custom type of the message. The members see the change through their message collection.
     private func setCategory(_ category: MessageCategory?, of message: UserMessage) async {
         let params = UserMessageUpdateParams()
         // An empty custom type removes the category.
@@ -174,7 +166,6 @@ struct CategoryMenuItems: View {
     }
 }
 
-/// A small label with the category of a message.
 struct CategoryLabel: View {
     let category: MessageCategory
 

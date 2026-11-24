@@ -93,14 +93,12 @@ class GroupChannelViewController: UIViewController {
             messageInputView.topAnchor.constraint(equalTo: tableView.bottomAnchor),
             messageInputView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             messageInputView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            // The keyboard layout guide moves the input above the keyboard.
             messageInputView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
             messageInputView.heightAnchor.constraint(equalToConstant: 50)
         ])
         
         setupNavigation()
         
-        // Marks the channel as read again when the user comes back to the app with the channel open.
         NotificationCenter.default.addObserver(self, selector: #selector(sceneWillEnterForeground), name: UIScene.willEnterForegroundNotification, object: nil)
         
         messageListUseCase.loadInitialMessages()
@@ -212,7 +210,6 @@ extension GroupChannelViewController: GroupChannelMessageListUseCaseDelegate {
     func groupChannelMessageListUseCase(_ useCase: GroupChannelMessageListUseCase, didUpdateMessages messages: [BaseMessage]) {
         tableView.reloadData()
         scrollToFocusMessage()
-        // The user sees the new messages while the channel is on screen.
         if viewIfLoaded?.window != nil {
             markAsReadUseCase.markAsRead()
         }

@@ -132,7 +132,6 @@ public final class SettingViewController: UIViewController {
         loadDNDAndSnoozeSettings()
     }
     
-    /// Shows the current Do Not Disturb and snooze settings of the user.
     private func loadDNDAndSnoozeSettings() {
         dndSnoozeUseCase.getDND { [weak self] result in
             if case .success(let isEnabled) = result {

@@ -71,7 +71,7 @@ class TrackAndCancelFileUploadUseCase: GroupChannelFileMessageUseCase {
         return currentFileMessage
     }
     
-    /// Cancels the upload. When the upload already finished, the file is sent anyway and `completion` gets `false`.
+    /// When the upload already finished, the file is sent anyway and `completion` gets `false`.
     func cancelUpload(completion: @escaping (_ canceled: Bool) -> Void) {
         guard let requestId = currentFileMessage?.requestId else {
             completion(false)

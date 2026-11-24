@@ -40,7 +40,6 @@ extension GroupChannelViewController{
 }
 
 extension Date{
-    /// The next date that falls on `weekday`, or `nil` when the calendar finds none.
     public func next(_ weekday: Weekday,
                      direction: Calendar.SearchDirection = .forward,
                      considerToday: Bool = false) -> Date?

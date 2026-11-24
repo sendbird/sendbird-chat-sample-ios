@@ -32,7 +32,6 @@ struct TypingIndicatorGroupChannelApp: App {
 
 // MARK: - Sending the typing status
 
-/// A message input that tells the other members when the current user is typing.
 struct TypingMessageInput: View {
     @Environment(GroupChannelModel.self) private var model
     @State private var text = ""
@@ -73,7 +72,6 @@ struct TypingMessageInput: View {
 
 // MARK: - Receiving the typing status
 
-/// Shows the members who are typing, such as "Alice is typing…".
 struct TypingIndicatorView: View {
     let channel: GroupChannel
     @State private var events: TypingEvents?
@@ -130,7 +128,7 @@ struct TypingIndicatorView: View {
     }
 }
 
-/// Receives the typing events of one group channel on the main queue, where the SDK calls delegates by default.
+/// The SDK calls delegates on the main queue by default.
 @MainActor
 final class TypingEvents: NSObject, @preconcurrency GroupChannelDelegate {
     let channelURL: String

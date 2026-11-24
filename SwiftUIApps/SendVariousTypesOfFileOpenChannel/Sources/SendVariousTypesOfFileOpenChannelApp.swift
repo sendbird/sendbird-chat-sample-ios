@@ -33,7 +33,6 @@ struct SendVariousTypesOfFileOpenChannelApp: App {
     }
 }
 
-/// The message input, with a menu of sample files next to it.
 /// Photos, videos and files from the Files app are in the attachment menu of `MessageInputBar`.
 struct VariousFilesInput: View {
     @Environment(OpenChannelModel.self) private var model
@@ -58,20 +57,17 @@ struct VariousFilesInput: View {
         .background(.bar)
     }
 
-    /// Sends the PDF bundled with the app.
     private func sendBundledPDF() async {
         guard let url = Bundle.main.url(forResource: "Sample_Sendbird", withExtension: "pdf"),
               let data = try? Data(contentsOf: url) else { return }
         await send(SampleFile(data: data, name: "Sample_Sendbird.pdf", mimeType: UTType.pdf.preferredMIMEType ?? "application/pdf"))
     }
 
-    /// Sends a plain text file created on the fly.
     private func sendTextFile() async {
         let text = "Sent from the Sendbird Chat SwiftUI sample on \(Date.now.formatted())."
         await send(SampleFile(data: Data(text.utf8), name: "note.txt", mimeType: UTType.plainText.preferredMIMEType ?? "text/plain"))
     }
 
-    /// Sends a file with its name, size and MIME type. Only images get a thumbnail.
     private func send(_ file: SampleFile) async {
         let params = FileMessageCreateParams(file: file.data)
         params.fileName = file.name
@@ -84,7 +80,6 @@ struct VariousFilesInput: View {
     }
 }
 
-/// The MIME type and the size of a file message.
 struct FileInfoView: View {
     let message: FileMessage
 
@@ -96,7 +91,6 @@ struct FileInfoView: View {
             .accessibilityIdentifier("fileInfo.\(message.name)")
     }
 
-    /// A symbol for the kind of file, from its MIME type.
     private var symbol: String {
         switch UTType(mimeType: message.type) {
         case let type? where type.conforms(to: .image): "photo"

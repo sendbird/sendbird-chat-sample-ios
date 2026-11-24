@@ -51,7 +51,7 @@ public class UserConnectionUseCase {
         }
     }
     
-    /// Registers the push token again after every login, unless the user turned push notifications off.
+    /// Registers the push token again after every login.
     /// The SDK retries a token it received before the login only for the first login after receiving it,
     /// so logging in again after a logout would otherwise leave the device without push notifications.
     private func registerPushTokenIfNeeded() {

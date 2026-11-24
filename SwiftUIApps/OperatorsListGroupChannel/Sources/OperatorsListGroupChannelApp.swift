@@ -25,7 +25,6 @@ struct OperatorsListGroupChannelApp: App {
     }
 }
 
-/// The channel screen with an "Operators" menu item.
 struct OperatorListChannelView: View {
     let channel: GroupChannel
     @State private var isShowingOperators = false
@@ -49,8 +48,8 @@ struct OperatorListChannelView: View {
     }
 }
 
-/// The operators of a channel, loaded page by page with an `OperatorListQuery`. Any member can list them.
-/// The list reloads on `channelDidUpdateOperators`, which tells that the operators changed but not who they are.
+/// Any member can list them. The list reloads on `channelDidUpdateOperators`, which tells that the operators changed
+/// but not who they are.
 struct OperatorListView: View {
     let channel: GroupChannel
     @State private var operators: PagedListModel<User>
@@ -100,7 +99,7 @@ struct OperatorListView: View {
     }
 }
 
-/// Receives the operator updates of one channel on the main queue, where the SDK calls delegates by default.
+/// The SDK calls delegates on the main queue by default.
 @MainActor
 final class OperatorEvents: NSObject, @preconcurrency GroupChannelDelegate {
     let identifier = "OperatorsListGroupChannel.OperatorEvents.\(UUID().uuidString)"
@@ -117,7 +116,6 @@ final class OperatorEvents: NSObject, @preconcurrency GroupChannelDelegate {
 
 @MainActor
 extension OperatorListQuery {
-    /// Loads the next page of operators.
     func loadNextPage() async throws -> [User] {
         try await withSendbirdResult { completion in loadNextPage(completionHandler: completion) }
     }

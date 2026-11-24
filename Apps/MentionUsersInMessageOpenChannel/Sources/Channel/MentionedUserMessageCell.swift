@@ -40,7 +40,6 @@ class MentionedUserMessageCell: BasicMessageCell {
         with message: BaseMessage
     ) {
         configure(with: message)
-        // Users without a nickname show their user ID.
         let userNames: [String] = message.mentionedUsers.map {
             $0.nickname.isEmpty ? $0.userId : $0.nickname
         }

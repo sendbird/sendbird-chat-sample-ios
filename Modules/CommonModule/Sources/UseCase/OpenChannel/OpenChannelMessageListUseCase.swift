@@ -38,7 +38,6 @@ open class OpenChannelMessageListUseCase: NSObject {
     
     private var isLoading: Bool = false
     
-    /// Messages received in real time while the latest messages are reloaded after a reconnection.
     private var messagesReceivedWhileReloading: [BaseMessage]?
         
     public init(channel: OpenChannel) {
@@ -196,7 +195,6 @@ extension OpenChannelMessageListUseCase: BaseChannelDelegate, OpenChannelDelegat
         guard sender.channelURL == channel.channelURL else { return }
         
         if messagesReceivedWhileReloading != nil {
-            // Added after the reload, unless the reloaded messages already include it.
             messagesReceivedWhileReloading?.append(message)
             return
         }
@@ -257,13 +255,11 @@ extension OpenChannelMessageListUseCase: BaseChannelDelegate, OpenChannelDelegat
 extension OpenChannelMessageListUseCase: ConnectionDelegate {
     open func didSucceedReconnection() {
         // Messages sent while disconnected are not received in real time, so reload the latest messages.
-        // Messages received during the reload are kept aside and added after it, so none is lost or added twice.
         messagesReceivedWhileReloading = []
         fetchMessagesOnReconnect(sinceTimestamp: .max)
     }
     
     private func fetchMessagesOnReconnect(sinceTimestamp timestamp: Int64) {
-        // Same options as the initial load, such as meta arrays and parent messages, but only the latest messages.
         let params = createMessageListParams()
         params.nextResultSize = 0
         
@@ -274,7 +270,6 @@ extension OpenChannelMessageListUseCase: ConnectionDelegate {
             self.messagesReceivedWhileReloading = nil
             
             guard let messages = messages, error == nil else {
-                // Keep the current list and the messages received meanwhile.
                 receivedMessages.forEach { self.appendNewMessage($0) }
                 if let error = error {
                     self.delegate?.openChannelMessageListUseCase(self, didReceiveError: error)
@@ -286,7 +281,6 @@ extension OpenChannelMessageListUseCase: ConnectionDelegate {
                 messages.contains(where: { self.isSameMessage($0, received) }) == false
                     && received.createdAt > (messages.last?.createdAt ?? 0)
             }
-            // Keep the messages that are still being sent or failed, so they can be resent.
             let unsentMessages = self.messages.filter { message in
                 message.messageId == 0 && messages.contains(where: { self.isSameMessage($0, message) }) == false
             }

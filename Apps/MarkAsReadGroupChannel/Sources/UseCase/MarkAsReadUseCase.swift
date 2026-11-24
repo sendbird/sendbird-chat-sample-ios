@@ -29,7 +29,7 @@ class MarkAsReadUseCase: GroupChannelDelegate {
     
     private let delegateIdentifier = UUID().uuidString
     
-    /// When the last read request was sent. Marking as read on every message update would flood the server,
+    /// Marking as read on every message update would flood the server,
     /// so the use case sends at most one request per second, and sends a skipped one once the second is over.
     private var lastMarkAsReadDate: Date?
     private var isMarkAsReadScheduled = false
@@ -68,7 +68,6 @@ class MarkAsReadUseCase: GroupChannelDelegate {
         }
     }
     
-    /// Called when members, including the current user, mark the channel as read.
     func channel(_ channel: GroupChannel, userDidMarkAsRead userIds: [String]) {
         guard self.channel.channelURL == channel.channelURL else { return }
         // The event also arrives for the current user's own `markAsRead()`. Report only the other members.

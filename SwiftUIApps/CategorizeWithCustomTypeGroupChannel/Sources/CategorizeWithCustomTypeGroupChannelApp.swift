@@ -38,7 +38,6 @@ struct CategorizeWithCustomTypeGroupChannelApp: App {
     }
 }
 
-/// The categories of this sample. A channel stores its category in `customType`.
 enum ChannelCategory: String, CaseIterable, Identifiable {
     case school = "School"
     case music = "Music"
@@ -57,8 +56,6 @@ enum ChannelCategory: String, CaseIterable, Identifiable {
     }
 }
 
-/// The channel list filtered by category, with the category of each channel,
-/// and a category for the channels you create.
 struct CategorizedChannelListView: View {
     @State private var filter: ChannelCategory?
     @State private var newChannelCategory: ChannelCategory = .school
@@ -70,7 +67,6 @@ struct CategorizedChannelListView: View {
                 $0.limit = 20
                 $0.includeEmptyChannel = true
                 if let filter {
-                    // Only the channels whose custom type is one of these.
                     $0.customTypesFilter = [filter.rawValue]
                 }
             }

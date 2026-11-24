@@ -28,7 +28,6 @@ class GroupChannelOperatorListUseCase {
         self.channel = channel
     }
     
-    /// Loads the operators again from the first page, for example after the operators changed.
     func reload() {
         operators = []
         operatorListQuery = channel.createOperatorListQuery()

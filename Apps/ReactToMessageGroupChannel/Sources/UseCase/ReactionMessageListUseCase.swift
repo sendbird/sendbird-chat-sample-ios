@@ -9,7 +9,7 @@ import Foundation
 import SendbirdChatSDK
 import CommonModule
 
-/// Loads the messages with their reactions. Messages have no reactions unless `includeReactions` is set.
+/// Messages have no reactions unless `includeReactions` is set.
 final class ReactionMessageListUseCase: GroupChannelMessageListUseCase {
     
     private let timestampStorage: TimestampStorage

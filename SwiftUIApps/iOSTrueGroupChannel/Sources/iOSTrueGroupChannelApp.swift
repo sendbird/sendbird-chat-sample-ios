@@ -13,7 +13,6 @@ import SwiftUICommonModule
 
 @main
 struct iOSTrueGroupChannelApp: App {
-    /// The channel whose members' online status the sheet shows.
     @State private var onlineStatusChannel: ChannelSelection?
 
     init() {
@@ -38,7 +37,6 @@ struct iOSTrueGroupChannelApp: App {
     }
 }
 
-/// A channel shown in a sheet.
 struct ChannelSelection: Identifiable {
     let channel: GroupChannel
     var id: String { channel.channelURL }
@@ -46,7 +44,6 @@ struct ChannelSelection: Identifiable {
 
 // MARK: - The current user
 
-/// The connection state of the current user, updated by `ConnectionDelegate` events.
 struct ConnectionStatusBanner: View {
     @State private var state = ConnectionState.current
     @State private var events: ConnectionEvents?
@@ -83,7 +80,6 @@ struct ConnectionStatusBanner: View {
 enum ConnectionState {
     case online, reconnecting, offline
 
-    /// The state of this device's connection right now.
     @MainActor
     static var current: ConnectionState {
         switch SendbirdChat.getConnectState() {
@@ -110,7 +106,7 @@ enum ConnectionState {
     }
 }
 
-/// Receives the connection events of the current user on the main queue, where the SDK calls delegates by default.
+/// The SDK calls delegates on the main queue by default.
 @MainActor
 final class ConnectionEvents: NSObject, @preconcurrency ConnectionDelegate {
     var onChange: (ConnectionState) -> Void = { _ in }
@@ -128,8 +124,8 @@ final class ConnectionEvents: NSObject, @preconcurrency ConnectionDelegate {
 
 // MARK: - The members
 
-/// The members of a channel with their online status. Pull to refresh: the status comes from the server
-/// when the member list loads, and the SDK does not push changes of other users' status.
+/// Pull to refresh: the status comes from the server when the member list loads, and the SDK does not push
+/// changes of other users' status.
 struct OnlineStatusView: View {
     let channel: GroupChannel
     @Environment(\.dismiss) private var dismiss
@@ -149,7 +145,6 @@ struct OnlineStatusView: View {
     }
 }
 
-/// "Online", or "Offline" with the time the user was last seen.
 struct OnlineStatusLabel: View {
     let user: User
 

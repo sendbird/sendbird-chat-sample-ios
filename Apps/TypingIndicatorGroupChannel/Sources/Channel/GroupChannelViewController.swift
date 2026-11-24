@@ -104,7 +104,6 @@ class GroupChannelViewController: UIViewController {
             messageInputView.topAnchor.constraint(equalTo: tableView.bottomAnchor),
             messageInputView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             messageInputView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            // The keyboard layout guide moves the input above the keyboard.
             messageInputView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
             messageInputView.heightAnchor.constraint(equalToConstant: 50)
         ])
@@ -112,7 +111,6 @@ class GroupChannelViewController: UIViewController {
         setupNavigation()
         
         typingIndicatorUseCase.delegate = self
-        // Shows the members who were already typing when the screen opened.
         subTitleLabel.text = typingIndicatorUseCase.currentTypingStatus
         
         messageListUseCase.loadInitialMessages()
@@ -253,7 +251,6 @@ extension GroupChannelViewController: GroupChannelTypingIndicatorUseCaseDelegate
 extension GroupChannelViewController: MessageInputViewDelegate {
     
     func messageInputView(_ messageInputView: MessageInputView, didTouchUserMessageButton sender: UIButton, message: String) {
-        // The message is sent, so the user is no longer typing it.
         typingIndicatorUseCase.endTyping()
         targetMessageForScrolling = userMessageUseCase.sendMessage(message) { [weak self] result in
             switch result {
@@ -270,7 +267,6 @@ extension GroupChannelViewController: MessageInputViewDelegate {
     }
     
     func messageInputView(_ messageInputView: MessageInputView, didStartTyping sender: UITextField) {
-        // Follows the text after each change, so clearing the text also ends typing.
         // UIKit ignores adding the same target and action again.
         sender.addTarget(self, action: #selector(messageTextDidChange(_:)), for: .editingChanged)
     }

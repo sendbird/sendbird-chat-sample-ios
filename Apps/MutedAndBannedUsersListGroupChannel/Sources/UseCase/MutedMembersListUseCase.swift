@@ -33,7 +33,6 @@ class MutedMembersListUseCase {
         self.channel = channel
     }
     
-    /// Loads the list again from the first page, for example after unmuting a user.
     func reload() {
         members = []
         membersListQuery = channel.createMutedUserListQuery {

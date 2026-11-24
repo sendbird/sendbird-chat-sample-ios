@@ -183,7 +183,6 @@ extension UserSelectionViewController: UISearchResultsUpdating {
         let text = searchController.searchBar.text ?? ""
         guard text != useCase.nicknamePrefix else { return }
 
-        // Waits for the user to stop typing before querying the server.
         pendingSearch?.cancel()
         let search = DispatchWorkItem { [weak self] in
             self?.useCase.nicknamePrefix = text

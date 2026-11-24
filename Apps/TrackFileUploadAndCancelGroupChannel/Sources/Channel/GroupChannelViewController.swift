@@ -51,7 +51,7 @@ class GroupChannelViewController: UIViewController {
         return alertView
     }()
     
-    /// Whether a file is uploading. The upload can finish before the progress alert appears.
+    /// The upload can finish before the progress alert appears.
     var isUploadingFile = false
     
     var targetMessageForScrolling: BaseMessage?
@@ -111,7 +111,6 @@ class GroupChannelViewController: UIViewController {
             messageInputView.topAnchor.constraint(equalTo: tableView.bottomAnchor),
             messageInputView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             messageInputView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            // The keyboard layout guide moves the input above the keyboard.
             messageInputView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
             messageInputView.heightAnchor.constraint(equalToConstant: 50)
         ])

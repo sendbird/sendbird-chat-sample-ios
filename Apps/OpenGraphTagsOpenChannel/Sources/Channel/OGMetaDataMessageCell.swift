@@ -85,10 +85,8 @@ class OGMetaDataMessageCell: BasicMessageCell {
             urlLabel.text = metaData.url
             titleLabel.text = metaData.title
             descriptionLabel.text = metaData.desc
-            // Reused cells must not keep the image of another message.
             ogImage.kf.cancelDownloadTask()
             ogImage.image = nil
-            // `secureURL` is the HTTPS address of the image, when the page provides one.
             if let imageData =  metaData.defaultImage,
                 let urlString = imageData.secureURL ?? imageData.url,
                let imageURL = URL(string: urlString) {

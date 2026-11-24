@@ -9,8 +9,6 @@ import SwiftUICommonModule
 
 // MARK: - Model
 
-/// The pending scheduled messages of a group channel, and the actions on them.
-///
 /// A scheduled message is a `UserMessage` or a `FileMessage` with `scheduledInfo`.
 /// The server sends it at `scheduledInfo.scheduledAt`, then every member receives it like any other message.
 @MainActor
@@ -25,7 +23,6 @@ final class ScheduledMessagesModel {
         self.channel = channel
     }
 
-    /// Loads the pending scheduled messages, the next one to be sent first.
     func reload() async {
         isLoading = true
         defer { isLoading = false }
@@ -41,13 +38,11 @@ final class ScheduledMessagesModel {
         }
     }
 
-    /// Schedules a text message.
     func schedule(_ text: String, at date: Date) async -> Bool {
         let params = ScheduledUserMessageCreateParams(scheduledAt: date.millisecondsSince1970, message: text)
         return await run { _ = try await self.channel.createScheduledUserMessage(params: params) }
     }
 
-    /// Changes the text and the time of a scheduled text message.
     func update(_ message: BaseMessage, text: String, at date: Date) async -> Bool {
         guard let scheduledMessageId = message.scheduledInfo?.scheduledMessageId else { return false }
         let params = ScheduledUserMessageUpdateParams()
@@ -56,19 +51,16 @@ final class ScheduledMessagesModel {
         return await run { _ = try await self.channel.updateScheduledUserMessage(scheduledMessageId: scheduledMessageId, params: params) }
     }
 
-    /// Sends a scheduled message right away.
     func sendNow(_ message: BaseMessage) async {
         guard let scheduledMessageId = message.scheduledInfo?.scheduledMessageId else { return }
         _ = await run { try await self.channel.sendScheduledMessageNow(scheduledMessageId: scheduledMessageId) }
     }
 
-    /// Cancels a scheduled message. The server never sends it.
     func cancel(_ message: BaseMessage) async {
         guard let scheduledMessageId = message.scheduledInfo?.scheduledMessageId else { return }
         _ = await run { try await self.channel.cancelScheduledMessage(scheduledMessageId: scheduledMessageId) }
     }
 
-    /// Runs an action, then reloads the list. Returns whether the action succeeded.
     private func run(_ action: () async throws -> Void) async -> Bool {
         do {
             try await action()
@@ -83,7 +75,6 @@ final class ScheduledMessagesModel {
 
 // MARK: - Channel screen
 
-/// The channel screen. It shares a `ScheduledMessagesModel` with the input and the bar above it.
 struct ScheduledMessagesChannelView: View {
     @State private var scheduled: ScheduledMessagesModel
 
@@ -99,7 +90,6 @@ struct ScheduledMessagesChannelView: View {
     }
 }
 
-/// The number of pending scheduled messages. Tapping it opens the list.
 struct ScheduledMessagesBar: View {
     @Environment(ScheduledMessagesModel.self) private var scheduled
     @Environment(GroupChannelModel.self) private var model
@@ -137,7 +127,6 @@ struct ScheduledMessagesBar: View {
     }
 }
 
-/// A text field with a button to schedule the text and a button to send it now.
 struct ScheduledMessageInputBar: View {
     @Environment(GroupChannelModel.self) private var model
     @Environment(ScheduledMessagesModel.self) private var scheduled
@@ -187,7 +176,6 @@ struct ScheduledMessageInputBar: View {
 
 // MARK: - Scheduling
 
-/// Picks the text and the time of a scheduled message, for a new message or to edit one.
 struct ScheduleMessageView: View {
     let title: String
     let confirmTitle: String
@@ -204,10 +192,6 @@ struct ScheduleMessageView: View {
     private static let earliestDelay: TimeInterval = 6 * 60
     private static let latestDelay: TimeInterval = 30 * 24 * 60 * 60
 
-    /// - Parameters:
-    ///   - initialText: The text of the message.
-    ///   - initialDate: The time to send the message. By default in one hour.
-    ///   - onConfirm: Schedules the message. Returns whether it succeeded, to close the sheet.
     init(
         title: String = "Schedule Message",
         confirmTitle: String = "Schedule",
@@ -344,7 +328,6 @@ struct ScheduledMessageListView: View {
     }
 }
 
-/// A scheduled message to edit, identified by its scheduled message ID.
 struct ScheduledMessageItem: Identifiable {
     let message: BaseMessage
     var id: Int64 { message.scheduledInfo?.scheduledMessageId ?? 0 }
@@ -366,28 +349,24 @@ extension Date {
 
 @MainActor
 extension GroupChannel {
-    /// Schedules a text message.
     func createScheduledUserMessage(params: ScheduledUserMessageCreateParams) async throws -> UserMessage {
         try await withSendbirdResult { completion in
             _ = createScheduledUserMessage(params: params, completionHandler: completion)
         }
     }
 
-    /// Updates a scheduled text message.
     func updateScheduledUserMessage(scheduledMessageId: Int64, params: ScheduledUserMessageUpdateParams) async throws -> UserMessage {
         try await withSendbirdResult { completion in
             updateScheduledUserMessage(scheduledMessageId: scheduledMessageId, params: params, completionHandler: completion)
         }
     }
 
-    /// Sends a scheduled message right away.
     func sendScheduledMessageNow(scheduledMessageId: Int64) async throws {
         try await withSendbirdCompletion { completion in
             sendScheduledMessageNow(scheduledMessageId: scheduledMessageId, completionHandler: completion)
         }
     }
 
-    /// Cancels a scheduled message.
     func cancelScheduledMessage(scheduledMessageId: Int64) async throws {
         try await withSendbirdCompletion { completion in
             cancelScheduledMessage(scheduledMessageId: scheduledMessageId, completionHandler: completion)
@@ -397,7 +376,6 @@ extension GroupChannel {
 
 @MainActor
 extension ScheduledMessageListQuery {
-    /// Loads the next page of scheduled messages.
     func loadNextPage() async throws -> [BaseMessage] {
         try await withSendbirdResult { completion in loadNextPage(completionHandler: completion) }
     }

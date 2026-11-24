@@ -7,18 +7,14 @@ import Foundation
 import Observation
 @preconcurrency import SendbirdChatSDK
 
-/// Enters an open channel, loads its messages and keeps them up to date with channel events.
-///
-/// Open channels have no message collection, so this model loads messages by timestamp,
-/// listens to `OpenChannelDelegate`, and reloads the latest messages after a reconnection.
+/// Open channels have no message collection, so this model loads messages by timestamp
+/// and reloads the latest messages after a reconnection.
 @MainActor
 @Observable
 public final class OpenChannelModel {
 
-    /// The latest state of the channel.
     public private(set) var channel: OpenChannel
 
-    /// Messages, oldest first.
     public private(set) var messages: [BaseMessage] = [] {
         didSet { revision += 1 }
     }
@@ -28,7 +24,6 @@ public final class OpenChannelModel {
     public private(set) var hasPrevious = true
     public private(set) var isLoading = false
 
-    /// `true` once the channel is deleted.
     public private(set) var isChannelDeleted = false
     public var error: Error?
 
@@ -36,14 +31,10 @@ public final class OpenChannelModel {
     @ObservationIgnored private let identifier = UUID().uuidString
     @ObservationIgnored private let makeParams: () -> MessageListParams
     @ObservationIgnored private var fileDataForResending: [String: Data] = [:]
-    /// Increases on every `loadLatest()`, so an older page that arrives afterwards is ignored.
     @ObservationIgnored private var loadGeneration = 0
 
     nonisolated private static let pageSize = 30
 
-    /// - Parameters:
-    ///   - channel: The channel to show.
-    ///   - makeParams: Builds the parameters used to load messages.
     public init(channel: OpenChannel, makeParams: @escaping () -> MessageListParams = OpenChannelModel.defaultParams) {
         self.channel = channel
         self.makeParams = makeParams
@@ -60,7 +51,6 @@ public final class OpenChannelModel {
         events.onReconnect = { [weak self] in Task { await self?.loadLatest() } }
     }
 
-    /// Previous messages with replies, thread info and meta arrays.
     nonisolated public static func defaultParams() -> MessageListParams {
         let params = MessageListParams()
         params.previousResultSize = pageSize
@@ -75,7 +65,6 @@ public final class OpenChannelModel {
 
     // MARK: Loading
 
-    /// Enters the channel, starts listening to its events and loads the latest messages.
     public func start() async {
         SendbirdChat.addChannelDelegate(events, identifier: identifier)
         SendbirdChat.addConnectionDelegate(events, identifier: identifier)
@@ -87,14 +76,12 @@ public final class OpenChannelModel {
         await loadLatest()
     }
 
-    /// Exits the channel and stops listening to its events.
     public func stop() async {
         SendbirdChat.removeChannelDelegate(forIdentifier: identifier)
         SendbirdChat.removeConnectionDelegate(forIdentifier: identifier)
         try? await channel.exit()
     }
 
-    /// Replaces the messages with the latest page.
     public func loadLatest() async {
         loadGeneration += 1
         let generation = loadGeneration
@@ -108,7 +95,6 @@ public final class OpenChannelModel {
             let newer = messages.filter { message in
                 message.messageId != 0 && message.createdAt > (latest.last?.createdAt ?? 0) && isInLatest(message) == false
             }
-            // Keep the messages still being sent or failed, unless they were sent meanwhile and are in `latest`.
             let unsent = messages.filter { message in
                 (message.sendingStatus == .pending || message.sendingStatus == .failed) && isInLatest(message) == false
             }
@@ -119,7 +105,6 @@ public final class OpenChannelModel {
         }
     }
 
-    /// Loads older messages, if any.
     public func loadPrevious() async {
         guard hasPrevious, isLoading == false, let oldest = messages.first?.createdAt else { return }
         let generation = loadGeneration
@@ -127,7 +112,6 @@ public final class OpenChannelModel {
         defer { if generation == loadGeneration { isLoading = false } }
         do {
             let previous = try await channel.getMessages(byTimestamp: oldest, params: makeParams())
-            // The latest messages were reloaded meanwhile, for example after a reconnection.
             guard generation == loadGeneration else { return }
             messages.insert(contentsOf: previous, at: 0)
             hasPrevious = previous.count >= Self.pageSize
@@ -138,19 +122,16 @@ public final class OpenChannelModel {
 
     // MARK: Sending
 
-    /// Sends a text message.
     public func sendMessage(_ text: String) async {
         await sendMessage(params: UserMessageCreateParams(message: text))
     }
 
-    /// Sends a user message and shows it as pending until it succeeds or fails.
     public func sendMessage(params: UserMessageCreateParams) async {
         await send { completion in
             channel.sendUserMessage(params: params) { message, error in completion(message, error) }
         }
     }
 
-    /// Sends a file message with a thumbnail for images.
     public func sendFile(_ file: SampleFile) async {
         let params = FileMessageCreateParams(file: file.data)
         params.fileName = file.name
@@ -160,7 +141,7 @@ public final class OpenChannelModel {
         await sendFile(params: params, data: file.data)
     }
 
-    /// Sends a file message. `data` is kept to resend the message if it fails.
+    /// `data` is kept to resend the message if it fails.
     public func sendFile(params: FileMessageCreateParams, data: Data?) async {
         await send { completion in
             let pending = channel.sendFileMessage(params: params) { message, error in completion(message, error) }
@@ -169,7 +150,6 @@ public final class OpenChannelModel {
         }
     }
 
-    /// Resends a failed user or file message.
     public func resend(_ message: BaseMessage) async {
         if let userMessage = message as? UserMessage {
             await send { completion in
@@ -183,7 +163,6 @@ public final class OpenChannelModel {
         }
     }
 
-    /// Updates the text of a user message.
     public func update(_ message: UserMessage, text: String) async {
         do {
             let updated = try await channel.updateUserMessage(messageId: message.messageId, params: UserMessageUpdateParams(message: text))
@@ -193,7 +172,6 @@ public final class OpenChannelModel {
         }
     }
 
-    /// Deletes a sent message, or removes a failed one from the list.
     public func delete(_ message: BaseMessage) async {
         if message.sendingStatus == .failed || message.sendingStatus == .pending {
             messages.removeAll { $0.requestId == message.requestId }
@@ -207,14 +185,13 @@ public final class OpenChannelModel {
         }
     }
 
-    /// Redraws the channel and its messages, for example after applying a reaction event to a message in place.
+    /// Call after applying an event to a message in place, such as a reaction event.
     public func refresh() {
         revision += 1
     }
 
     // MARK: Private
 
-    /// Shows the pending message returned by `start`, then replaces it with the sent or failed one.
     private func send(_ start: (@escaping (BaseMessage?, SBError?) -> Void) -> BaseMessage?) async {
         let result = await withCheckedContinuation { (continuation: CheckedContinuation<UncheckedBox<(message: BaseMessage?, error: SBError?)>, Never>) in
             let pending = start { message, error in
@@ -229,7 +206,6 @@ public final class OpenChannelModel {
         if let error = result.error { self.error = error }
     }
 
-    /// Replaces the message with the same message ID or request ID, or appends it.
     private func replace(_ message: BaseMessage) {
         guard let index = messages.firstIndex(where: { $0.isSameMessage(as: message) }) else { return }
         messages[index] = message
@@ -252,7 +228,6 @@ extension BaseMessage {
     }
 }
 
-/// Receives the channel and connection events of one open channel on the main queue.
 @MainActor
 final class OpenChannelEvents: NSObject, @preconcurrency OpenChannelDelegate, @preconcurrency ConnectionDelegate {
     var channelURL = ""

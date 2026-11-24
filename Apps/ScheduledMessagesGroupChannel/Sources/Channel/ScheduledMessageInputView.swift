@@ -119,7 +119,6 @@ public class ScheduledMessageInputView: UIView {
         delegate?.messageInputView(self, didTouchUserMessageButton: sender, message: message)
     }
     
-    // A long press recognizer calls its action on every state change. Only the beginning of the press counts.
     @objc private func didLongPressMessageButton(_ gesture: UILongPressGestureRecognizer){
         guard gesture.state == .began else { return }
         guard let message = textField.text else { return }

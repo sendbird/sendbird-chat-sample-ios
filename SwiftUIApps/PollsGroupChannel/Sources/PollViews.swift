@@ -9,7 +9,6 @@ import SwiftUICommonModule
 
 // MARK: - Showing a poll
 
-/// The poll of a user message, or the usual bubble for other messages.
 struct PollMessageContent: View {
     let message: BaseMessage
 
@@ -22,8 +21,6 @@ struct PollMessageContent: View {
     }
 }
 
-/// A poll: its title, status and options with their vote counts.
-/// Tapping an option votes for it, or removes your vote.
 struct PollView: View {
     let message: UserMessage
     let poll: Poll
@@ -88,7 +85,7 @@ struct PollView: View {
         poll.closeAt > 0 ? Date(timeIntervalSince1970: TimeInterval(poll.closeAt)) : nil
     }
 
-    /// Closed by its creator, or past its close time. The status can stay `.open` after `closeAt` until the poll is loaded again.
+    /// The status can stay `.open` after `closeAt` until the poll is loaded again.
     private var isClosed: Bool {
         poll.status != .open || closeDate.map { $0 <= .now } ?? false
     }
@@ -105,7 +102,6 @@ struct PollView: View {
     }
 }
 
-/// An option with its vote count and a bar showing its share of the voters.
 struct PollOptionRow: View {
     let option: PollOption
     let isVoted: Bool
@@ -144,7 +140,6 @@ struct PollOptionRow: View {
 
 // MARK: - Creating a poll
 
-/// The default message input, with a button that opens the poll editor.
 struct PollMessageInputBar: View {
     @Environment(GroupChannelModel.self) private var model
     @State private var isCreatingPoll = false
@@ -187,7 +182,6 @@ struct CreatePollView: View {
                         .accessibilityIdentifier("createPoll.title")
                 }
                 Section("Options") {
-                    // Identifiable options keep each text field bound to its own option when one is deleted.
                     ForEach($options) { $option in
                         let index = options.firstIndex { $0.id == option.id } ?? 0
                         TextField("Option \(index + 1)", text: $option.text)
@@ -260,8 +254,6 @@ struct CreatePollView: View {
 // MARK: - Voting
 
 extension GroupChannelModel {
-    /// Votes for an option, or removes the vote when the current user already voted for it.
-    /// With multiple votes allowed, the other votes stay; otherwise the vote replaces them.
     func vote(for option: PollOption, in message: UserMessage) async {
         guard let poll = message.poll else { return }
         var optionIds = poll.votedPollOptionIds
@@ -284,7 +276,6 @@ extension GroupChannelModel {
         }
     }
 
-    /// Adds an option to a poll that allows user suggestions.
     func addOption(_ text: String, to poll: Poll, in message: UserMessage) async {
         do {
             let updatedPoll = try await channel.addPollOption(pollId: poll.pollId, optionText: text)
@@ -295,7 +286,6 @@ extension GroupChannelModel {
         }
     }
 
-    /// Closes a poll. Members can no longer vote.
     func close(_ poll: Poll, in message: UserMessage) async {
         do {
             let closedPoll = try await channel.closePoll(pollId: poll.pollId)
@@ -311,7 +301,6 @@ extension GroupChannelModel {
 
 @MainActor
 extension Poll {
-    /// Creates a poll. Send it in a message with `UserMessageCreateParams.pollId`.
     static func create(params: PollCreateParams) async throws -> Poll {
         try await withSendbirdResult { completion in
             create(params: params, completionHandler: completion)
@@ -321,21 +310,18 @@ extension Poll {
 
 @MainActor
 extension BaseChannel {
-    /// Replaces the current user's votes in a poll.
     func votePoll(pollId: Int64, pollOptionIds: [Int64]) async throws -> PollVoteEvent {
         try await withSendbirdResult { completion in
             votePoll(pollId: pollId, pollOptionIds: pollOptionIds, completionHandler: completion)
         }
     }
 
-    /// Adds an option to a poll.
     func addPollOption(pollId: Int64, optionText: String) async throws -> Poll {
         try await withSendbirdResult { completion in
             addPollOption(pollId: pollId, optionText: optionText, completionHandler: completion)
         }
     }
 
-    /// Closes a poll.
     func closePoll(pollId: Int64) async throws -> Poll {
         try await withSendbirdResult { completion in
             closePoll(pollId: pollId, completionHandler: completion)
@@ -343,7 +329,6 @@ extension BaseChannel {
     }
 }
 
-/// An option being written in the poll creation form.
 private struct DraftOption: Identifiable {
     let id = UUID()
     var text = ""

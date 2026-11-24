@@ -64,7 +64,6 @@ extension GroupChannelMutedMemberListViewController {
 // MARK: - UITableViewDelegate
 
 extension GroupChannelMutedMemberListViewController {
-    /// Unmutes the user, then loads the list again.
     override func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
         let user = useCase.members[indexPath.row]
         let unmuteAction = UIContextualAction(style: .normal, title: "Unmute") { [weak self] _, _, completion in

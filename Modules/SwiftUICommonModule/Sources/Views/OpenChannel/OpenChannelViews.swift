@@ -6,7 +6,6 @@
 import SwiftUI
 @preconcurrency import SendbirdChatSDK
 
-/// All open channels of the application. Selecting a channel pushes `OpenChannel` on the navigation stack.
 public struct OpenChannelListView: View {
     @State private var channels: PagedListModel<OpenChannel>
     @State private var isCreatingChannel = false
@@ -14,7 +13,6 @@ public struct OpenChannelListView: View {
     private let source: @MainActor (String) -> PageSource<OpenChannel>
     @Environment(\.openChannelListToolbarItems) private var toolbarItems
 
-    /// - Parameter source: The channels to list for a search text. Override it to filter channels, for example by custom type.
     public init(source: @escaping @MainActor (_ searchText: String) -> PageSource<OpenChannel> = { .openChannels(named: $0) }) {
         self.source = source
         _channels = State(initialValue: PagedListModel { source("") })
@@ -59,7 +57,6 @@ public struct OpenChannelListView: View {
         }
         .searchable(text: $searchText, prompt: "Search by channel name")
         .task(id: searchText) {
-            // Waits for the user to stop typing before querying the server.
             if searchText.isEmpty == false { try? await Task.sleep(for: .milliseconds(300)) }
             guard Task.isCancelled == false else { return }
             let name = searchText
@@ -71,7 +68,6 @@ public struct OpenChannelListView: View {
     }
 }
 
-/// Creates an open channel. The current user becomes its operator.
 public struct CreateOpenChannelView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
@@ -117,10 +113,7 @@ public struct CreateOpenChannelView: View {
     }
 }
 
-/// An open channel: its messages, a message input, and a menu to manage the channel.
-///
-/// It puts its `OpenChannelModel` in the environment, so views added with the customization
-/// modifiers can read it with `@Environment(OpenChannelModel.self)`.
+/// Views added with the customization modifiers can read its model with `@Environment(OpenChannelModel.self)`.
 public struct OpenChannelView: View {
     @State private var model: OpenChannelModel
     @State private var editingMessage: UserMessage?
@@ -129,9 +122,6 @@ public struct OpenChannelView: View {
     @Environment(\.openChannelHeader) private var header
     @Environment(\.openChannelInput) private var customInput
 
-    /// - Parameters:
-    ///   - channel: The channel to show.
-    ///   - makeParams: Builds the parameters used to load messages.
     public init(channel: OpenChannel, makeParams: @escaping () -> MessageListParams = OpenChannelModel.defaultParams) {
         _model = State(initialValue: OpenChannelModel(channel: channel, makeParams: makeParams))
     }
@@ -182,10 +172,9 @@ public struct OpenChannelView: View {
     }
 }
 
-/// The channel menu: participants, rename and delete. Add items with `.openChannelMenuItems { }`.
+/// Add items with `.openChannelMenuItems { }`.
 public struct OpenChannelMenu: View {
     let channel: OpenChannel
-    /// Changes whenever the channel changes, so the menu redraws the channel updated in place.
     let revision: Int
     let onExit: () -> Void
     @Environment(\.openChannelMenuItems) private var extraItems
@@ -255,7 +244,7 @@ public struct OpenChannelMenu: View {
     }
 }
 
-/// The participants of an open channel. Pass `accessory` to add actions per participant, such as mute or ban.
+/// Pass `accessory` to add actions per participant, such as mute or ban.
 public struct ParticipantListView<Accessory: View>: View {
     let title: String
     let accessory: (User) -> Accessory
@@ -297,7 +286,6 @@ public struct ParticipantListView<Accessory: View>: View {
 }
 
 public extension ParticipantListView where Accessory == EmptyView {
-    /// The participants of an open channel.
     init(channel: OpenChannel) {
         self.init(source: { .participants(of: channel) }, accessory: { _ in EmptyView() })
     }

@@ -17,8 +17,8 @@ final class DeleteMessageUseCase {
         self.channel = channel
     }
 
-    /// Deletes the message for every participant. The participants, including the current user,
-    /// receive `channel(_:messageWasDeleted:)`, which `OpenChannelMessageListUseCase` handles to remove the message.
+    /// Every participant, including the current user,
+    /// receives `channel(_:messageWasDeleted:)`, which `OpenChannelMessageListUseCase` handles to remove the message.
     func deleteMessage(_ message: BaseMessage, completion: @escaping (Result<Void, SBError>) -> Void) {
         channel.deleteMessage(message) { error in
             if let error = error {

@@ -49,7 +49,7 @@ final class CopyMessageToChannelViewController: UIViewController {
         return useCase
     }()
     
-    /// The channels to copy to. The SDK doesn't report the user's own new messages back to the device
+    /// The SDK doesn't report the user's own new messages back to the device
     /// that sent them, so a copy into the current channel would not show up there: the list leaves it out.
     private var targetChannels: [OpenChannel] {
         useCase.channels.filter { $0.channelURL != message.channelURL }
@@ -152,7 +152,6 @@ extension CopyMessageToChannelViewController: OpenChannelListUseCaseDelegate {
 extension CopyMessageToChannelViewController: UISearchBarDelegate {
 
     func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
-        // Waits for the user to stop typing before querying the server.
         pendingSearch?.cancel()
         let search = DispatchWorkItem { [weak self] in
             self?.useCase.channelNameFilter = searchText

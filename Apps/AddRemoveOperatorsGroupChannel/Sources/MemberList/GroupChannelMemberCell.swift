@@ -71,7 +71,6 @@ class GroupChannelMemberCell: BasicChannelMemberCell {
         guard let useCase = useCase, let member = member else {
             return
         }
-        // Prevents a second request while the first one is in flight.
         addRemoveOperatorButton.isEnabled = false
         if useCase.isOperator(member: member) {
             useCase.removeOperator(users: [member]) { [weak self] result in

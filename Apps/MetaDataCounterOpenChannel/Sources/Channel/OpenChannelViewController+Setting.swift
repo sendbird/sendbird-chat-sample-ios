@@ -59,7 +59,6 @@ extension OpenChannelViewController {
         present(actionSheet, animated: true)
     }
     
-    /// Increases the "likes" meta counter, creating it the first time.
     private func likeChannel() {
         metaDataCounterUseCase.getMetaDataCounter { [weak self] result in
             switch result {
@@ -83,7 +82,6 @@ extension OpenChannelViewController {
         }
     }
      
-    /// Sets the "color" meta data to blue the first time, then switches it between blue and gray.
     private func addBackground() {
         metaDataCounterUseCase.getMetaData { [weak self] result in
             switch result {

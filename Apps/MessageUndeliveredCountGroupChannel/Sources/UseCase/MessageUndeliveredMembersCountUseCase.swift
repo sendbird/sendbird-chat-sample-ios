@@ -20,7 +20,6 @@ final class MessageUndeliveredMembersCountUseCase {
         return channel.getUndeliveredMemberCount(message)
     }
     
-    /// "✓" while some members have not received the message, "✓✓" once every member received it.
     /// A connected member's SDK acknowledges messages automatically. An offline member's app marks them as delivered
     /// with `SendbirdChat.markAsDelivered(remoteNotificationPayload:)` when the push notification arrives.
     /// Supergroup channels don't track delivery, and the count is always 0 there, so this returns `nil`.

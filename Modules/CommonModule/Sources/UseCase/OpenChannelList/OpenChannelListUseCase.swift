@@ -36,7 +36,6 @@ open class OpenChannelListUseCase: NSObject {
         let query = createOpenChannelListQuery()
         channelListQuery = query
         query.loadNextPage { [weak self] channels, error in
-            // Ignores the results of a query replaced by a newer one, for example while searching.
             guard let self = self, query === self.channelListQuery else { return }
             
             if let error = error {
@@ -55,7 +54,6 @@ open class OpenChannelListUseCase: NSObject {
         
         let query = channelListQuery
         query.loadNextPage { [weak self] channels, error in
-            // Ignores the results of a query replaced by a newer one, for example while searching.
             guard let self = self, query === self.channelListQuery else { return }
             
             if let error = error {

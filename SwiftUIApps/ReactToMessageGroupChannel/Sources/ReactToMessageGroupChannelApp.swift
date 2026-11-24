@@ -21,11 +21,9 @@ struct ReactToMessageGroupChannelApp: App {
                 // Messages carry their reactions only when the message list parameters include them.
                 GroupChannelView(channel: channel, makeParams: Reactions.messageListParams)
             }
-            // The reactions under each message, with their counts.
             .messageAccessory { message in
                 ReactionBar(message: message)
             }
-            // The reaction picker in the context menu of each message.
             .messageMenuItems { message in
                 ReactionPicker(message: message)
             }

@@ -27,7 +27,6 @@ struct BanUnBanUserGroupChannelApp: App {
     }
 }
 
-/// The channel screen with a "Ban Members" menu item for operators. It closes when the current user is banned.
 struct BanChannelView: View {
     let channel: GroupChannel
     @State private var isManagingBans = false
@@ -60,19 +59,18 @@ struct BanChannelView: View {
     }
 }
 
-/// Bans members of the channel, and unbans the banned users.
 struct BanMembersView: View {
     enum Page: String, CaseIterable {
         case members = "Members"
         case banned = "Banned"
     }
 
-    /// How long a ban lasts. `-1` bans a user until an operator unbans them.
+    /// `-1` bans a user until an operator unbans them.
     static let banSeconds = 600
 
     let channel: GroupChannel
     @State private var page = Page.members
-    /// Recreates the lists after a change, so they load the new state from the server.
+    /// Recreates the lists so they reload from the server after a change.
     @State private var listID = UUID()
     @State private var error: Error?
 
@@ -121,7 +119,7 @@ struct BanMembersView: View {
     }
 }
 
-/// The banned users of a channel, loaded with a `BannedUserListQuery`. Only operators can list them.
+/// Only operators can list banned users.
 struct BannedUserListView<Accessory: View>: View {
     let accessory: (RestrictedUser) -> Accessory
     @State private var users: PagedListModel<RestrictedUser>
@@ -167,7 +165,6 @@ struct BannedUserListView<Accessory: View>: View {
     }
 }
 
-/// The reason and the end of a ban.
 struct RestrictionText: View {
     let info: RestrictionInfo
 
@@ -186,7 +183,6 @@ struct RestrictionText: View {
 
 // MARK: - Ban events
 
-/// The channel the current user was last banned from.
 @MainActor
 @Observable
 final class BanNotice {
@@ -198,8 +194,6 @@ final class BanNotice {
     var bannedChannel: BannedChannel?
 }
 
-/// Listens to ban events while the app runs, tells the current user when an operator bans them,
-/// and puts the `BanNotice` in the environment, so the banned channel's screen can close itself.
 struct BannedAlertModifier: ViewModifier {
     @State private var notice = BanNotice()
     @State private var events = BanEvents()
@@ -244,14 +238,13 @@ final class BanEvents: NSObject, @preconcurrency GroupChannelDelegate {
 @MainActor
 extension BaseChannel {
 
-    /// Bans a user for `seconds`. The user leaves the channel and cannot join it until the ban ends.
     func banUser(userId: String, seconds: Int, description: String?) async throws {
         try await withSendbirdCompletion { completion in
             banUser(userId: userId, seconds: seconds, description: description, completionHandler: completion)
         }
     }
 
-    /// Lifts the ban of a user. The user can join the channel again when invited.
+    /// The user can join the channel again when invited.
     func unbanUser(userId: String) async throws {
         try await withSendbirdCompletion { completion in
             unbanUser(userId: userId, completionHandler: completion)
@@ -261,7 +254,6 @@ extension BaseChannel {
 
 @MainActor
 extension BannedUserListQuery {
-    /// Loads the next page of banned users.
     func loadNextPage() async throws -> [RestrictedUser] {
         try await withSendbirdResult { completion in loadNextPage(completionHandler: completion) }
     }

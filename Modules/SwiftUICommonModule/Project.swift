@@ -3,8 +3,6 @@ import ProjectDescriptionHelpers
 
 // MARK: - Project
 
-/// Shared building blocks of the SwiftUI samples: async wrappers of the Sendbird Chat SDK,
-/// `@Observable` models and SwiftUI views (login, channel list, channel, settings).
 let project = Project(
     name: "SwiftUICommonModule",
     organizationName: "Sendbird",

@@ -21,11 +21,9 @@ struct MessageThreadingGroupChannelApp: App {
             GroupChannelSampleView(title: "Message Threading") { channel in
                 ThreadedChannelView(channel: channel)
             }
-            // The reply count of a message, which opens its thread.
             .messageAccessory { message in
                 ThreadSummaryButton(message: message)
             }
-            // Reply in Thread in the context menu of each message.
             .messageMenuItems { message in
                 ReplyInThreadMenuItem(message: message)
             }

@@ -19,11 +19,9 @@ struct PollsGroupChannelApp: App {
     var body: some Scene {
         WindowGroup {
             GroupChannelSampleView(title: "Polls")
-                // A message with a poll shows the poll instead of a text bubble.
                 .messageContent { message in
                     PollMessageContent(message: message)
                 }
-                // The message input with a button to create a poll.
                 .groupChannelInput { _ in
                     PollMessageInputBar()
                 }

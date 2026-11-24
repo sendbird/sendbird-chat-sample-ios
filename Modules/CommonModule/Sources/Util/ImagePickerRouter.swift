@@ -19,8 +19,6 @@ public protocol ImagePickerRouterDelegate: AnyObject {
     func imagePickerRouter(_ imagePickerRouter: ImagePickerRouter, didFinishPickingMediaFile mediaFile: ImagePickerMediaFile)
 }
 
-/// Picks a photo or a video from the photo library with `PHPickerViewController`,
-/// or takes one with the camera with `UIImagePickerController`.
 public class ImagePickerRouter: NSObject {
 
     typealias MediaFile = ImagePickerMediaFile
@@ -109,7 +107,6 @@ extension ImagePickerRouter: PHPickerViewControllerDelegate {
               let fileType = itemProvider.registeredContentTypes(conformingTo: type).first else { return }
 
         if type == .image {
-            // Photos are several megabytes. Send a smaller JPEG, like most chat apps do.
             itemProvider.loadObject(ofClass: UIImage.self) { [weak self] object, _ in
                 guard let image = object as? UIImage, let jpeg = image.jpegDataForUpload() else { return }
                 let mediaFile = MediaFile(data: jpeg, name: "\(UUID().uuidString).jpg", mimeType: "image/jpeg")
@@ -172,8 +169,6 @@ extension ImagePickerRouter: UIImagePickerControllerDelegate & UINavigationContr
 // MARK: - UIImage
 
 extension UIImage {
-    /// Scales the image down to fit `maxDimension` points on its longer side and encodes it as JPEG,
-    /// so photos upload quickly. Returns `nil` if the image cannot be encoded.
     func jpegDataForUpload(maxDimension: CGFloat = 1600, compressionQuality: CGFloat = 0.8) -> Data? {
         let longerSide = max(size.width, size.height)
         guard longerSide > maxDimension else { return jpegData(compressionQuality: compressionQuality) }

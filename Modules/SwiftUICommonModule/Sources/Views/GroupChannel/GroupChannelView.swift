@@ -6,10 +6,7 @@
 import SwiftUI
 @preconcurrency import SendbirdChatSDK
 
-/// A group channel: its messages, a message input, and a menu to manage the channel.
-///
-/// It puts its `GroupChannelModel` in the environment, so views added with the customization
-/// modifiers can read it with `@Environment(GroupChannelModel.self)`.
+/// Views added with the customization modifiers can read its model with `@Environment(GroupChannelModel.self)`.
 public struct GroupChannelView: View {
     @State private var model: GroupChannelModel
     @State private var editingMessage: UserMessage?
@@ -18,9 +15,6 @@ public struct GroupChannelView: View {
     @Environment(\.groupChannelHeader) private var header
     @Environment(\.groupChannelInput) private var customInput
 
-    /// - Parameters:
-    ///   - channel: The channel to show.
-    ///   - makeParams: Builds the parameters of the message collection.
     public init(channel: GroupChannel, makeParams: @escaping () -> MessageListParams = GroupChannelModel.defaultParams) {
         _model = State(initialValue: GroupChannelModel(channel: channel, makeParams: makeParams))
     }
@@ -77,10 +71,9 @@ public struct GroupChannelView: View {
     }
 }
 
-/// The channel menu: members, invite, rename, leave and delete. Add items with `.groupChannelMenuItems { }`.
+/// Add items with `.groupChannelMenuItems { }`.
 public struct GroupChannelMenu: View {
     let channel: GroupChannel
-    /// Changes whenever the channel changes, so the menu redraws the channel updated in place.
     let revision: Int
     let onLeave: () -> Void
     @Environment(\.groupChannelMenuItems) private var extraItems
@@ -159,7 +152,6 @@ public struct GroupChannelMenu: View {
     }
 }
 
-/// Invites users who are not members of the channel.
 public struct InviteMembersView: View {
     let channel: GroupChannel
     @Environment(\.dismiss) private var dismiss
@@ -199,7 +191,7 @@ public struct InviteMembersView: View {
     }
 }
 
-/// The members of a group channel. Pass `row` to add actions per member, such as mute or ban.
+/// Pass `row` to add actions per member, such as mute or ban.
 public struct MemberListView<Accessory: View>: View {
     let channel: GroupChannel
     let title: String
@@ -249,7 +241,6 @@ public struct MemberListView<Accessory: View>: View {
 }
 
 public extension MemberListView where Accessory == EmptyView {
-    /// The members of a group channel.
     init(channel: GroupChannel) {
         self.init(channel: channel, source: { .members(of: channel) }, accessory: { _ in EmptyView() })
     }

@@ -32,7 +32,6 @@ struct OpenGraphTagsOpenChannelApp: App {
     }
 }
 
-/// A link preview: the image, title, description and URL of the page.
 struct LinkPreview: View {
     let ogMetaData: OGMetaData
 

@@ -82,7 +82,6 @@ extension GroupMemberListViewController: UITableViewDataSource {
 
 extension GroupMemberListViewController: UITableViewDelegate {
     
-    /// Operators can mute or ban the other members. The muted and banned users are listed in the channel settings.
     func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
         let member = useCase.members[indexPath.row]
         guard channel.myRole == .operator, member.userId != SendbirdChat.getCurrentUser()?.userId else { return nil }

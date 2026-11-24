@@ -91,7 +91,6 @@ class OpenChannelViewController: UIViewController {
             messageInputView.topAnchor.constraint(equalTo: tableView.bottomAnchor),
             messageInputView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             messageInputView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            // The keyboard layout guide moves the input above the keyboard.
             messageInputView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
             messageInputView.heightAnchor.constraint(equalToConstant: 50)
         ])

@@ -7,7 +7,6 @@ import SwiftUI
 import PhotosUI
 @preconcurrency import SendbirdChatSDK
 
-/// Shows the current user, lets the user edit the profile, and disconnects.
 /// Add sections with `.settingsSections { }`.
 public struct SettingsView: View {
     @Environment(ChatSession.self) private var session
@@ -52,7 +51,6 @@ public struct SettingsView: View {
     }
 }
 
-/// Updates the nickname and the profile image of the current user.
 public struct ProfileEditView: View {
     @Environment(ChatSession.self) private var session
     @Environment(\.dismiss) private var dismiss

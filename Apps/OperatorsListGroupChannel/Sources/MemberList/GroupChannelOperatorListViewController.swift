@@ -40,7 +40,6 @@ class GroupChannelOperatorListViewController: UITableViewController {
         tableView.register(BasicChannelMemberCell.self)
         setupNavigation()
         useCase.loadNextPage()
-        // The operator update event tells that the operators changed, so the list loads them again.
         SendbirdChat.addChannelDelegate(self, identifier: delegateIdentifier)
     }
     

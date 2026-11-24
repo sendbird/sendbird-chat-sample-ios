@@ -9,7 +9,6 @@ import SwiftUI
 // MARK: - Error alert
 
 public extension View {
-    /// Shows an alert while `error` is not `nil`, and clears it when dismissed.
     func errorAlert(_ error: Binding<Error?>) -> some View {
         alert(
             "Error",
@@ -29,7 +28,6 @@ public extension View {
 
 // MARK: - Avatar
 
-/// A round profile image, or the initial of the name when there is no image.
 public struct AvatarView: View {
     let url: String?
     let name: String
@@ -64,28 +62,23 @@ public struct AvatarView: View {
 // MARK: - Helpers
 
 public extension User {
-    /// The nickname, or the user ID when the nickname is empty.
     var displayName: String { nickname.isEmpty ? userId : nickname }
 }
 
 public extension BaseMessage {
-    /// Whether the current user sent the message.
     var isMine: Bool { sender?.userId == SendbirdChat.getCurrentUser()?.userId }
 
-    /// A stable identity for SwiftUI lists. Unsent messages have no message ID yet, so they use the request ID.
+    /// Unsent messages have no message ID yet, so they use the request ID.
     var listID: String { requestId.isEmpty ? "message-\(messageId)" : requestId }
 
-    /// The creation date of the message.
     var createdDate: Date { Date(timeIntervalSince1970: TimeInterval(createdAt) / 1000) }
 }
 
 public extension BaseChannel {
-    /// The channel name, or a placeholder when the name is empty.
     var displayName: String { name.isEmpty ? "Untitled channel" : name }
 }
 
 public extension GroupChannel {
-    /// The channel name, or the nicknames of the other members when the name is empty or default.
     var title: String {
         if name.isEmpty == false, name != "Group Channel" { return name }
         let others = members.filter { $0.userId != SendbirdChat.getCurrentUser()?.userId }.map(\.displayName)
@@ -93,7 +86,6 @@ public extension GroupChannel {
     }
 }
 
-/// An empty state with a title and a system image.
 public struct EmptyStateView: View {
     let title: String
     let systemImage: String
@@ -114,7 +106,6 @@ public struct EmptyStateView: View {
     }
 }
 
-/// Asks for a text, for example a new channel name or an edited message.
 struct TextPromptModifier: ViewModifier {
     let title: String
     @Binding var isPresented: Bool
@@ -137,7 +128,6 @@ struct TextPromptModifier: ViewModifier {
 }
 
 public extension View {
-    /// Shows an alert with a text field.
     func textPrompt(
         _ title: String,
         isPresented: Binding<Bool>,

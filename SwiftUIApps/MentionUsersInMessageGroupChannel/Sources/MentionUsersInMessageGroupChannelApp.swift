@@ -19,19 +19,15 @@ struct MentionUsersInMessageGroupChannelApp: App {
     var body: some Scene {
         WindowGroup {
             GroupChannelSampleView(title: "Mention Users")
-                // The message input with the mention picker.
                 .groupChannelInput { channel in
                     MentionInputBar(channel: channel)
                 }
-                // Messages with the mentions highlighted.
                 .messageContent { message in
                     MentionMessageBubble(message: message)
                 }
-                // Who a message mentions.
                 .messageAccessory { message in
                     MentionedUsersLabel(message: message)
                 }
-                // The number of unread mentions in each channel row.
                 .groupChannelRowAccessory { channel in
                     UnreadMentionCountBadge(channel: channel)
                 }

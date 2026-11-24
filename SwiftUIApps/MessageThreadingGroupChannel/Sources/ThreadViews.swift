@@ -9,7 +9,6 @@ import SwiftUICommonModule
 
 // MARK: - Channel screen
 
-/// The channel screen. It lists only top-level messages and pushes the thread of a message when asked to.
 struct ThreadedChannelView: View {
     let channel: GroupChannel
     @State private var router = ThreadRouter()
@@ -23,14 +22,11 @@ struct ThreadedChannelView: View {
     }
 }
 
-/// Opens the thread of a message from the rows of the channel screen.
 @MainActor
 @Observable
 final class ThreadRouter {
-    /// The parent message of the open thread.
     var parentMessage: BaseMessage?
 
-    /// Top-level messages only, each with its thread info (the reply count, the last reply time and the users who replied most).
     nonisolated static func channelMessageListParams() -> MessageListParams {
         let params = GroupChannelModel.defaultParams()
         params.replyType = .none
@@ -40,7 +36,6 @@ final class ThreadRouter {
     }
 }
 
-/// The number of replies of a message, with the users who replied. Tapping it opens the thread.
 struct ThreadSummaryButton: View {
     let message: BaseMessage
     @Environment(ThreadRouter.self) private var router: ThreadRouter?
@@ -70,7 +65,6 @@ struct ThreadSummaryButton: View {
     }
 }
 
-/// Reply in Thread in the context menu of a top-level message.
 struct ReplyInThreadMenuItem: View {
     let message: BaseMessage
     @Environment(ThreadRouter.self) private var router: ThreadRouter?
@@ -86,16 +80,12 @@ struct ReplyInThreadMenuItem: View {
 
 // MARK: - Thread screen
 
-/// The replies of a message in its thread.
-///
-/// `BaseMessage.getThreadedMessages(timestamp:params:completionHandler:)` loads the replies,
-/// and a reply is a message sent with `parentMessageId`.
+/// Loads replies with `BaseMessage.getThreadedMessages(timestamp:params:completionHandler:)`; a reply is a message sent with `parentMessageId`.
 @MainActor
 @Observable
 final class ThreadModel {
     let channel: GroupChannel
     private(set) var parent: BaseMessage
-    /// The replies, oldest first.
     private(set) var replies: [BaseMessage] = []
     /// Increases on every change. The SDK updates messages in place, so the rows read it to redraw.
     private(set) var revision = 0
@@ -129,7 +119,6 @@ final class ThreadModel {
         }
     }
 
-    /// Starts receiving new replies, then loads the latest 100 replies.
     func start() async {
         SendbirdChat.addChannelDelegate(events, identifier: identifier)
         let params = ThreadedMessageListParams()
@@ -149,12 +138,10 @@ final class ThreadModel {
         }
     }
 
-    /// Stops receiving replies.
     func stop() {
         SendbirdChat.removeChannelDelegate(forIdentifier: identifier)
     }
 
-    /// Sends a reply to the parent message. It shows as pending until the server accepts it, or as failed.
     func sendReply(_ text: String) async {
         let params = UserMessageCreateParams(message: text)
         params.parentMessageId = parent.messageId
@@ -168,7 +155,7 @@ final class ThreadModel {
         }
     }
 
-    /// Adds a reply, or replaces it when it is already listed, for example a pending one that succeeded.
+    /// Replaces the reply when it is already listed, for example a pending one that succeeded.
     private func upsert(_ reply: BaseMessage) {
         if let index = replies.firstIndex(where: { $0.requestId.isEmpty == false && $0.requestId == reply.requestId || $0.messageId == reply.messageId && reply.messageId > 0 }) {
             replies[index] = reply
@@ -179,7 +166,7 @@ final class ThreadModel {
     }
 }
 
-/// Receives the replies of one thread on the main queue, where the SDK calls delegates by default.
+/// The SDK calls delegates on the main queue by default.
 @MainActor
 final class ThreadEvents: NSObject, @preconcurrency GroupChannelDelegate {
     var channelURL = ""
@@ -210,7 +197,6 @@ final class ThreadEvents: NSObject, @preconcurrency GroupChannelDelegate {
     }
 }
 
-/// The parent message on top, then its replies, and an input that sends replies.
 struct ThreadView: View {
     @State private var model: ThreadModel
 
@@ -259,7 +245,6 @@ struct ThreadView: View {
 
 @MainActor
 extension BaseMessage {
-    /// Loads the replies of this message around `timestamp`, and the latest state of this message.
     func getThreadedMessages(timestamp: Int64, params: ThreadedMessageListParams) async throws -> (parent: BaseMessage, replies: [BaseMessage]) {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<SDKObject<(BaseMessage, [BaseMessage])>, Error>) in
             getThreadedMessages(timestamp: timestamp, params: params) { parent, replies, error in

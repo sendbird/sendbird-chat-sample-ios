@@ -2,7 +2,7 @@
 //  MentionUsersInMessageOpenChannelApp.swift
 //  MentionUsersInMessageOpenChannelSwiftUI
 //
-//  Mentions participants in a message with `mentionedUserIds` and `mentionType = .users`,
+//  Mentions participants in a message with `mentionedUsers` and `mentionType = .users`,
 //  and highlights the messages that mention the current user.
 //
 
@@ -29,7 +29,6 @@ struct MentionUsersInMessageOpenChannelApp: App {
     }
 }
 
-/// The message input of the channel screen, with a button to pick participants to mention.
 struct MentionMessageInput: View {
     let channel: OpenChannel
     @Environment(OpenChannelModel.self) private var model
@@ -72,7 +71,6 @@ struct MentionMessageInput: View {
         }
     }
 
-    /// Sends the text with the selected users as mentions, then clears the selection.
     private func send(_ text: String) async {
         let params = UserMessageCreateParams(message: text)
         params.mentionType = .users
@@ -110,7 +108,6 @@ struct MentionPickerView: View {
     }
 }
 
-/// The users mentioned in a message. Messages mentioning the current user get a badge.
 struct MentionsView: View {
     let message: BaseMessage
 

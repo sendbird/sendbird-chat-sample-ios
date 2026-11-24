@@ -2,21 +2,21 @@
 //  LocalCachingGroupChannelApp.swift
 //  LocalCachingGroupChannelSwiftUI
 //
-//  Local caching keeps channels and messages in a database on the device, so the channel list and
-//  the channel screen show them right away, even without a connection.
+//  Local caching stores channels and messages on the device, so the channel list and channel screen
+//  show them right away, even without a connection.
 //
-//  - Turn it on with `InitParams(isLocalCachingEnabled: true, localCacheConfig:)`.
-//  - `GroupChannelCollection` and `MessageCollection` read the cache first, then sync with the server
-//    (see `GroupChannelListModel` and `GroupChannelModel` in SwiftUICommonModule).
-//    After a reconnection, they fetch what changed while the app was disconnected.
-//  - When the network is lost, the messages you send stay pending in the cache and the SDK resends them
-//    once the connection comes back (auto resend, `LocalCacheConfig.enableAutoResend`).
-//  - `SendbirdChat.getCachedDataSize()`, `clearCachedMessages(channelURL:)` and `clearCachedData()`
-//    manage the cache.
+//  - Enable it with `InitParams(isLocalCachingEnabled: true, localCacheConfig:)`.
+//  - `GroupChannelCollection` and `MessageCollection` read the cache first, then sync with the server,
+//    and fetch what changed after a reconnection (see `GroupChannelListModel` and `GroupChannelModel`
+//    in SwiftUICommonModule).
+//  - Messages sent without network stay pending in the cache and are resent when the connection
+//    comes back (`LocalCacheConfig.enableAutoResend`).
+//  - Manage the cache with `SendbirdChat.getCachedDataSize()`, `clearCachedMessages(channelURL:)`
+//    and `clearCachedData()`.
 //
-//  Go Offline in the channel menu closes only the WebSocket connection (`SendbirdChat.disconnectWebSocket`):
-//  the screens keep showing cached data and real-time events stop until Reconnect.
-//  The network is still available, so messages you send meanwhile go through the API.
+//  Go Offline (channel menu) closes only the WebSocket (`SendbirdChat.disconnectWebSocket`): the screens
+//  keep showing cached data and real-time events stop until Reconnect. The network is still available,
+//  so messages sent meanwhile go through the API.
 //
 
 import SwiftUI
@@ -30,9 +30,9 @@ struct LocalCachingGroupChannelApp: App {
     init() {
         SendbirdLogger.setLevel(.error, for: .chat)
 
-        // The cache is limited to 256 MB, in megabytes (64 at least). These are the default values.
-        // If the cache is over the limit at a `connect` (not a reconnection), the SDK clears the cached users,
-        // then deletes sent messages, starting with the channel whose message collection was used least recently.
+        // `maxSize` is in megabytes (64 at least). These are the default values.
+        // Over the limit at a `connect` (not a reconnection), the SDK clears cached users, then deletes
+        // sent messages, starting with the channel whose message collection was used least recently.
         let cacheConfig = LocalCacheConfig(isEncryptionEnabled: false, enableAutoResend: true)
         cacheConfig.maxSize = 256
         cacheConfig.clearOrder = .messageCollectionAccessedAt
@@ -73,7 +73,6 @@ struct LocalCachingGroupChannelApp: App {
 
 // MARK: - Connection
 
-/// The state of the WebSocket connection, updated by the SDK's connection events.
 @MainActor
 @Observable
 final class ConnectionMonitor: NSObject, @preconcurrency ConnectionDelegate {
@@ -84,16 +83,14 @@ final class ConnectionMonitor: NSObject, @preconcurrency ConnectionDelegate {
         SendbirdChat.addConnectionDelegate(self, identifier: "LocalCachingGroupChannelApp.ConnectionMonitor")
     }
 
-    /// Closes the WebSocket connection. The SDK keeps the session, and the collections keep showing cached data.
-    /// It calls no `ConnectionDelegate` method, so the state is read in the completion handler.
+    /// `disconnectWebSocket` calls no `ConnectionDelegate` method, so the state is read in the completion handler.
     func goOffline() {
         SendbirdChat.disconnectWebSocket { [weak self] in
             self?.update()
         }
     }
 
-    /// Opens the WebSocket connection again. The SDK calls `didStartReconnection()`, then `didSucceedReconnection()`,
-    /// and the collections fetch the changes they missed.
+    /// The SDK calls `didStartReconnection()`, then `didSucceedReconnection()`, and the collections fetch what they missed.
     func reconnect() {
         SendbirdChat.reconnect()
     }
@@ -109,7 +106,6 @@ final class ConnectionMonitor: NSObject, @preconcurrency ConnectionDelegate {
     func didFailReconnection() { update() }
 }
 
-/// Go Offline or Reconnect in the channel menu.
 struct ConnectionMenuItems: View {
     @Environment(ConnectionMonitor.self) private var connection
 
@@ -122,7 +118,6 @@ struct ConnectionMenuItems: View {
     }
 }
 
-/// Shown above the message input while offline.
 struct OfflineBanner: View {
     @Environment(ConnectionMonitor.self) private var connection
 
@@ -146,7 +141,6 @@ struct OfflineBanner: View {
 
 // MARK: - Cache management
 
-/// Shows the size of the cache and clears it.
 struct LocalCacheSection: View {
     enum ClearState {
         case idle
@@ -183,8 +177,7 @@ struct LocalCacheSection: View {
         }
     }
 
-    /// Removes every cached channel and message, and empties the auto resend queue.
-    /// The next collections load them from the server again.
+    /// Also empties the auto resend queue.
     private func clearCachedData() {
         clearState = .clearing
         SendbirdChat.clearCachedData { _ in

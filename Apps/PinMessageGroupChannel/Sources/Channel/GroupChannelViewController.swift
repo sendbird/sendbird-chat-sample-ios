@@ -53,12 +53,10 @@ class GroupChannelViewController: UIViewController {
     /// They can be older than the messages loaded in the table.
     private var pinnedMessages: [BaseMessage] = []
     
-    /// The messages shown in the table: all messages, or only the pinned ones.
     private var displayedMessages: [BaseMessage] {
         showPinnedMessages ? pinnedMessages : messageListUseCase.messages
     }
     
-    /// Whether the message is pinned in the channel.
     func isPinned(_ message: BaseMessage) -> Bool {
         channel.pinnedMessageIds?.contains(message.messageId) ?? false
     }
@@ -110,7 +108,6 @@ class GroupChannelViewController: UIViewController {
             messageInputView.topAnchor.constraint(equalTo: tableView.bottomAnchor),
             messageInputView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             messageInputView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            // The keyboard layout guide moves the input above the keyboard.
             messageInputView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
             messageInputView.heightAnchor.constraint(equalToConstant: 50)
         ])
@@ -281,7 +278,6 @@ extension GroupChannelViewController{
         })
     }
     
-    /// Loads the pinned messages of the channel, newest message first.
     func loadPinnedMessages() {
         let query = channel.createPinnedMessageListQuery { params in
             params.limit = 50

@@ -63,7 +63,6 @@ extension GroupChannelBannedMemberListViewController {
 // MARK: - UITableViewDelegate
 
 extension GroupChannelBannedMemberListViewController {
-    /// Unbans the user, then loads the list again.
     override func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
         let user = useCase.members[indexPath.row]
         let unbanAction = UIContextualAction(style: .normal, title: "Unban") { [weak self] _, _, completion in

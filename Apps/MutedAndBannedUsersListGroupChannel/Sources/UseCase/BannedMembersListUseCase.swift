@@ -33,7 +33,6 @@ class BannedMembersListUseCase {
         self.channel = channel
     }
     
-    /// Loads the list again from the first page, for example after unbanning a user.
     func reload() {
         members = []
         membersListQuery = channel.createBannedUserListQuery {

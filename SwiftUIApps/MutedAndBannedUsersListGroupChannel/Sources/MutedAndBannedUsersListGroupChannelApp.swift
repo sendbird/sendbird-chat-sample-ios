@@ -27,7 +27,6 @@ struct MutedAndBannedUsersListGroupChannelApp: App {
     }
 }
 
-/// The channel screen with a "Muted and Banned Users" menu item for operators.
 struct RestrictedUsersChannelView: View {
     let channel: GroupChannel
     @State private var isShowingRestrictedUsers = false
@@ -55,7 +54,6 @@ struct RestrictedUsersChannelView: View {
     }
 }
 
-/// The members, the muted users and the banned users of a channel.
 struct RestrictedUsersView: View {
     enum Page: String, CaseIterable {
         case members = "Members"
@@ -63,12 +61,12 @@ struct RestrictedUsersView: View {
         case banned = "Banned"
     }
 
-    /// How long a mute or a ban lasts, in seconds. For a ban, `-1` bans a user until an operator unbans them.
+    /// In seconds. For a ban, `-1` bans a user until an operator unbans them.
     static let restrictionSeconds = 600
 
     let channel: GroupChannel
     @State private var page = Page.muted
-    /// Recreates the lists after a change, so they load the new state from the server.
+    /// Changing it recreates the lists, which reload the new state from the server.
     @State private var listID = UUID()
     @State private var error: Error?
 
@@ -105,7 +103,6 @@ struct RestrictedUsersView: View {
         .errorAlert($error)
     }
 
-    /// Mute and Ban buttons, so the sample has users to list.
     @ViewBuilder
     private func memberActions(_ member: Member) -> some View {
         HStack {
@@ -133,7 +130,6 @@ struct RestrictedUsersView: View {
     }
 }
 
-/// A list of muted or banned users with the reason and the end of each restriction.
 struct RestrictedUserListView<Accessory: View>: View {
     let title: String
     let emptyTitle: String
@@ -202,12 +198,12 @@ struct RestrictedUserListView<Accessory: View>: View {
 @MainActor
 extension PageSource where Item == RestrictedUser {
 
-    /// The muted users of a channel. Only operators can list them.
+    /// Only operators can list them.
     static func mutedUsers(of channel: GroupChannel) -> PageSource<RestrictedUser> {
         restrictedUsers(channel.createMutedUserListQuery { $0.limit = 20 })
     }
 
-    /// The banned users of a channel. Only operators can list them.
+    /// Only operators can list them.
     static func bannedUsers(of channel: GroupChannel) -> PageSource<RestrictedUser> {
         restrictedUsers(channel.createBannedUserListQuery { $0.limit = 20 })
     }
@@ -219,7 +215,6 @@ extension PageSource where Item == RestrictedUser {
 
 @MainActor
 extension RestrictedUserListQuery {
-    /// Loads the next page of muted or banned users.
     func loadNextPage() async throws -> [RestrictedUser] {
         try await withSendbirdResult { completion in loadNextPage(completionHandler: completion) }
     }
@@ -230,28 +225,26 @@ extension RestrictedUserListQuery {
 @MainActor
 extension BaseChannel {
 
-    /// Mutes a user for `seconds`. The user can read but not send messages until the mute ends.
     func muteUser(userId: String, seconds: Int, description: String?) async throws {
         try await withSendbirdCompletion { completion in
             muteUser(userId: userId, seconds: seconds, description: description, completionHandler: completion)
         }
     }
 
-    /// Lifts the mute of a user.
     func unmuteUser(userId: String) async throws {
         try await withSendbirdCompletion { completion in
             unmuteUser(userId: userId, completionHandler: completion)
         }
     }
 
-    /// Bans a user for `seconds`. The user leaves the channel and cannot join it until the ban ends.
+    /// The user leaves the channel and cannot join it until the ban ends.
     func banUser(userId: String, seconds: Int, description: String?) async throws {
         try await withSendbirdCompletion { completion in
             banUser(userId: userId, seconds: seconds, description: description, completionHandler: completion)
         }
     }
 
-    /// Lifts the ban of a user. The user can join the channel again when invited.
+    /// The user can join the channel again when invited.
     func unbanUser(userId: String) async throws {
         try await withSendbirdCompletion { completion in
             unbanUser(userId: userId, completionHandler: completion)

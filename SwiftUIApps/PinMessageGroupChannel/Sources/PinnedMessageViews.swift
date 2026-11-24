@@ -9,18 +9,14 @@ import SwiftUICommonModule
 
 // MARK: - Model
 
-/// The pinned messages of a group channel.
-///
-/// `GroupChannel.pinnedMessageIds` and `GroupChannel.lastPinnedMessage` hold the pins.
-/// The SDK updates them in place and calls `channelDidUpdatePinnedMessages(_:)` whenever a member pins or unpins a message,
-/// so the model keeps value snapshots of them for the views.
+/// The SDK updates `GroupChannel.pinnedMessageIds` and `lastPinnedMessage` in place and calls `channelDidUpdatePinnedMessages(_:)`
+/// whenever a member pins or unpins a message, so the model keeps value snapshots of them for the views.
 @MainActor
 @Observable
 final class PinnedMessagesModel {
     let channel: GroupChannel
     private(set) var pinnedMessageIds: [Int64] = []
     private(set) var lastPinnedMessage: BaseMessage?
-    /// Increases on every pin or unpin, so the list of pinned messages reloads.
     private(set) var revision = 0
     var error: Error?
 
@@ -35,13 +31,11 @@ final class PinnedMessagesModel {
         update()
     }
 
-    /// Starts receiving pin events.
     func start() {
         SendbirdChat.addChannelDelegate(events, identifier: identifier)
         update()
     }
 
-    /// Stops receiving pin events.
     func stop() {
         SendbirdChat.removeChannelDelegate(forIdentifier: identifier)
     }
@@ -50,7 +44,7 @@ final class PinnedMessagesModel {
         message.messageId > 0 && pinnedMessageIds.contains(message.messageId)
     }
 
-    /// Pins a message. Every member receives the pin event, including the current user.
+    /// Every member receives the pin event, including the current user.
     func pin(_ message: BaseMessage) async {
         do {
             try await channel.pinMessage(messageId: message.messageId)
@@ -59,7 +53,6 @@ final class PinnedMessagesModel {
         }
     }
 
-    /// Unpins a message.
     func unpin(_ message: BaseMessage) async {
         do {
             try await channel.unpinMessage(messageId: message.messageId)
@@ -75,7 +68,7 @@ final class PinnedMessagesModel {
     }
 }
 
-/// Receives the pin events of one channel on the main queue, where the SDK calls delegates by default.
+/// The SDK calls delegates on the main queue by default.
 @MainActor
 final class PinnedMessageEvents: NSObject, @preconcurrency GroupChannelDelegate {
     var channelURL = ""
@@ -89,8 +82,6 @@ final class PinnedMessageEvents: NSObject, @preconcurrency GroupChannelDelegate 
 
 // MARK: - Channel screen
 
-/// The channel screen with a banner of the latest pinned message on top.
-/// Tapping the banner shows all pinned messages.
 struct PinnedMessagesChannelView: View {
     @State private var pins: PinnedMessagesModel
     @State private var isShowingPinnedMessages = false
@@ -118,7 +109,6 @@ struct PinnedMessagesChannelView: View {
     }
 }
 
-/// The latest pinned message and the number of pinned messages.
 struct PinnedMessageBanner: View {
     let message: BaseMessage
     let count: Int
@@ -150,7 +140,6 @@ struct PinnedMessageBanner: View {
     }
 }
 
-/// Pin or Unpin in the context menu of a message.
 struct PinMenuItem: View {
     let message: BaseMessage
     @Environment(PinnedMessagesModel.self) private var pins
@@ -166,7 +155,6 @@ struct PinMenuItem: View {
     }
 }
 
-/// A "Pinned" label under a pinned message.
 struct PinnedLabel: View {
     let message: BaseMessage
     @Environment(PinnedMessagesModel.self) private var pins
@@ -183,7 +171,7 @@ struct PinnedLabel: View {
 
 // MARK: - Pinned message list
 
-/// All pinned messages of the channel, newest message first, loaded with a `PinnedMessageListQuery`.
+/// Newest message first.
 struct PinnedMessageListView: View {
     @Environment(PinnedMessagesModel.self) private var pins
     @Environment(\.dismiss) private var dismiss
@@ -230,7 +218,6 @@ struct PinnedMessageListView: View {
                         .accessibilityIdentifier("sheet.done")
                 }
             }
-            // Reloads when a member pins or unpins a message.
             .task(id: pins.revision) {
                 let channel = pins.channel
                 let list = PagedListModel<PinnedMessage> { .pinnedMessages(of: channel) }
@@ -242,7 +229,6 @@ struct PinnedMessageListView: View {
 }
 
 extension BaseMessage {
-    /// The text of a message, or the file name of a file message.
     var pinnedPreview: String {
         (self as? FileMessage)?.name ?? message
     }
@@ -250,7 +236,6 @@ extension BaseMessage {
 
 @MainActor
 extension PageSource where Item == PinnedMessage {
-    /// The pinned messages of a group channel.
     static func pinnedMessages(of channel: GroupChannel) -> PageSource<PinnedMessage> {
         let query = channel.createPinnedMessageListQuery { $0.limit = 20 }
         return PageSource(hasNext: { query?.hasNext ?? false }, loadNext: { try await query?.loadNextPage() ?? [] })
@@ -261,12 +246,10 @@ extension PageSource where Item == PinnedMessage {
 
 @MainActor
 extension BaseChannel {
-    /// Pins a message in the channel.
     func pinMessage(messageId: Int64) async throws {
         try await withSendbirdCompletion { completion in pinMessage(messageId: messageId, completionHandler: completion) }
     }
 
-    /// Unpins a message.
     func unpinMessage(messageId: Int64) async throws {
         try await withSendbirdCompletion { completion in unpinMessage(messageId: messageId, completionHandler: completion) }
     }
@@ -274,7 +257,6 @@ extension BaseChannel {
 
 @MainActor
 extension PinnedMessageListQuery {
-    /// Loads the next page of pinned messages.
     func loadNextPage() async throws -> [PinnedMessage] {
         try await withSendbirdResult { completion in loadNextPage(completionHandler: completion) }
     }

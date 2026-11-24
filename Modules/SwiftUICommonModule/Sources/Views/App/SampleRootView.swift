@@ -6,17 +6,13 @@
 import SwiftUI
 @preconcurrency import SendbirdChatSDK
 
-/// Shows the login screen until the user connects, then `content`.
-/// It reconnects with the last user ID on launch and injects the `ChatSession` into the environment.
+/// Reconnects with the last user ID on launch and injects the `ChatSession` into the environment.
 public struct SampleRootView<Content: View>: View {
     let title: String
     let content: () -> Content
     @State private var session = ChatSession()
     @State private var didTryReconnect = false
 
-    /// - Parameters:
-    ///   - title: The name of the sample, shown on the login screen.
-    ///   - content: The main screen, shown once the user connects.
     public init(title: String, @ViewBuilder content: @escaping () -> Content) {
         self.title = title
         self.content = content
@@ -41,7 +37,7 @@ public struct SampleRootView<Content: View>: View {
     }
 }
 
-/// Connects the user with a user ID. The sample application allows users to connect without a token.
+/// The sample application allows users to connect without a token.
 public struct LoginView: View {
     let title: String
     @Environment(ChatSession.self) private var session

@@ -87,9 +87,7 @@ final class ReportMessageUserUseCase {
         }
     }
     
-    /// Loads the report categories of the application with `SendbirdChat.getReportCategoryInfoList`
-    /// and calls `completion` with the one named `name`, or with the first category when the application
-    /// has no category with that name. The SDK keeps the list after the first request.
+    /// The SDK keeps the report category list after the first request.
     private func withReportCategory(named name: String, completion: @escaping (ReportCategoryInfo) -> Void) {
         SendbirdChat.getReportCategoryInfoList { [weak self] categories, error in
             guard let self = self else {

@@ -8,7 +8,7 @@
 import Foundation
 import SendbirdChatSDK
 
-/// Creates polls and changes them. The message collection of the channel receives the poll events,
+/// The message collection of the channel receives the poll events,
 /// including the current user's votes, and updates the poll messages, so this use case needs no channel delegate.
 class PollUseCase {
     

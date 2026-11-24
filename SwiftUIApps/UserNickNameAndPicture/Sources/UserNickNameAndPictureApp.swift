@@ -27,7 +27,6 @@ struct UserNickNameAndPictureApp: App {
     }
 }
 
-/// The channels and the profile of the current user.
 struct MainView: View {
     @State private var isSettingUpProfile = false
 
@@ -44,7 +43,6 @@ struct MainView: View {
             }
         }
         .onAppear {
-            // A new user has no nickname yet. Ask for one, so other members know who they are talking to.
             if SendbirdChat.getCurrentUser()?.nickname.isEmpty == true { isSettingUpProfile = true }
         }
         .sheet(isPresented: $isSettingUpProfile) {
@@ -55,10 +53,9 @@ struct MainView: View {
 
 // MARK: - Profile
 
-/// Shows the nickname and the profile image of the current user, and edits them.
 struct ProfileView: View {
     @Environment(ChatSession.self) private var session
-    /// The profile the SDK has for the current user. `User` changes in place, so the view keeps a value copy.
+    /// `User` changes in place, so the view keeps a value copy.
     @State private var profile = SendbirdChat.getCurrentUser().map(UserProfile.init)
     @State private var isEditing = false
 
@@ -100,7 +97,6 @@ struct ProfileView: View {
     }
 }
 
-/// Edits the nickname and the profile image of the current user.
 struct ProfileEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var nickname = SendbirdChat.getCurrentUser()?.nickname ?? ""
@@ -189,7 +185,7 @@ struct ProfileEditor: View {
 
 @MainActor
 extension SendbirdChat {
-    /// Updates the nickname and the profile image of the current user, and reports the upload progress (0...1) of the image.
+    /// Reports the upload progress of the image, from 0 to 1.
     static func updateCurrentUserInfo(params: UserUpdateParams, progress: @escaping @Sendable @MainActor (Double) -> Void) async throws {
         let progressHandler = makeProgressHandler(progress)
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
@@ -215,7 +211,6 @@ extension SendbirdChat {
 }
 
 private extension UIImage {
-    /// The image scaled down so that its longer side is at most `maxLength` points.
     func resizedForProfile(maxLength: CGFloat = 512) -> UIImage {
         let scale = min(1, maxLength / max(size.width, size.height))
         guard scale < 1 else { return self }

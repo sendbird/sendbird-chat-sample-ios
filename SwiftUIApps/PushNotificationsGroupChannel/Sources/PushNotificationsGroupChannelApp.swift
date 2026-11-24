@@ -41,27 +41,21 @@ struct PushNotificationsGroupChannelApp: App {
 
 // MARK: - Registering the device token and handling notifications
 
-/// The push notification state shared by the app delegate and the views.
 @MainActor
 @Observable
 final class PushNotificationState {
-    /// Whether Sendbird has the device token of this device, or why not.
     var tokenStatus = "Waiting for the device token…"
-    /// The APNs device token of this device. The app keeps it to register or unregister it later.
     var deviceToken: Data?
-    /// Whether the device token is registered for the current user.
     var isRegistered = false
-    /// The channel URL of the last tapped Sendbird notification.
     var tappedChannelURL: String?
 
-    /// Whether the user wants push notifications on this device. The app keeps the choice across launches.
     var wantsPush: Bool {
         get { UserDefaults.standard.object(forKey: Self.wantsPushKey) as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: Self.wantsPushKey) }
     }
     private static let wantsPushKey = "sendbird_swiftui_push_enabled"
 
-    /// Registers the device token now and again after every login, unless the user turned push notifications off.
+    /// Registers the device token now and after every login, unless the user turned push notifications off.
     @ObservationIgnored let registration = PushTokenRegistration()
 
     init() {
@@ -77,7 +71,6 @@ final class PushNotificationState {
     }
 }
 
-/// Asks for permission, gets the APNs device token and gives it to Sendbird, and handles notifications.
 final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     let push = PushNotificationState()
 
@@ -106,12 +99,10 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
         push.tokenStatus = "No device token: \(error.localizedDescription)"
     }
 
-    /// Shows notifications while the app is in the foreground.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         [.banner, .list, .sound]
     }
 
-    /// Opens the channel of a tapped Sendbird notification.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let userInfo = response.notification.request.content.userInfo
         // Sendbird puts its data under the "sendbird" key. Other notifications don't have it.
@@ -126,7 +117,6 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
     }
 }
 
-/// Presents the channel of a tapped notification.
 struct OpenTappedNotification: ViewModifier {
     let push: PushNotificationState
     @State private var channel: ChannelSelection?
@@ -164,7 +154,6 @@ struct OpenTappedNotification: ViewModifier {
     }
 }
 
-/// A channel shown in a sheet.
 struct ChannelSelection: Identifiable {
     let channel: GroupChannel
     var id: String { channel.channelURL }
@@ -172,7 +161,6 @@ struct ChannelSelection: Identifiable {
 
 // MARK: - Push trigger options
 
-/// The device token status and which messages notify the user in all channels.
 struct PushSettingsSection: View {
     let push: PushNotificationState
     @State private var triggerOption: PushTriggerOption?
@@ -211,7 +199,6 @@ struct PushSettingsSection: View {
         .errorAlert($error)
     }
 
-    /// Registers or unregisters the device token of this device for the current user.
     private func setRegistered(_ isRegistered: Bool) async {
         guard let deviceToken = push.deviceToken else { return }
         do {
@@ -238,11 +225,11 @@ struct PushSettingsSection: View {
     }
 }
 
-/// Which messages of one channel notify the user. `.default` follows the option of all channels.
+/// `.default` follows the option of all channels.
 struct ChannelPushTriggerMenu: View {
     let channel: GroupChannel
-    /// The option shown in the menu. The SDK updates `myPushTriggerOption` of the channel in place,
-    /// which SwiftUI does not observe, so the view keeps its own copy.
+    /// The SDK updates the channel's `myPushTriggerOption` in place, which SwiftUI does not observe,
+    /// so the view keeps its own copy.
     @State private var option: GroupChannelPushTriggerOption?
     @State private var error: Error?
 
@@ -279,7 +266,6 @@ struct ChannelPushTriggerMenu: View {
 
 @MainActor
 extension SendbirdChat {
-    /// Which messages notify the current user in all group channels.
     static func pushTriggerOption() async throws -> PushTriggerOption {
         try await withSendbirdResult { completion in
             // The SDK always passes an option, even with an error. `withSendbirdResult` throws the error first.
@@ -287,7 +273,6 @@ extension SendbirdChat {
         }
     }
 
-    /// Sets which messages notify the current user in all group channels.
     static func setPushTriggerOption(_ option: PushTriggerOption) async throws {
         try await withSendbirdCompletion { completion in
             setPushTriggerOption(option, completionHandler: completion)
@@ -297,14 +282,13 @@ extension SendbirdChat {
 
 @MainActor
 extension SendbirdChat {
-    /// Registers the APNs device token of this device for the current user, keeping the tokens of their other devices.
+    /// Keeps the tokens of the user's other devices.
     static func registerDevicePushToken(_ deviceToken: Data) async throws {
         try await withSendbirdCompletion { completion in
             registerDevicePushTokenForMultiDevicePush(deviceToken) { _, error in completion(error) }
         }
     }
 
-    /// Unregisters the APNs device token of this device for the current user.
     static func unregisterDevicePushToken(_ deviceToken: Data) async throws {
         try await withSendbirdCompletion { completion in
             unregisterPushToken(deviceToken, completionHandler: completion)
@@ -314,7 +298,6 @@ extension SendbirdChat {
 
 @MainActor
 extension GroupChannel {
-    /// Sets which messages of this channel notify the current user.
     func setMyPushTriggerOption(_ option: GroupChannelPushTriggerOption) async throws {
         try await withSendbirdCompletion { completion in
             setMyPushTriggerOption(option, completionHandler: completion)

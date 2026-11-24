@@ -21,11 +21,9 @@ struct PinMessageGroupChannelApp: App {
             GroupChannelSampleView(title: "Pin Message") { channel in
                 PinnedMessagesChannelView(channel: channel)
             }
-            // Pin and Unpin in the context menu of each message.
             .messageMenuItems { message in
                 PinMenuItem(message: message)
             }
-            // A "Pinned" label under pinned messages.
             .messageAccessory { message in
                 PinnedLabel(message: message)
             }

@@ -56,7 +56,6 @@ class GroupMemberListViewController: UIViewController {
         SendbirdChat.addChannelDelegate(self, identifier: delegateIdentifier)
     }
     
-    /// Loads the members again with their current roles.
     private func reloadMembers() {
         useCase.resetAndLoad()
         // `resetAndLoad()` empties the members, so the table must not show the old rows.

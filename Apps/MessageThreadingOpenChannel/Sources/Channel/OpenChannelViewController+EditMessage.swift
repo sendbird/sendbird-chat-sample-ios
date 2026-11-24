@@ -43,7 +43,6 @@ extension OpenChannelViewController {
                     self?.targetMessageForScrolling = message
                     self?.messageListUseCase.didSuccessSendMessage(message)
                 case .failure(let error):
-                    // Shows the reply as failed instead of pending.
                     self?.messageListUseCase.didFailSendMessage(userMessage)
                     self?.presentAlert(error: error)
                 }

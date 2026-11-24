@@ -18,7 +18,6 @@ class OpenChannelViewController: UIViewController {
     private lazy var tableView: UITableView = {
         let tableView: UITableView = UITableView(frame: .zero, style: .plain)
         tableView.register(AddExtraDataMessageCell.self)
-        // Shows the channel color of the view behind the messages.
         tableView.backgroundColor = .clear
         tableView.register(BasicFileCell.self)
         tableView.rowHeight = UITableView.automaticDimension
@@ -89,7 +88,6 @@ class OpenChannelViewController: UIViewController {
             messageInputView.topAnchor.constraint(equalTo: tableView.bottomAnchor),
             messageInputView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             messageInputView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            // The keyboard layout guide moves the input above the keyboard.
             messageInputView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
             messageInputView.heightAnchor.constraint(equalToConstant: 50)
         ])

@@ -20,7 +20,6 @@ extension GroupChannelViewController {
         let alert = UIAlertController(title: "Choose action for message", message: message.message, preferredStyle: .actionSheet)
         
         for reaction in ["👍", "👏", "😂", "😵‍💫", "😡"] {
-            // Choosing a reaction the current user already added removes it.
             let title = reactToMessageUseCase.hasReacted(to: message, with: reaction) ? "Remove \(reaction)" : reaction
             alert.addAction(
                 UIAlertAction(title: title, style: .default) { [weak self] _ in

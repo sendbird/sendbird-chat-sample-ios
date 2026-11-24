@@ -39,7 +39,6 @@ struct ReportMessageUserGroupChannelApp: App {
     }
 }
 
-/// Report Message and Report User items for the messages of other members.
 struct ReportMessageMenuItems: View {
     let message: BaseMessage
     @Environment(GroupChannelModel.self) private var model

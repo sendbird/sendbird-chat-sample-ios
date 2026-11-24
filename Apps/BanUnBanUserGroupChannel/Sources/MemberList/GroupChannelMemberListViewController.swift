@@ -48,7 +48,7 @@ class GroupMemberListViewController: UIViewController {
         loadBannedUsers()
     }
     
-    /// Banned users are no longer members, so operators see them in a separate section to unban them.
+    /// Banned users are no longer members, so they are listed in a separate section.
     private func loadBannedUsers() {
         guard channel.myRole == .operator else { return }
         banUnBanUseCase.loadBannedUsers { [weak self] result in
@@ -102,7 +102,6 @@ extension GroupMemberListViewController: UITableViewDataSource {
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let isMyRow = Section(rawValue: indexPath.section) == .members
             && useCase.members[indexPath.row].userId == SendbirdChat.getCurrentUser()?.userId
-        // Operators can ban the other members, not themselves.
         if channel.myRole == .operator, isMyRow == false {
             let cell: GroupChannelMemberCell = tableView.dequeueReusableCell(for: indexPath)
             if Section(rawValue: indexPath.section) == .bannedUsers {

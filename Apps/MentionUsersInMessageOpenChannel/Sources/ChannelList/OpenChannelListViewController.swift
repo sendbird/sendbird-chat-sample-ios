@@ -188,7 +188,6 @@ extension OpenChannelListViewController: UISearchResultsUpdating {
         let text = searchController.searchBar.text ?? ""
         guard text != useCase.channelNameFilter else { return }
 
-        // Waits for the user to stop typing before querying the server.
         pendingSearch?.cancel()
         let search = DispatchWorkItem { [weak self] in
             self?.useCase.channelNameFilter = text

@@ -6,7 +6,6 @@
 import SwiftUI
 @preconcurrency import SendbirdChatSDK
 
-/// The current user's group channels. Selecting a channel pushes `GroupChannel` on the navigation stack.
 public struct GroupChannelListView: View {
     @State private var model: GroupChannelListModel
     @State private var isCreatingChannel = false
@@ -14,7 +13,6 @@ public struct GroupChannelListView: View {
     @Environment(\.groupChannelSwipeActions) private var swipeActions
     @Environment(\.groupChannelListToolbarItems) private var toolbarItems
 
-    /// - Parameter makeQuery: Builds the query of the list. Override it to filter or order channels.
     public init(makeQuery: @escaping () -> GroupChannelListQuery = GroupChannelListModel.defaultQuery) {
         _model = State(initialValue: GroupChannelListModel(makeQuery: makeQuery))
     }
@@ -67,7 +65,6 @@ public struct GroupChannelListView: View {
     }
 }
 
-/// A group channel with its cover, name, last message and unread count.
 public struct GroupChannelRow: View {
     let channel: GroupChannel
     let accessory: ChannelViewBuilder<GroupChannel>?
@@ -117,7 +114,6 @@ public struct GroupChannelRow: View {
     }
 }
 
-/// Creates a group channel with the selected users. The current user becomes its operator.
 public struct CreateGroupChannelView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.configureGroupChannelCreateParams) private var configureParams
@@ -164,7 +160,6 @@ public struct CreateGroupChannelView: View {
         do {
             let channel = try await GroupChannel.createChannel(params: params)
             dismiss()
-            // A new channel has no message yet, so it is listed last. Open it right away.
             openGroupChannel?(channel)
         } catch {
             self.error = error
@@ -172,7 +167,6 @@ public struct CreateGroupChannelView: View {
     }
 }
 
-/// Lists the users of the application and lets the user select some of them.
 public struct UserPickerView<Header: View>: View {
     @Binding var selection: [User]
     let excludedUserIds: Set<String>
@@ -217,7 +211,6 @@ public struct UserPickerView<Header: View>: View {
             }
         }
         .task(id: searchText) {
-            // Waits for the user to stop typing before querying the server.
             try? await Task.sleep(for: .milliseconds(300))
             guard Task.isCancelled == false else { return }
             let prefix = searchText

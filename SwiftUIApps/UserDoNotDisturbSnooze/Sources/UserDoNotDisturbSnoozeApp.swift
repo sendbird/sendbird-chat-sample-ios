@@ -42,11 +42,9 @@ struct UserDoNotDisturbSnoozeApp: App {
 
 // MARK: - Do Not Disturb
 
-/// A daily time window without push notifications, saved as a weekly schedule.
 struct DoNotDisturbSection: View {
-    /// The saved time window, or `nil` when Do Not Disturb is off.
     @State private var savedWindow: DndTimeWindow?
-    /// The time zone of the saved schedule. Its hours are in this time zone.
+    /// The hours of the saved schedule are in this time zone.
     @State private var savedTimeZone = TimeZone.current
     @State private var start = DateComponents(hour: 22, minute: 0)
     @State private var end = DateComponents(hour: 23, minute: 59)
@@ -92,7 +90,6 @@ struct DoNotDisturbSection: View {
         }
     }
 
-    /// Saves the same time window for every day of the week, in the time zone of the device.
     private func save() async {
         let window = DndTimeWindow(startHour: start.hour ?? 0, startMinute: start.minute ?? 0, endHour: end.hour ?? 0, endMinute: end.minute ?? 0)
         // A window must start before it ends on the same day. Split overnight windows into two windows.
@@ -119,7 +116,6 @@ struct DoNotDisturbSection: View {
         }
     }
 
-    /// Edits the hour and minute of `components` with a date picker.
     private func time(_ components: Binding<DateComponents>) -> Binding<Date> {
         Binding(
             get: { Calendar.current.date(from: components.wrappedValue) ?? .now },
@@ -138,7 +134,6 @@ struct ScheduleError: LocalizedError {
 
 // MARK: - Snooze
 
-/// Stops push notifications once, from now until the end of a period.
 struct SnoozeSection: View {
     @State private var snoozedUntil: Date?
     @State private var duration: Duration = .seconds(3600)
@@ -205,7 +200,6 @@ struct SnoozeSection: View {
 
 // MARK: - Registering the device token
 
-/// Asks for permission, gets the APNs device token and gives it to Sendbird.
 final class PushAppDelegate: NSObject, UIApplicationDelegate {
     /// Registers the device token now and again after every login.
     private let registration: PushTokenRegistration = {
@@ -236,13 +230,13 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate {
 
 // MARK: - Async wrappers
 
-/// A weekly Do Not Disturb schedule. The hours of its time windows are in `timeZone`.
+/// The hours of the time windows are in `timeZone`.
 struct WeeklyDoNotDisturb {
     let schedules: [DndDayEntry]
     let timeZone: TimeZone
 }
 
-/// A snooze period. The timestamps are in milliseconds.
+/// The timestamps are in milliseconds.
 struct SnoozePeriod {
     let isEnabled: Bool
     let startTimestamp: Int64
@@ -252,7 +246,6 @@ struct SnoozePeriod {
 // The SDK calls completion handlers on the main queue by default, so these wrappers are main actor isolated.
 @MainActor
 extension SendbirdChat {
-    /// The weekly Do Not Disturb schedule of the current user and its time zone.
     static func weeklyDoNotDisturb() async throws -> WeeklyDoNotDisturb {
         try await withCheckedThrowingContinuation { continuation in
             getWeeklyDoNotDisturb { schedules, timeZone, error in
@@ -279,7 +272,6 @@ extension SendbirdChat {
         }
     }
 
-    /// The snooze period of the current user.
     static func snoozePeriod() async throws -> SnoozePeriod {
         try await withCheckedThrowingContinuation { continuation in
             getSnoozePeriod { isEnabled, startTimestamp, endTimestamp, error in
@@ -292,7 +284,6 @@ extension SendbirdChat {
         }
     }
 
-    /// Starts or stops snoozing the push notifications of the current user.
     static func saveSnoozePeriod(enabled: Bool, startTimestamp: Int64, endTimestamp: Int64) async throws {
         try await withSendbirdCompletion { completion in
             setSnoozePeriod(enabled: enabled, startTimestamp: startTimestamp, endTimestamp: endTimestamp, completionHandler: completion)

@@ -28,7 +28,7 @@ open class GroupChannelUserSelectionUseCase {
     
     private var userListQuery: ApplicationUserListQuery?
 
-    /// Lists only the users whose nickname starts with this text. Call `reloadUsers()` after changing it.
+    /// Call `reloadUsers()` after changing it.
     public var nicknamePrefix: String = ""
     
     public init(channel: GroupChannel?) {
@@ -40,7 +40,6 @@ open class GroupChannelUserSelectionUseCase {
         userListQuery = query
 
         query.loadNextPage { [weak self] users, error in
-            // Ignores the results of a query replaced by a newer one, for example while searching.
             guard let self = self, query === self.userListQuery else { return }
 
             if let error = error {

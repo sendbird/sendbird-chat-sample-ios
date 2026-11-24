@@ -26,7 +26,6 @@ struct AddRemoveOperatorsGroupChannelApp: App {
     }
 }
 
-/// The channel screen with a "Manage Operators" menu item and a banner with the current user's role.
 struct OperatorsChannelView: View {
     let channel: GroupChannel
     @State private var isManagingOperators = false
@@ -53,8 +52,6 @@ struct OperatorsChannelView: View {
     }
 }
 
-/// Shows whether the current user is an operator of the channel.
-///
 /// The SDK updates `myRole` when an operator adds or removes the current user, and the message collection
 /// reports the channel update. The banner reads `revision` to redraw, because the channel is updated in place.
 struct MyRoleBanner: View {
@@ -76,14 +73,12 @@ struct MyRoleBanner: View {
     }
 }
 
-/// The members of the channel. Operators can make a member an operator, or remove the operator role.
-///
 /// `addOperators` and `removeOperators` only report success: the SDK updates `myRole` and the members' roles
 /// when the operator update event arrives. The view listens to `channelDidUpdateOperators` to reload the list
 /// after its own changes and after changes made by other operators.
 struct ManageOperatorsView: View {
     let channel: GroupChannel
-    /// Recreates the member list, so it loads the new roles from the server.
+    /// Recreates the member list so it reloads the roles from the server.
     @State private var listID = UUID()
     @State private var isUpdating = false
     @State private var events = OperatorEvents()
@@ -129,7 +124,7 @@ struct ManageOperatorsView: View {
     }
 }
 
-/// Receives the operator updates of one channel on the main queue, where the SDK calls delegates by default.
+/// `@MainActor`: the SDK calls delegates on the main queue by default.
 @MainActor
 final class OperatorEvents: NSObject, @preconcurrency GroupChannelDelegate {
     let identifier = "AddRemoveOperatorsGroupChannel.OperatorEvents.\(UUID().uuidString)"
@@ -147,14 +142,12 @@ final class OperatorEvents: NSObject, @preconcurrency GroupChannelDelegate {
 @MainActor
 extension GroupChannel {
 
-    /// Makes the users operators of the channel. Only operators can add operators.
     func addOperators(userIds: [String]) async throws {
         try await withSendbirdCompletion { completion in
             addOperators(userIds: userIds, completionHandler: completion)
         }
     }
 
-    /// Removes the operator role from the users. Only operators can remove operators.
     func removeOperators(userIds: [String]) async throws {
         try await withSendbirdCompletion { completion in
             removeOperators(userIds: userIds, completionHandler: completion)

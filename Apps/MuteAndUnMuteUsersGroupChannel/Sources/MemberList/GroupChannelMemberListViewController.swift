@@ -73,7 +73,6 @@ extension GroupMemberListViewController: UITableViewDataSource {
     
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let member = useCase.members[indexPath.row]
-        // Operators can mute the other members, not themselves.
         if channel.myRole == .operator, member.userId != SendbirdChat.getCurrentUser()?.userId {
             let cell: GroupChannelMemberCell = tableView.dequeueReusableCell(for: indexPath)
             cell.update(member: useCase.members[indexPath.row], useCase: muteUnmuteUseCase)

@@ -23,9 +23,7 @@ struct DeleteMessageOpenChannelApp: App {
     }
 }
 
-/// The open channel sample with a confirmed delete action and a notice when a message is deleted.
 struct DeleteMessageSampleView: View {
-    /// The message waiting for the user to confirm its deletion, and its channel.
     @State private var pendingDeletion: (message: BaseMessage, model: OpenChannelModel)?
 
     var body: some View {
@@ -48,8 +46,8 @@ struct DeleteMessageSampleView: View {
             }
     }
 
-    /// Deletes the message on the server. Every participant, including the current user,
-    /// then receives `channel(_:messageWasDeleted:)`, which removes the message from `OpenChannelModel`.
+    /// Every participant, including the current user, receives `channel(_:messageWasDeleted:)`,
+    /// which removes the message from `OpenChannelModel`.
     private func delete(_ message: BaseMessage, in model: OpenChannelModel) async {
         do {
             try await model.channel.deleteMessage(message)
@@ -59,7 +57,6 @@ struct DeleteMessageSampleView: View {
     }
 }
 
-/// The context menu item that asks to delete one of the current user's sent messages.
 struct DeleteForEveryoneMenuItem: View {
     let message: BaseMessage
     let onDelete: ((message: BaseMessage, model: OpenChannelModel)) -> Void
@@ -75,7 +72,6 @@ struct DeleteForEveryoneMenuItem: View {
     }
 }
 
-/// A notice shown for a few seconds above the message input when a message of the channel is deleted.
 struct DeletionNotice: View {
     let channelURL: String
     @State private var events = MessageDeletionEvents()
@@ -108,7 +104,6 @@ struct DeletionNotice: View {
     }
 }
 
-/// Counts the messages deleted in one channel with `OpenChannelDelegate`.
 @MainActor
 @Observable
 final class MessageDeletionEvents: NSObject, @preconcurrency OpenChannelDelegate {

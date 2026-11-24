@@ -78,7 +78,6 @@ final class GroupChannelListViewController: UIViewController {
         present(navigation, animated: true)
     }
     
-    /// Opens a channel. A new channel opens right after it is created, because the channel list may not show it yet.
     private func openChannel(_ channel: GroupChannel) {
         let channelViewController = GroupChannelViewController(channel: channel, timestampStorage: timestampStorage)
         channelViewController.hidesBottomBarWhenPushed = true

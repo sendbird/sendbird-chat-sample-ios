@@ -26,7 +26,6 @@ struct HideOrArchiveGroupChannelApp: App {
     }
 }
 
-/// The group channel sample with Hide and Archive swipe actions, and a toolbar button that lists the hidden channels.
 struct HideOrArchiveSampleView: View {
     @State private var isShowingHiddenChannels = false
     @State private var error: Error?
@@ -61,7 +60,6 @@ struct HideOrArchiveSampleView: View {
             .errorAlert($error)
     }
 
-    /// The channels of the current user that are not hidden, ordered by their latest message.
     nonisolated static func unhiddenChannelsQuery() -> GroupChannelListQuery {
         GroupChannel.createMyGroupChannelListQuery {
             $0.order = .latestLastMessage
@@ -71,8 +69,7 @@ struct HideOrArchiveSampleView: View {
         }
     }
 
-    /// Hides the channel from the current user's list. The list's collection removes it
-    /// when the server's channel-hidden event arrives.
+    /// The list's collection removes the channel when the server's channel-hidden event arrives.
     private func hide(_ channel: GroupChannel, allowAutoUnhide: Bool) {
         Task {
             do {
@@ -84,7 +81,6 @@ struct HideOrArchiveSampleView: View {
     }
 }
 
-/// The hidden and archived channels of the current user. Unhide puts a channel back in the channel list.
 struct HiddenChannelListView: View {
     @State private var model = GroupChannelListModel {
         GroupChannel.createMyGroupChannelListQuery {
@@ -139,7 +135,6 @@ struct HiddenChannelListView: View {
     }
 }
 
-/// Shows whether a hidden channel comes back with a new message (hidden) or not (archived).
 struct HiddenStateLabel: View {
     let channel: GroupChannel
 
@@ -157,17 +152,12 @@ struct HiddenStateLabel: View {
 @MainActor
 extension GroupChannel {
 
-    /// Hides the channel from the current user's channel list.
-    /// - Parameters:
-    ///   - hidePreviousMessages: Whether the messages sent before hiding are hidden too.
-    ///   - allowAutoUnhide: Whether a new message unhides the channel. `false` archives the channel.
     func hide(hidePreviousMessages: Bool, allowAutoUnhide: Bool) async throws {
         try await withSendbirdCompletion { completion in
             hide(hidePreviousMessages: hidePreviousMessages, allowAutoUnhide: allowAutoUnhide, completionHandler: completion)
         }
     }
 
-    /// Puts a hidden or archived channel back in the channel list.
     func unhide() async throws {
         try await withSendbirdCompletion { completion in
             unhide(completionHandler: completion)

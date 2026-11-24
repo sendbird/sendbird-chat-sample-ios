@@ -43,24 +43,20 @@ struct UpdateDeleteMessageGroupChannelApp: App {
     }
 }
 
-/// Updates and deletes the messages of other members as an operator.
 @MainActor
 @Observable
 final class MessageModeration {
-    /// The message being edited and its channel.
     private(set) var editingMessage: UserMessage?
     private var editingChannel: GroupChannel?
     var isEditing = false
     var error: Error?
 
-    /// Asks for the new text of a message.
     func edit(_ message: UserMessage, in channel: GroupChannel) {
         editingMessage = message
         editingChannel = channel
         isEditing = true
     }
 
-    /// Operators can update any message of the channel with the same API the sender uses.
     func update(text: String) async {
         guard let message = editingMessage, let channel = editingChannel else { return }
         do {
@@ -70,7 +66,6 @@ final class MessageModeration {
         }
     }
 
-    /// Operators can delete any message of the channel with the same API the sender uses.
     func delete(_ message: BaseMessage, in channel: GroupChannel) async {
         do {
             try await channel.deleteMessage(message)
@@ -80,7 +75,6 @@ final class MessageModeration {
     }
 }
 
-/// Edit as Operator and Delete as Operator for the messages of other members.
 struct OperatorMessageMenuItems: View {
     let message: BaseMessage
     @Environment(GroupChannelModel.self) private var model

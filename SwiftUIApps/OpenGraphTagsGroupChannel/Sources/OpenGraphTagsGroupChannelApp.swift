@@ -4,9 +4,8 @@
 //
 //  Open Graph tags in a group channel: when a user message contains the URL of a web page, the Sendbird server
 //  fetches the Open Graph tags of the page and adds them to the message as `ogMetaData`.
-//  When the server has not cached the tags of the page yet, the message arrives first without them,
-//  then a message update delivers the message with its `ogMetaData`. The message collection reports both,
-//  so the preview appears a moment after the message, for the sender and the other members.
+//  If the server has not cached the page's tags yet, the message arrives without them and a message update
+//  delivers its `ogMetaData` a moment later, for the sender and the other members.
 //
 //  The feature is on by default. If your application does not get Open Graph tags, contact Sendbird support to turn it on.
 //
@@ -24,8 +23,6 @@ struct OpenGraphTagsGroupChannelApp: App {
     var body: some Scene {
         WindowGroup {
             GroupChannelSampleView(title: "Open Graph Tags")
-                // The message collection calls its delegate with the updated message when the
-                // Open Graph tags arrive, and the shared channel screen redraws its rows.
                 .messageAccessory { message in
                     if let ogMetaData = message.ogMetaData {
                         OGMetaDataView(ogMetaData: ogMetaData, messageText: message.message)
@@ -35,11 +32,9 @@ struct OpenGraphTagsGroupChannelApp: App {
     }
 }
 
-/// A link preview built from the Open Graph tags of a message: image, title, description and URL.
-/// Tapping it opens the page.
 struct OGMetaDataView: View {
     let ogMetaData: OGMetaData
-    /// The text of the message, used to identify the preview in UI tests.
+    /// Only identifies the preview in UI tests.
     let messageText: String
 
     var body: some View {
@@ -85,12 +80,10 @@ struct OGMetaDataView: View {
         .accessibilityIdentifier("og.\(messageText)")
     }
 
-    /// The page URL from the `og:url` tag.
     private var pageURL: URL? {
         ogMetaData.url.flatMap(URL.init(string:))
     }
 
-    /// The `og:image` tag. Prefers the HTTPS URL when the page provides one.
     private var imageURL: URL? {
         guard let image = ogMetaData.defaultImage else { return nil }
         return (image.secureURL ?? image.url).flatMap(URL.init(string:))

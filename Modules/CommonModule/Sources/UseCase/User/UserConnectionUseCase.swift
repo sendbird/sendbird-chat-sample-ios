@@ -22,8 +22,6 @@ public class UserConnectionUseCase {
         SendbirdChat.getCurrentUser()
     }
     
-    /// Whether to register the push token after a login. Samples with a push notification setting
-    /// return `false` while the user has turned push notifications off.
     public var shouldRegisterPushToken: () -> Bool = { true }
         
     private init() { }

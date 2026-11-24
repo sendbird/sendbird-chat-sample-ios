@@ -29,8 +29,6 @@ struct FreezeUnFreezeGroupChannelApp: App {
     }
 }
 
-/// Freezes or unfreezes the channel. Only operators see it.
-///
 /// The views of this sample read the channel from `GroupChannelModel` and its `revision`,
 /// because the SDK updates `isFrozen` of the same channel object in place.
 struct FreezeMenuItem: View {
@@ -64,7 +62,6 @@ struct FreezeMenuItem: View {
     }
 }
 
-/// Shows that the channel is frozen.
 struct FrozenBanner: View {
     @Environment(GroupChannelModel.self) private var model
 
@@ -82,7 +79,6 @@ struct FrozenBanner: View {
     }
 }
 
-/// The message input, or a notice for members while the channel is frozen. Operators can always send.
 struct FrozenAwareMessageInput: View {
     @Environment(GroupChannelModel.self) private var model
 
@@ -108,14 +104,12 @@ struct FrozenAwareMessageInput: View {
 @MainActor
 extension GroupChannel {
 
-    /// Freezes the channel. Only operators can send messages until it is unfrozen.
     func freeze() async throws {
         try await withSendbirdCompletion { completion in
             freeze(completionHandler: completion)
         }
     }
 
-    /// Unfreezes the channel.
     func unfreeze() async throws {
         try await withSendbirdCompletion { completion in
             unfreeze(completionHandler: completion)

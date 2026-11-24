@@ -27,15 +27,10 @@ struct MessageUndeliveredCountGroupChannelApp: App {
     }
 }
 
-/// The delivery status of one of the current user's messages.
-///
-/// A message is delivered to a member once it reaches their device: the SDK of a connected member acknowledges it
+/// A member counts as undelivered until the message reaches their device: a connected member's SDK acknowledges it
 /// automatically, and an offline member's app marks it with `SendbirdChat.markAsDelivered(remoteNotificationPayload:)`
-/// when the push notification arrives. Until then the member counts as undelivered.
-///
-/// The SDK keeps the delivery status of every member in the channel object. The message collection of the channel
-/// screen reports delivery updates as channel updates, and the screen redraws its rows, so the status stays up to date.
-/// Supergroup channels don't track delivery, so the label is hidden there.
+/// when the push notification arrives. The message collection reports delivery updates as channel updates that
+/// redraw the rows. Supergroup channels don't track delivery.
 struct DeliveryStatusLabel: View {
     let message: BaseMessage
     @Environment(GroupChannelModel.self) private var model

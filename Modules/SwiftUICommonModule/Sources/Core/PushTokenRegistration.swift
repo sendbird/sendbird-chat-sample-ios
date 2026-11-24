@@ -6,21 +6,18 @@
 import Foundation
 @preconcurrency import SendbirdChatSDK
 
-/// Registers the APNs device token whenever a user connects.
-///
 /// The SDK keeps the last token after a logout, but registers it by itself only once, at the next connection
 /// after a registration attempted while disconnected. Without this, the user who logs in after a logout
 /// gets no push notifications on this device.
 @MainActor
 public final class PushTokenRegistration: NSObject {
 
-    /// The APNs device token of this device, once the app receives it.
     public private(set) var deviceToken: Data?
 
     /// Whether to register the token, for example `false` while the user has turned push notifications off.
     public var isEnabled: () -> Bool = { true }
 
-    /// Called with the result of each registration. The status is `.pending` when no user is connected yet.
+    /// The status is `.pending` when no user is connected yet.
     public var onRegister: (PushTokenRegistrationStatus, SBError?) -> Void = { _, _ in }
 
     private let identifier = UUID().uuidString
@@ -30,7 +27,7 @@ public final class PushTokenRegistration: NSObject {
         SendbirdChat.addConnectionDelegate(self, identifier: identifier)
     }
 
-    /// Keeps the token and registers it. Call it from `application(_:didRegisterForRemoteNotificationsWithDeviceToken:)`.
+    /// Call it from `application(_:didRegisterForRemoteNotificationsWithDeviceToken:)`.
     public func setDeviceToken(_ deviceToken: Data) {
         self.deviceToken = deviceToken
         register()

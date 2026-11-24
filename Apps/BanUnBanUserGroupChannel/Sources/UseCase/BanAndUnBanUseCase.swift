@@ -12,7 +12,7 @@ import SendbirdChatSDK
 final class BanAndUnBanUseCase {
     private let channel: GroupChannel
     
-    /// The users banned from the channel. A banned user is no longer a member of the channel.
+    /// A banned user is no longer a member of the channel.
     private(set) var bannedUsers: [RestrictedUser] = []
     
     init(channel: GroupChannel) {
@@ -39,7 +39,7 @@ final class BanAndUnBanUseCase {
         })
     }
     
-    /// Loads the first page of the banned users. Only operators can list them.
+    /// Only operators can list the banned users.
     func loadBannedUsers(completion: @escaping(Result<[RestrictedUser], SBError>) -> Void) {
         let query = channel.createBannedUserListQuery { $0.limit = 20 }
         query?.loadNextPage { [weak self] users, error in

@@ -37,7 +37,7 @@ final class GroupChannelTypingIndicatorUseCase: GroupChannelDelegate {
         SendbirdChat.addChannelDelegate(self, identifier: delegateIdentifier)
     }
     
-    /// The members typing right now, such as "Alice is typing..". The SDK keeps this list locally.
+    /// The SDK keeps the typing users locally.
     var currentTypingStatus: String {
         getTypingStatusString(for: channel.getTypingUsers())
     }

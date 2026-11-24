@@ -7,12 +7,11 @@ import SwiftUI
 import SwiftUICommonModule
 @preconcurrency import SendbirdChatSDK
 
-/// The reactions this sample offers. The SDK sends a reaction key as is.
-/// To share keys with other Sendbird clients, use the emoji keys of `SendbirdChat.getAllEmojis(_:)`.
+/// The SDK sends a reaction key as is. To share keys with other Sendbird clients, use the emoji keys of
+/// `SendbirdChat.getAllEmojis(_:)`.
 enum Reactions {
     static let emojis = ["👍", "❤️", "😂", "😮", "😢"]
 
-    /// The default message list parameters with `includeReactions`, so loaded messages carry their reactions.
     nonisolated static func messageListParams() -> MessageListParams {
         let params = GroupChannelModel.defaultParams()
         params.includeReactions = true
@@ -20,8 +19,6 @@ enum Reactions {
     }
 }
 
-/// The reactions of a message: each key with the number of users who reacted with it.
-/// Your reactions are highlighted. Tapping a reaction adds or removes yours.
 struct ReactionBar: View {
     let message: BaseMessage
     @Environment(GroupChannelModel.self) private var model
@@ -50,7 +47,6 @@ struct ReactionBar: View {
     }
 }
 
-/// The context menu items of a message: one button per emoji. A checkmark marks your reactions.
 struct ReactionPicker: View {
     let message: BaseMessage
     @Environment(GroupChannelModel.self) private var model
@@ -77,14 +73,12 @@ struct ReactionPicker: View {
 // MARK: - Reacting
 
 extension BaseMessage {
-    /// Whether the current user reacted to the message with `key`.
     func hasReacted(with key: String) -> Bool {
         reactions.first { $0.key == key }?.hasCurrentUserReacted ?? false
     }
 }
 
 extension GroupChannelModel {
-    /// Adds the current user's reaction to a message, or removes it if the user already reacted with `key`.
     func toggleReaction(_ key: String, on message: BaseMessage) async {
         do {
             let event = if message.hasReacted(with: key) {
@@ -114,7 +108,6 @@ extension BaseChannel {
         }
     }
 
-    /// Removes the current user's reaction from a message.
     func deleteReaction(from message: BaseMessage, key: String) async throws -> ReactionEvent {
         try await withSendbirdResult { completion in
             deleteReaction(with: message, key: key, completionHandler: completion)

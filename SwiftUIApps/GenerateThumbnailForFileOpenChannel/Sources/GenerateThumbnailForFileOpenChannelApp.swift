@@ -31,14 +31,12 @@ struct GenerateThumbnailForFileOpenChannelApp: App {
     }
 }
 
-/// Up to three sizes. The server keeps the aspect ratio of the image, so a thumbnail fits in its maximum size.
-/// Thumbnails are generated for images and videos.
+/// Up to three sizes, for images and videos. The server keeps the aspect ratio, so a thumbnail fits in its maximum size.
 let requestedThumbnailSizes: [ThumbnailSize] = [
     .make(maxWidth: 100, maxHeight: 100),
     .make(maxWidth: 320, maxHeight: 320),
 ]
 
-/// The message input of the channel screen. It requests thumbnails for every file it sends.
 struct ThumbnailMessageInput: View {
     @Environment(OpenChannelModel.self) private var model
 
@@ -56,7 +54,6 @@ struct ThumbnailMessageInput: View {
     }
 }
 
-/// The thumbnails generated for a file message, each with its real size.
 struct ThumbnailsView: View {
     let message: FileMessage
 
@@ -73,7 +70,7 @@ struct ThumbnailsView: View {
                         }
                         .frame(width: 60, height: 60)
                         .clipShape(.rect(cornerRadius: 6))
-                        // The real size keeps the aspect ratio of the image. It is -1 when the server omits it.
+                        // The real size is -1 when the server omits it.
                         if thumbnail.realSize.width > 0 {
                             Text("\(Int(thumbnail.realSize.width))x\(Int(thumbnail.realSize.height))")
                                 .font(.caption2)

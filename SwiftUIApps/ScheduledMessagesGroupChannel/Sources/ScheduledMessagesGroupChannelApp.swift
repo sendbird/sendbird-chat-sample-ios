@@ -21,11 +21,9 @@ struct ScheduledMessagesGroupChannelApp: App {
             GroupChannelSampleView(title: "Scheduled Messages") { channel in
                 ScheduledMessagesChannelView(channel: channel)
             }
-            // The number of pending scheduled messages, above the message input.
             .groupChannelHeader { _ in
                 ScheduledMessagesBar()
             }
-            // The message input with a button to schedule the message.
             .groupChannelInput { _ in
                 ScheduledMessageInputBar()
             }

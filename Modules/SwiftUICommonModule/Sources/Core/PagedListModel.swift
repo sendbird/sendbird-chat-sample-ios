@@ -7,7 +7,6 @@ import Foundation
 import Observation
 @preconcurrency import SendbirdChatSDK
 
-/// Loads a list page by page from an SDK query, such as users, members or open channels.
 @MainActor
 @Observable
 public final class PagedListModel<Item> {
@@ -32,9 +31,7 @@ public final class PagedListModel<Item> {
         self.makeSource = makeSource
     }
 
-    /// Creates a new query and loads the first page.
     public func reload() async {
-        // Pages of the previous query that arrive later are ignored, see `loadNextPage()`.
         generation += 1
         source = makeSource()
         items = []
@@ -42,7 +39,6 @@ public final class PagedListModel<Item> {
         await loadNextPage()
     }
 
-    /// Loads the next page, if any.
     public func loadNextPage() async {
         if source == nil { source = makeSource() }
         guard let source, source.hasNext(), isLoading == false else { return }
@@ -59,18 +55,16 @@ public final class PagedListModel<Item> {
         }
     }
 
-    /// Redraws the items, for example after changing an item in place.
+    /// Call after changing an item in place.
     public func refresh() {
         revision += 1
     }
 
-    /// Removes the items matching `predicate` without reloading, for example after a user leaves.
     public func removeAll(where predicate: (Item) -> Bool) {
         items.removeAll(where: predicate)
     }
 }
 
-/// A page-by-page source of items, usually backed by an SDK query.
 public struct PageSource<Item> {
     public var hasNext: @MainActor () -> Bool
     public var loadNext: @MainActor () async throws -> [Item]
@@ -84,7 +78,6 @@ public struct PageSource<Item> {
 @MainActor
 public extension PageSource where Item == User {
 
-    /// The users of the application, optionally only those whose nickname starts with `nicknamePrefix`.
     static func applicationUsers(nicknamePrefix: String = "", limit: UInt = 20) -> PageSource<User> {
         let query = SendbirdChat.createApplicationUserListQuery {
             $0.limit = limit
@@ -93,7 +86,6 @@ public extension PageSource where Item == User {
         return PageSource(hasNext: { query.hasNext }, loadNext: { try await query.loadNextPage() })
     }
 
-    /// The participants of an open channel.
     static func participants(of channel: OpenChannel) -> PageSource<User> {
         let query = channel.createParticipantListQuery()
         return PageSource(hasNext: { query?.hasNext ?? false }, loadNext: { try await query?.loadNextPage() ?? [] })
@@ -103,7 +95,6 @@ public extension PageSource where Item == User {
 @MainActor
 public extension PageSource where Item == Member {
 
-    /// The members of a group channel.
     static func members(of channel: GroupChannel, limit: UInt = 20) -> PageSource<Member> {
         let query = channel.createMemberListQuery { $0.limit = limit }
         return PageSource(hasNext: { query?.hasNext ?? false }, loadNext: { try await query?.loadNextPage() ?? [] })
@@ -123,7 +114,6 @@ public extension PageSource where Item == OpenChannel {
     }
 }
 
-/// A file picked by the user, ready to be sent as a file message.
 public struct SampleFile: Sendable {
     public let data: Data
     public let name: String

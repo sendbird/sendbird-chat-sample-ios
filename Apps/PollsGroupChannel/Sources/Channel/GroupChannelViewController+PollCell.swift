@@ -19,7 +19,6 @@ extension GroupChannelViewController: PollCellDelegate {
                 listToUpdate.append(optionVoted.pollOptionId)
             }
         } else {
-            // Tapping the voted option again removes the vote.
             if listToUpdate.contains(optionVoted.pollOptionId) {
                 listToUpdate = [Int64]()
             } else {

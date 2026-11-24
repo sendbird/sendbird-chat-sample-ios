@@ -16,7 +16,6 @@ class AddExtraDataToMessageUseCase {
         self.channel = channel
     }
     
-    /// Creates the meta array keys of the message, then adds their values.
     /// Every participant receives the updated message with `channel(_:didUpdate:)`.
     func addExtraDataToMessage(_ message: BaseMessage, completion: @escaping (Result<BaseMessage, SBError>) -> Void) {
         channel.createMessageMetaArrayKeys(message: message, keys: ["referees", "games"]) { [weak self] _, error in

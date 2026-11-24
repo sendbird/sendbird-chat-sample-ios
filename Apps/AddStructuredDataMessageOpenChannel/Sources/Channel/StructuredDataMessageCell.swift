@@ -39,7 +39,6 @@ class StructuredDataMessageCell: BasicMessageCell {
     ) {
         configure(with: message)
         let data = message.data
-        // Messages without structured data, or with data that is not this JSON, hide the label.
         guard data.isEmpty == false,
               let structuredData = try? JSONDecoder().decode([String: String].self, from: Data(data.utf8)) else {
             categorizeLabel.isHidden = true

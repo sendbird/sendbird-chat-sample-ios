@@ -45,7 +45,6 @@ public final class SettingViewController: UIViewController {
         return stackView
     }()
     
-    /// The languages into which Sendbird translates the push notifications of the current user.
     private lazy var preferredLanguagesLabel: UILabel = {
         let label = UILabel()
         label.numberOfLines = 0

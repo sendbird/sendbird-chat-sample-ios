@@ -39,18 +39,15 @@ struct PushNotificationsTranslationGroupChannelApp: App {
 
 // MARK: - Preferred languages
 
-/// Lets the user choose the languages of their push notifications.
 struct PreferredLanguagesSection: View {
     /// Language codes, such as "fr", in the order the user selected them.
     @State private var selection: [String] = []
-    /// The languages Sendbird has for the current user.
     @State private var savedLanguages: [String] = []
     @State private var isSaving = false
     @State private var error: Error?
 
     /// Sendbird accepts up to four preferred languages.
     private let maxLanguageCount = 4
-    /// Some of the languages Sendbird can translate into.
     private let languages = [("fr", "French"), ("de", "German"), ("es", "Spanish"), ("ko", "Korean"), ("ja", "Japanese")]
 
     var body: some View {
@@ -99,7 +96,6 @@ struct PreferredLanguagesSection: View {
 
 // MARK: - Registering the device token
 
-/// Asks for permission, gets the APNs device token and gives it to Sendbird.
 final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     /// Registers the device token now and again after every login.
     private let registration: PushTokenRegistration = {
@@ -128,7 +124,7 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
         print("No device token:", error)
     }
 
-    /// Shows notifications while the app is in the foreground. Sendbird translates their text when push translation is on.
+    /// Sendbird translates the text of notifications when push translation is on.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         [.banner, .list, .sound]
     }
@@ -138,7 +134,7 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
 
 @MainActor
 extension SendbirdChat {
-    /// Saves the preferred languages of the current user, most preferred first.
+    /// Most preferred first.
     static func updateCurrentUserInfo(preferredLanguages: [String]) async throws {
         try await withSendbirdCompletion { completion in
             updateCurrentUserInfo(preferredLanguages: preferredLanguages, completionHandler: completion)

@@ -2,14 +2,11 @@
 //  ReportView.swift
 //  ReportMessageUserGroupChannelSwiftUI
 //
-//  The report flow: choose a category, add a description, and send the report.
-//
 
 import SwiftUI
 import SwiftUICommonModule
 @preconcurrency import SendbirdChatSDK
 
-/// What the user reports, in which channel. Reports are sent through the channel.
 struct ReportTarget: Identifiable {
     enum Kind {
         case message(BaseMessage)
@@ -30,18 +27,14 @@ struct ReportTarget: Identifiable {
     }
 }
 
-/// The report in progress, shared by the menus that start a report and the sheet that sends it.
 @MainActor
 @Observable
 final class ReportingModel {
-    /// Setting it presents the report sheet.
     var target: ReportTarget?
-    /// The confirmation shown once the server accepts a report.
     var confirmation: String?
 }
 
 extension View {
-    /// Presents the report sheet for `reporting.target` and confirms the result.
     func reportSheet(_ reporting: ReportingModel) -> some View {
         @Bindable var reporting = reporting
         return self
@@ -63,7 +56,6 @@ extension View {
     }
 }
 
-/// Lists the report categories of the application and sends the report with the selected one.
 struct ReportView: View {
     let target: ReportTarget
     let onReported: (String) -> Void
@@ -161,21 +153,18 @@ extension SendbirdChat {
 
 @MainActor
 extension BaseChannel {
-    /// Reports a message of the channel.
     func reportMessage(_ message: BaseMessage, category: ReportCategoryInfo, description: String?) async throws {
         try await withSendbirdCompletion { completion in
             reportMessage(message, reportCategoryInfo: category, reportDescription: description, completionHandler: completion)
         }
     }
 
-    /// Reports a user of the channel.
     func reportUser(_ user: User, category: ReportCategoryInfo, description: String?) async throws {
         try await withSendbirdCompletion { completion in
             reportUser(user, reportCategoryInfo: category, reportDescription: description, completionHandler: completion)
         }
     }
 
-    /// Reports the channel.
     func reportChannel(category: ReportCategoryInfo, description: String?) async throws {
         try await withSendbirdCompletion { completion in
             report(reportCategoryInfo: category, reportDescription: description, completionHandler: completion)

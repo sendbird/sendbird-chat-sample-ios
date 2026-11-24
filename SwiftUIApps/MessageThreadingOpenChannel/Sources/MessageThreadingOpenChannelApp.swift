@@ -25,15 +25,12 @@ struct MessageThreadingOpenChannelApp: App {
     }
 }
 
-/// A thread to show: its parent message and the model of the channel screen it comes from.
 struct OpenThread {
     let parent: BaseMessage
     let channelModel: OpenChannelModel
 }
 
-/// The open channel sample with threads.
 struct MessageThreadingSampleView: View {
-    /// The thread shown in a sheet.
     @State private var openThread: OpenThread?
 
     var body: some View {
@@ -54,7 +51,7 @@ struct MessageThreadingSampleView: View {
             }
     }
 
-    /// Closes the thread, then reloads the channel screen to show the replies sent from the thread.
+    /// Reloads the channel screen so it shows the replies sent from the thread.
     private func closeThread() {
         guard let model = openThread?.channelModel else { return }
         openThread = nil
@@ -62,7 +59,7 @@ struct MessageThreadingSampleView: View {
     }
 }
 
-/// The context menu item that opens the thread of a message. Replies have no threads of their own.
+/// Replies have no threads of their own.
 struct ReplyInThreadMenuItem: View {
     let message: BaseMessage
     let onOpen: (OpenThread) -> Void
@@ -77,7 +74,6 @@ struct ReplyInThreadMenuItem: View {
     }
 }
 
-/// Under a reply, the message it replies to. Under a parent message, its reply count.
 struct ThreadSummaryView: View {
     let message: BaseMessage
     let onOpen: (OpenThread) -> Void
@@ -102,8 +98,7 @@ struct ThreadSummaryView: View {
     }
 }
 
-/// Reloads the channel screen when a reply from another participant arrives, so the reply count of its parent
-/// stays current. It shows nothing; it lives in the channel screen's header to share its lifetime.
+/// Shows nothing; it lives in the channel screen's header to share its lifetime.
 struct ReplyCountUpdater: View {
     @Environment(OpenChannelModel.self) private var model
     @State private var events = ReplyEvents()
@@ -121,7 +116,6 @@ struct ReplyCountUpdater: View {
     }
 }
 
-/// Receives the replies sent to one channel by other users or devices.
 /// The SDK doesn't report messages sent from this device back to it.
 @MainActor
 final class ReplyEvents: NSObject, @preconcurrency OpenChannelDelegate {
@@ -146,7 +140,6 @@ final class ReplyEvents: NSObject, @preconcurrency OpenChannelDelegate {
 
 // MARK: - Thread screen
 
-/// The parent message, its replies, and an input to reply.
 struct ThreadView: View {
     @State private var thread: ThreadModel
     @Environment(\.dismiss) private var dismiss
@@ -189,7 +182,6 @@ struct ThreadView: View {
     }
 }
 
-/// A text field and a send button for replies.
 struct ReplyInputBar: View {
     let onSend: (String) async -> Void
     @State private var text = ""
@@ -216,13 +208,11 @@ struct ReplyInputBar: View {
     }
 }
 
-/// Loads the replies of a parent message, sends replies, and receives the replies of other participants.
 @MainActor
 @Observable
 final class ThreadModel: NSObject, @preconcurrency OpenChannelDelegate {
     let parent: BaseMessage
     let channel: OpenChannel
-    /// The replies, oldest first.
     private(set) var replies: [BaseMessage] = [] {
         didSet { revision += 1 }
     }
@@ -235,8 +225,7 @@ final class ThreadModel: NSObject, @preconcurrency OpenChannelDelegate {
         self.channel = channel
     }
 
-    /// Starts listening to new replies and loads the latest 100. Load older replies with the
-    /// `createdAt` of the oldest one as the timestamp if a thread can be longer.
+    /// Loads the latest 100. For longer threads, load older replies with the oldest reply's `createdAt` as the timestamp.
     func start() async {
         SendbirdChat.addChannelDelegate(self, identifier: identifier)
         let params = ThreadedMessageListParams()
@@ -254,7 +243,6 @@ final class ThreadModel: NSObject, @preconcurrency OpenChannelDelegate {
         SendbirdChat.removeChannelDelegate(forIdentifier: identifier)
     }
 
-    /// Sends a reply: a user message whose `parentMessageId` is the parent's ID.
     /// The SDK doesn't report it back through `channel(_:didReceive:)` on this device, so it is appended here.
     func sendReply(_ text: String) async {
         let params = UserMessageCreateParams(message: text)
@@ -293,7 +281,6 @@ final class ThreadModel: NSObject, @preconcurrency OpenChannelDelegate {
 
 @MainActor
 extension BaseMessage {
-    /// Loads the replies of this parent message around a timestamp.
     func getThreadedMessages(timestamp: Int64, params: ThreadedMessageListParams) async throws -> [BaseMessage] {
         try await withCheckedThrowingContinuation { continuation in
             getThreadedMessages(timestamp: timestamp, params: params) { _, replies, error in
@@ -311,7 +298,6 @@ extension BaseMessage {
 
 @MainActor
 extension BaseChannel {
-    /// Sends a user message and returns it once the server accepts it.
     func sendUserMessage(params: UserMessageCreateParams) async throws -> UserMessage {
         try await withSendbirdResult { completion in
             sendUserMessage(params: params, completionHandler: completion)

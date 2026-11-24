@@ -29,24 +29,21 @@ struct AddStructuredDataMessageOpenChannelApp: App {
     }
 }
 
-/// The structured data sent with every message of this sample.
-/// The JSON has only string values, like the one of the UIKit sample, so both samples can read each other's messages.
+/// Only string values, like the UIKit sample's JSON, so both samples can read each other's messages.
 struct MessageStyle: Codable, Equatable {
-    /// A hex color such as `#6a0dad`.
+    /// Hex, such as `#6a0dad`.
     var color: String
-    /// A font size in points, such as `14`.
+    /// Points, such as `14`.
     var fontSize: String
     var description: String
 
     static let sample = MessageStyle(color: "#6a0dad", fontSize: "14", description: "JSON data added with a customized UI for the message")
 
-    /// Encodes the style as the JSON string of `UserMessageCreateParams.data`.
     var jsonString: String? {
         guard let data = try? JSONEncoder().encode(self) else { return nil }
         return String(data: data, encoding: .utf8)
     }
 
-    /// Decodes the style from the `data` of a message. Messages without structured data return `nil`.
     init?(message: BaseMessage) {
         guard message.data.isEmpty == false,
               let style = try? JSONDecoder().decode(MessageStyle.self, from: Data(message.data.utf8)) else { return nil }
@@ -60,7 +57,6 @@ struct MessageStyle: Codable, Equatable {
     }
 }
 
-/// The message input of the channel screen. It attaches the structured data to every text message.
 struct StructuredDataMessageInput: View {
     @Environment(OpenChannelModel.self) private var model
 
@@ -75,7 +71,6 @@ struct StructuredDataMessageInput: View {
     }
 }
 
-/// Shows the description of the structured data, in its color and font size.
 struct StructuredDataView: View {
     let message: BaseMessage
 
@@ -90,7 +85,6 @@ struct StructuredDataView: View {
 }
 
 extension Color {
-    /// A color from a hex string such as `#6a0dad`.
     init?(hex: String) {
         let digits = hex.hasPrefix("#") ? String(hex.dropFirst()) : hex
         guard digits.count == 6, let value = UInt32(digits, radix: 16) else { return nil }

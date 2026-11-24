@@ -25,7 +25,7 @@ public class EnvironmentUseCase {
     }
     
     public static func initializeSendbirdSDK(applicationId: ApplicationId) {
-        // Logs errors of every Sendbird SDK layer, including the connection layer of the auth SDK.
+        // Covers every Sendbird SDK layer, including the auth SDK's connection layer.
         SendbirdLogger.setLevel(.error)
 
         let initParams = InitParams(

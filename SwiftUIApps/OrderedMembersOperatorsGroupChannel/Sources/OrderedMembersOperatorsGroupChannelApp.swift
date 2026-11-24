@@ -25,7 +25,6 @@ struct OrderedMembersOperatorsGroupChannelApp: App {
     }
 }
 
-/// The channel screen with an "Ordered Members" menu item.
 struct OrderedMembersChannelView: View {
     let channel: GroupChannel
     @State private var isShowingMembers = false
@@ -49,7 +48,6 @@ struct OrderedMembersChannelView: View {
     }
 }
 
-/// The members of a channel in the order picked by the user.
 struct OrderedMemberListView: View {
     let channel: GroupChannel
     @State private var order = MemberListOrder.operatorThenMemberNicknameAlphabetical
@@ -75,7 +73,6 @@ struct OrderedMemberListView: View {
 @MainActor
 extension PageSource where Item == Member {
 
-    /// The members of a channel in the given order.
     static func members(of channel: GroupChannel, order: MemberListOrder) -> PageSource<Member> {
         let query = channel.createMemberListQuery {
             $0.order = order

@@ -9,9 +9,6 @@ import SwiftUICommonModule
 
 // MARK: - Mentioning
 
-/// A message input that suggests members when the last word starts with "@".
-/// Picking a member inserts "@nickname" and mentions the member when the message is sent.
-///
 /// This sample matches mentions by nickname to keep it simple. To render mentions reliably even after nickname changes,
 /// also send `UserMessageCreateParams.mentionedMessageTemplate` (for example "@{userId}") when the template feature
 /// is enabled for your application.
@@ -49,7 +46,6 @@ struct MentionInputBar: View {
     /// Up to ten mentioned users of a message are notified.
     private static let maxMentionedUsers = 10
 
-    /// The text after "@" when the last word of the input starts with "@", for example "jo" in "Hi @jo".
     private var mentionQuery: String? {
         guard mentionedUsers.count < Self.maxMentionedUsers,
               let lastWord = text.split(omittingEmptySubsequences: false, whereSeparator: \.isWhitespace).last,
@@ -57,7 +53,6 @@ struct MentionInputBar: View {
         return String(lastWord.dropFirst())
     }
 
-    /// The other members whose nickname or user ID starts with `query`, by nickname.
     /// `GroupChannel.members` has all members of a group channel, but only some of a supergroup channel:
     /// in a supergroup channel, search with `createMemberListQuery` and `nicknameStartsWithFilter` instead.
     private func suggestions(for query: String) -> [Member] {
@@ -72,7 +67,6 @@ struct MentionInputBar: View {
             .sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
     }
 
-    /// Replaces "@query" at the end of the text with "@nickname ".
     private func insertMention(of member: Member) {
         guard let range = text.range(of: "@", options: .backwards) else { return }
         text.replaceSubrange(range.lowerBound..., with: "@\(member.displayName) ")
@@ -81,7 +75,6 @@ struct MentionInputBar: View {
         }
     }
 
-    /// Sends the message, mentioning the picked users whose "@nickname" is still in the text.
     private func send() {
         let message = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let params = UserMessageCreateParams(message: message)
@@ -97,7 +90,6 @@ struct MentionInputBar: View {
     }
 }
 
-/// The members matching the text typed after "@".
 struct MentionSuggestionList: View {
     let members: [Member]
     let onSelect: (Member) -> Void
@@ -136,8 +128,6 @@ struct MentionSuggestionList: View {
 
 // MARK: - Showing mentions
 
-/// A text bubble with each "@nickname" of the mentioned users in bold.
-/// Messages that mention the current user get a highlighted border.
 struct MentionMessageBubble: View {
     let message: BaseMessage
 
@@ -174,7 +164,6 @@ struct MentionMessageBubble: View {
     }
 }
 
-/// "Mentioned you" for the mentioned users, and the mentioned nicknames for the others.
 struct MentionedUsersLabel: View {
     let message: BaseMessage
 
@@ -195,7 +184,6 @@ struct MentionedUsersLabel: View {
     }
 }
 
-/// The number of messages that mention the current user and that the user has not read yet.
 struct UnreadMentionCountBadge: View {
     let channel: GroupChannel
 
@@ -210,7 +198,7 @@ struct UnreadMentionCountBadge: View {
 }
 
 extension String {
-    /// The ranges of "@nickname" that end the text or are followed by a whitespace, so "@Jo" doesn't match in "@John".
+    /// Matches only "@nickname" followed by a whitespace or the end, so "@Jo" doesn't match in "@John".
     func mentionRanges(of nickname: String) -> [Range<String.Index>] {
         var ranges: [Range<String.Index>] = []
         var searchStart = startIndex
@@ -225,7 +213,6 @@ extension String {
 }
 
 extension BaseMessage {
-    /// Whether the message mentions the current user.
     var mentionsCurrentUser: Bool {
         let currentUserId = SendbirdChat.getCurrentUser()?.userId
         return mentionedUsers.contains { $0.userId == currentUserId }

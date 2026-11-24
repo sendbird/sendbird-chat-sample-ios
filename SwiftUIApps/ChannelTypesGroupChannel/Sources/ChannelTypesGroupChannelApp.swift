@@ -5,10 +5,9 @@
 //  Group channels come in three types, chosen with `GroupChannelCreateParams`:
 //  - private (default): only invited users can join.
 //  - public (`isPublic`): anyone can find and join the channel.
-//  - super (`isSuper`): a channel for a very large number of members. `isSuper` is separate from `isPublic`,
-//    so a Supergroup can also be public; this sample creates private Supergroups.
-//    Supergroups must be enabled for your application: the public sample application rejects them.
-//  Pick the type of new channels in the channel list toolbar; each channel row shows its type.
+//  - super (`isSuper`): for a very large number of members. Independent of `isPublic`, so a Supergroup
+//    can also be public; this sample creates private ones. Supergroups must be enabled for your
+//    application: the public sample application rejects them.
 //
 
 import SwiftUI
@@ -28,7 +27,6 @@ struct ChannelTypesGroupChannelApp: App {
     }
 }
 
-/// The group channel sample, creating channels of the type picked in the toolbar.
 struct ChannelTypesSampleView: View {
     @State private var newChannelType = GroupChannelType.private
 
@@ -59,13 +57,11 @@ struct ChannelTypesSampleView: View {
     }
 }
 
-/// The types of group channels.
 enum GroupChannelType: CaseIterable {
     case `private`
     case `public`
     case `super`
 
-    /// The type of an existing channel.
     init(_ channel: GroupChannel) {
         if channel.isSuper {
             self = .super
@@ -76,7 +72,6 @@ enum GroupChannelType: CaseIterable {
         }
     }
 
-    /// Sets the type of the channel to create.
     func apply(to params: GroupChannelCreateParams) {
         switch self {
         case .private:

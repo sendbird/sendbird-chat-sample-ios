@@ -39,7 +39,6 @@ struct ReportMessageUserOpenChannelApp: App {
     }
 }
 
-/// Report Message and Report User items for the messages of other participants.
 struct ReportMessageMenuItems: View {
     let message: BaseMessage
     @Environment(OpenChannelModel.self) private var model

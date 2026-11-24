@@ -26,8 +26,6 @@ struct MuteAndUnMuteUsersGroupChannelApp: App {
     }
 }
 
-/// The channel screen with a "Mute Members" menu item for operators,
-/// and a message input that is replaced by a notice while the current user is muted.
 struct MuteChannelView: View {
     let channel: GroupChannel
     @State private var isManagingMutes = false
@@ -56,10 +54,8 @@ struct MuteChannelView: View {
     }
 }
 
-/// The message input, or a notice while an operator has muted the current user.
-///
-/// The SDK updates `myMutedState` of the channel in place when the current user is muted or unmuted,
-/// and the message collection reports the channel update. The view reads `revision` to redraw.
+/// The SDK updates the channel's `myMutedState` in place and the message collection reports the channel update,
+/// so the view reads `revision` to redraw.
 struct MutedAwareMessageInput: View {
     @Environment(GroupChannelModel.self) private var model
 
@@ -79,13 +75,12 @@ struct MutedAwareMessageInput: View {
     }
 }
 
-/// The members of the channel with a Mute or Unmute button.
 struct MuteMembersView: View {
-    /// How long a mute lasts, in seconds. The user is unmuted automatically when it ends.
+    /// In seconds. The user is unmuted automatically when it ends.
     static let muteSeconds = 600
 
     let channel: GroupChannel
-    /// Recreates the member list after a change, so it loads the new muted states from the server.
+    /// Changing it recreates the member list, which reloads the muted states from the server.
     @State private var listID = UUID()
     @State private var error: Error?
 
@@ -126,14 +121,12 @@ struct MuteMembersView: View {
 @MainActor
 extension BaseChannel {
 
-    /// Mutes a user for `seconds`. The user can read but not send messages until the mute ends.
     func muteUser(userId: String, seconds: Int, description: String?) async throws {
         try await withSendbirdCompletion { completion in
             muteUser(userId: userId, seconds: seconds, description: description, completionHandler: completion)
         }
     }
 
-    /// Lifts the mute of a user.
     func unmuteUser(userId: String) async throws {
         try await withSendbirdCompletion { completion in
             unmuteUser(userId: userId, completionHandler: completion)

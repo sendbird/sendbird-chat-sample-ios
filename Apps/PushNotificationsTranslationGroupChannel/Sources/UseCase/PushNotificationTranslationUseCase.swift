@@ -14,12 +14,10 @@ class PushNotificationTranslationUseCase {
     /// At most four. When a message is in none of them, Sendbird translates its push notification into the first one.
     static let preferredLanguages = ["fr", "de", "es"]
     
-    /// The preferred languages saved for the current user.
     var currentPreferredLanguages: [String] {
         SendbirdChat.getCurrentUser()?.preferredLanguages ?? []
     }
     
-    /// Saves the preferred languages of the current user, and returns the languages the SDK keeps for the user.
     func updatePreferredLanguages(completion: @escaping (Result<[String], SBError>) -> Void) {
         SendbirdChat.updateCurrentUserInfo(preferredLanguages: Self.preferredLanguages, completionHandler: { error in
             if let error = error {

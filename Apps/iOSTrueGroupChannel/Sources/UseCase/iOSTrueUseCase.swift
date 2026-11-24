@@ -15,7 +15,6 @@ protocol iOSTrueUseCaseDelegate: AnyObject {
 
 // MARK: - iOSTrueUseCase
 
-/// Checks whether the current user is online, and follows the connection events of the current user.
 class iOSTrueUseCase: NSObject {
     
     weak var delegate: iOSTrueUseCaseDelegate?
@@ -24,7 +23,7 @@ class iOSTrueUseCase: NSObject {
     
     private var userListQuery: ApplicationUserListQuery?
     
-    /// The ID of the user connected when the use case was created. The SDK clears the current user on disconnect.
+    /// The SDK clears the current user on disconnect.
     private let currentUserId: String?
     
     private let delegateIdentifier = UUID().uuidString
@@ -40,7 +39,7 @@ class iOSTrueUseCase: NSObject {
         SendbirdChat.removeConnectionDelegate(forIdentifier: delegateIdentifier)
     }
         
-    /// Asks the server whether the current user is online. The application user list needs
+    /// The application user list needs
     /// "Allow retrieving user list" in the Sendbird Dashboard. When the request fails, for example without
     /// a network connection, this device's connection state answers instead.
     func checkUserConnectionStatus() {

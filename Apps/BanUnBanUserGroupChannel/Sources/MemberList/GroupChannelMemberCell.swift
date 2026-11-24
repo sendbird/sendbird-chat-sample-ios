@@ -61,7 +61,6 @@ class GroupChannelMemberCell: BasicChannelMemberCell {
         contentStackView.addArrangedSubview(banUnbanButton)
     }
     
-    /// Shows a member with a Ban button, or a banned user with an Unban button.
     func update(user: User, isBanned: Bool, useCase: BanAndUnBanUseCase) {
         self.useCase = useCase
         self.user = user
@@ -75,7 +74,6 @@ class GroupChannelMemberCell: BasicChannelMemberCell {
         guard let useCase = useCase, let user = user else {
             return
         }
-        // Prevents a second request while the first one is in flight.
         banUnbanButton.isEnabled = false
         
         if isBanned {

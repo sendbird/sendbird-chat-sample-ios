@@ -24,9 +24,7 @@ struct CategorizeMessageOpenChannelApp: App {
     }
 }
 
-/// The open channel sample with pin actions on messages and a list of pinned messages.
 struct CategorizeMessageSampleView: View {
-    /// The channel whose pinned messages are shown in a sheet.
     @State private var pinnedMessagesChannel: OpenChannel?
 
     var body: some View {
@@ -65,15 +63,12 @@ struct CategorizeMessageSampleView: View {
     }
 }
 
-/// The custom type of pinned messages.
 let pinnedCustomType = "Pinned"
 
 extension BaseMessage {
-    /// Whether the message is in the "Pinned" category.
     var isPinned: Bool { customType == pinnedCustomType }
 }
 
-/// Context menu items that pin or unpin a message by changing its custom type.
 struct PinMenuItems: View {
     let message: BaseMessage
     @Environment(OpenChannelModel.self) private var model
@@ -88,8 +83,7 @@ struct PinMenuItems: View {
         }
     }
 
-    /// Updates the custom type of the message. An empty custom type removes the category.
-    /// Participants receive the updated message with `channel(_:didUpdate:)`.
+    /// An empty custom type removes the category.
     private func setCustomType(_ customType: String) async {
         let params = UserMessageUpdateParams()
         params.customType = customType
@@ -101,7 +95,6 @@ struct PinMenuItems: View {
     }
 }
 
-/// The latest messages of the "Pinned" category.
 struct PinnedMessagesView: View {
     let channel: OpenChannel
     @State private var messages: [BaseMessage] = []
@@ -128,7 +121,6 @@ struct PinnedMessagesView: View {
         .errorAlert($error)
     }
 
-    /// Loads the latest pinned messages with a message list filtered by custom type.
     private func load() async {
         let params = MessageListParams()
         params.previousResultSize = 100

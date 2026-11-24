@@ -86,7 +86,6 @@ class OGMetaDataMessageCell: BasicMessageCell {
             urlLabel.text = metaData.url
             titleLabel.text = metaData.title
             descriptionLabel.text = metaData.desc
-            // Cells are reused, so clear the image of the previous message first.
             ogImage.kf.cancelDownloadTask()
             ogImage.image = nil
             if let imageData = metaData.defaultImage,
