@@ -33,7 +33,6 @@ class CreateGroupChannelViewController: UIViewController {
         return channelEditView
     }()
     
-
     init(users: [User], didCreateChannel: DidCreateChannelHandler? = nil) {
         self.users = users
         self.didCreateChannel = didCreateChannel

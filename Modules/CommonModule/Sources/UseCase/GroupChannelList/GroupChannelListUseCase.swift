@@ -30,36 +30,32 @@ open class GroupChannelListUseCase: NSObject {
     open func reloadChannels() {
         channelListCollection?.dispose()
         channelListCollection = createGroupChannelListCollection()
-        channelListCollection?.loadMore { [weak self] channels, error in
-            guard let self = self else { return }
-            
-            if let error = error {
-                self.delegate?.groupChannelListUseCase(self, didReceiveError: error)
-                return
-            }
-            
-            guard let channels = channels else { return }
-            self.channels = channels
-            self.delegate?.groupChannelListUseCase(self, didUpdateChannels: self.channels)
-        }
+        loadNextPage()
     }
     
     open func loadNextPage() {
         guard let channelListCollection = channelListCollection,
               channelListCollection.hasNext else { return }
         
-        channelListCollection.loadMore { [weak self] channels, error in
-            guard let self = self else { return }
+        channelListCollection.loadMore { [weak self] _, error in
+            // Ignore the result of a collection replaced by `reloadChannels()` in the meantime.
+            guard let self = self, channelListCollection === self.channelListCollection else { return }
             
             if let error = error {
                 self.delegate?.groupChannelListUseCase(self, didReceiveError: error)
                 return
             }
 
-            guard let channels = channels else { return }
-            self.channels.append(contentsOf: channels)
-            self.delegate?.groupChannelListUseCase(self, didUpdateChannels: self.channels)
+            self.updateChannels(from: channelListCollection)
         }
+    }
+    
+    /// The collection keeps `channelList` sorted by the query's order and without duplicates,
+    /// so the list always shows it instead of patching a copy (see `sortedChannelList`).
+    private func updateChannels(from collection: GroupChannelCollection) {
+        guard collection === channelListCollection else { return }
+        channels = collection.sortedChannelList
+        delegate?.groupChannelListUseCase(self, didUpdateChannels: channels)
     }
         
     open func createGroupChannelListCollection() -> GroupChannelCollection? {
@@ -92,26 +88,41 @@ open class GroupChannelListUseCase: NSObject {
 extension GroupChannelListUseCase: GroupChannelCollectionDelegate {
     
     open func channelCollection(_ collection: GroupChannelCollection, context: ChannelContext, addedChannels channels: [GroupChannel]) {
-        self.channels.insert(contentsOf: channels, at: 0)
-        self.delegate?.groupChannelListUseCase(self, didUpdateChannels: self.channels)
+        updateChannels(from: collection)
     }
     
     open func channelCollection(_ collection: GroupChannelCollection, context: ChannelContext, updatedChannels channels: [GroupChannel]) {
-        let updatedChannels = channels
-        
-        self.channels = self.channels.map { channel in
-            updatedChannels.first(where: { $0.channelURL == channel.channelURL }) ?? channel
-        }
-        
-        self.delegate?.groupChannelListUseCase(self, didUpdateChannels: self.channels)
+        updateChannels(from: collection)
     }
     
-    public func channelCollection(_ collection: GroupChannelCollection, context: ChannelContext, deletedChannelURLs: [String]) {
-        self.channels = self.channels.filter {
-            deletedChannelURLs.contains($0.channelURL) == false
-        }
+    open func channelCollection(_ collection: GroupChannelCollection, context: ChannelContext, deletedChannelURLs: [String]) {
+        updateChannels(from: collection)
+    }
+    
+}
 
-        self.delegate?.groupChannelListUseCase(self, didUpdateChannels: self.channels)
+// MARK: - Channel order
+
+extension GroupChannelCollection {
+
+    /// `channelList`, with channels without messages placed by their creation time.
+    ///
+    /// Workaround for the Chat SDK (4.39.15): with the `.latestLastMessage` order, the collection lists
+    /// channels without messages last, and compares their creation time in seconds with the time of the
+    /// last message of other channels in milliseconds. So a new empty channel is listed last, or not at all
+    /// while the collection has more pages (`hasNext`); the samples open a channel right after creating it.
+    /// This sorts the list again by the latest activity, with both times in milliseconds.
+    public var sortedChannelList: [GroupChannel] {
+        let channels = channelList
+        guard query.order == .latestLastMessage else { return channels }
+        func latestActivity(_ channel: GroupChannel) -> Int64 {
+            channel.lastMessage?.createdAt ?? channel.createdAt * 1000
+        }
+        return channels.enumerated()
+            .sorted { lhs, rhs in
+                let lhsTime = latestActivity(lhs.element), rhsTime = latestActivity(rhs.element)
+                return lhsTime != rhsTime ? lhsTime > rhsTime : lhs.offset < rhs.offset
+            }
+            .map(\.element)
     }
-    
 }
