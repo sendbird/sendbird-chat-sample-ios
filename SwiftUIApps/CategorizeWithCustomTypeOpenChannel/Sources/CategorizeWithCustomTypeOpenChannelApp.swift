@@ -47,7 +47,8 @@ enum ChannelCategory: String, CaseIterable, Identifiable {
 struct CategorizedChannelListView: View {
     @State private var category: ChannelCategory?
     @State private var searchText = ""
-    @State private var channels = PagedListModel<OpenChannel> { .channels(in: nil, named: "") }
+    /// Created in `.task(id:)`: an initial model would load the first page from the progress row, then again when the task replaces it.
+    @State private var channels: PagedListModel<OpenChannel>?
     @State private var isCreatingChannel = false
 
     var body: some View {
@@ -62,20 +63,18 @@ struct CategorizedChannelListView: View {
             .listRowSeparator(.hidden)
             .accessibilityIdentifier("channelList.category")
 
-            ForEach(channels.items, id: \.channelURL) { channel in
-                NavigationLink(value: channel) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(channel.displayName).font(.headline).lineLimit(1)
-                        CategoryBadge(customType: channel.customType)
+            if let channels {
+                ForEach(channels.items, id: \.channelURL) { channel in
+                    NavigationLink(value: channel) {
+                        CategorizedChannelRow(channel: channel, revision: channels.revision)
                     }
+                    .accessibilityIdentifier("openChannel.\(channel.displayName)")
                 }
-                .id(channels.revision)
-                .accessibilityIdentifier("openChannel.\(channel.displayName)")
             }
-            if channels.hasNext {
+            if channels?.hasNext ?? true {
                 ProgressView()
                     .frame(maxWidth: .infinity)
-                    .task { await channels.loadNextPage() }
+                    .task { await channels?.loadNextPage() }
             }
         }
         .listStyle(.plain)
@@ -91,14 +90,15 @@ struct CategorizedChannelListView: View {
             if searchText.isEmpty == false { try? await Task.sleep(for: .milliseconds(300)) }
             guard Task.isCancelled == false else { return }
             let (category, name) = (category, searchText)
-            channels = PagedListModel { .channels(in: category, named: name) }
-            await channels.reload()
+            let model = PagedListModel<OpenChannel> { .channels(in: category, named: name) }
+            channels = model
+            await model.reload()
         }
-        .refreshable { await channels.reload() }
-        .sheet(isPresented: $isCreatingChannel, onDismiss: { Task { await channels.reload() } }) {
+        .refreshable { await channels?.reload() }
+        .sheet(isPresented: $isCreatingChannel, onDismiss: { Task { await channels?.reload() } }) {
             CreateCategorizedChannelView()
         }
-        .errorAlert($channels.error)
+        .errorAlert(Binding(get: { channels?.error }, set: { channels?.error = $0 }))
     }
 }
 
@@ -111,6 +111,19 @@ extension PageSource where Item == OpenChannel {
             if name.isEmpty == false { $0.channelNameFilter = name }
         }
         return PageSource(hasNext: { query.hasNext }, loadNext: { try await query.loadNextPage() })
+    }
+}
+
+/// `revision` redraws the row when the SDK updates the channel in place, without recreating the row.
+struct CategorizedChannelRow: View {
+    let channel: OpenChannel
+    let revision: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(channel.displayName).font(.headline).lineLimit(1)
+            CategoryBadge(customType: channel.customType)
+        }
     }
 }
 
