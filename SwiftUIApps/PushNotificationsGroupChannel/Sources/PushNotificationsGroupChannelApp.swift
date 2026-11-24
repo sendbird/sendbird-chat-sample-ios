@@ -53,6 +53,28 @@ final class PushNotificationState {
     var isRegistered = false
     /// The channel URL of the last tapped Sendbird notification.
     var tappedChannelURL: String?
+
+    /// Whether the user wants push notifications on this device. The app keeps the choice across launches.
+    var wantsPush: Bool {
+        get { UserDefaults.standard.object(forKey: Self.wantsPushKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: Self.wantsPushKey) }
+    }
+    private static let wantsPushKey = "sendbird_swiftui_push_enabled"
+
+    /// Registers the device token now and again after every login, unless the user turned push notifications off.
+    @ObservationIgnored let registration = PushTokenRegistration()
+
+    init() {
+        registration.isEnabled = { [unowned self] in wantsPush }
+        registration.onRegister = { [unowned self] status, error in
+            if let error {
+                tokenStatus = "Registration failed: \(error.localizedDescription)"
+            } else {
+                tokenStatus = status == .pending ? "Registers when the user connects" : "Registered"
+                isRegistered = true
+            }
+        }
+    }
 }
 
 /// Asks for permission, gets the APNs device token and gives it to Sendbird, and handles notifications.
@@ -74,16 +96,9 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         push.deviceToken = deviceToken
-        // If the user is not connected yet, the SDK keeps the token and registers it once the user connects.
-        SendbirdChat.registerDevicePushTokenForMultiDevicePush(deviceToken) { [push] status, error in
-            Task { @MainActor in
-                if let error {
-                    push.tokenStatus = "Registration failed: \(error.localizedDescription)"
-                } else {
-                    push.tokenStatus = status == .pending ? "Registers when the user connects" : "Registered"
-                    push.isRegistered = true
-                }
-            }
+        push.registration.setDeviceToken(deviceToken)
+        if push.wantsPush == false {
+            push.tokenStatus = "Turned off on this device"
         }
     }
 
@@ -206,6 +221,8 @@ struct PushSettingsSection: View {
                 try await SendbirdChat.unregisterDevicePushToken(deviceToken)
             }
             push.isRegistered = isRegistered
+            push.wantsPush = isRegistered
+            push.tokenStatus = isRegistered ? "Registered" : "Turned off on this device"
         } catch {
             self.error = error
         }

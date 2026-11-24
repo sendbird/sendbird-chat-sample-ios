@@ -100,6 +100,15 @@ struct PreferredLanguagesSection: View {
 
 /// Asks for permission, gets the APNs device token and gives it to Sendbird.
 final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    /// Registers the device token now and again after every login.
+    private let registration: PushTokenRegistration = {
+        let registration = PushTokenRegistration()
+        registration.onRegister = { _, error in
+            if let error { print("Registering the device token failed:", error) }
+        }
+        return registration
+    }()
+
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
@@ -111,10 +120,7 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
     }
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
-        // If the user is not connected yet, the SDK keeps the token and registers it once the user connects.
-        SendbirdChat.registerDevicePushTokenForMultiDevicePush(deviceToken) { _, error in
-            if let error { print("Registering the device token failed:", error) }
-        }
+        registration.setDeviceToken(deviceToken)
     }
 
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
