@@ -145,6 +145,7 @@ extension GroupChannelViewController: UITableViewDataSource {
         let message = messageListUseCase.messages[indexPath.row]
         
         if let fileMessage = message as? FileMessage {
+            // This sample shows the delivery status of text messages only.
             let cell: BasicFileCell = tableView.dequeueReusableCell(for: indexPath)
             cell.configure(with: fileMessage)
             return cell
