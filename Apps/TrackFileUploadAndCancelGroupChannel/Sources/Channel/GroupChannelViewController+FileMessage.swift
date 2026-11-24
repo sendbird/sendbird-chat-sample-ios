@@ -21,10 +21,8 @@ extension GroupChannelViewController: ImagePickerRouterDelegate {
             case .success(let sendedMessage):
                 self?.targetMessageForScrolling = sendedMessage
             case .failure(let error) where error.code == ChatError.fileUploadCanceled.rawValue:
-                // The SDK drops a canceled message from the collection,
-                // so remove it from the list as well.
-                guard let requestId = self?.fileMessageUseCase.currentFileMessage?.requestId else { return }
-                self?.messageListUseCase.messages.removeAll { $0.requestId == requestId }
+                // The message collection already removes it with a `.localMessageCanceled` update.
+                break
             case .failure(let error):
                 self?.presentAlert(error: error)
             }
