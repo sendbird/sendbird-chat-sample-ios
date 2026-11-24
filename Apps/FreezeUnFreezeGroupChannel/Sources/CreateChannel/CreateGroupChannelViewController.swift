@@ -8,7 +8,6 @@
 import UIKit
 import CommonModule
 import SendbirdChatSDK
-import MobileCoreServices
 
 class CreateGroupChannelViewController: UIViewController {
     

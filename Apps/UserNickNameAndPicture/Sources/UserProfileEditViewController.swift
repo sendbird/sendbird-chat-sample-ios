@@ -7,7 +7,6 @@
 
 import UIKit
 import PhotosUI
-import MobileCoreServices
 import CommonModule
 
 public class UserProfileEditViewController: UIViewController {
