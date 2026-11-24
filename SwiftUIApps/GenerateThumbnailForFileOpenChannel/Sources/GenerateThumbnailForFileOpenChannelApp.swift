@@ -31,12 +31,6 @@ struct GenerateThumbnailForFileOpenChannelApp: App {
     }
 }
 
-/// Up to three sizes, for images and videos. The server keeps the aspect ratio, so a thumbnail fits in its maximum size.
-let requestedThumbnailSizes: [ThumbnailSize] = [
-    .make(maxWidth: 100, maxHeight: 100),
-    .make(maxWidth: 320, maxHeight: 320),
-]
-
 struct ThumbnailMessageInput: View {
     @Environment(OpenChannelModel.self) private var model
 
@@ -49,7 +43,11 @@ struct ThumbnailMessageInput: View {
         params.fileName = file.name
         params.fileSize = UInt(file.data.count)
         params.mimeType = file.mimeType
-        params.thumbnailSizes = requestedThumbnailSizes
+        // Up to three sizes, for images and videos. The server keeps the aspect ratio, so a thumbnail fits in its maximum size.
+        params.thumbnailSizes = [
+            .make(maxWidth: 100, maxHeight: 100),
+            .make(maxWidth: 320, maxHeight: 320),
+        ]
         await model.sendFile(params: params, data: file.data)
     }
 }
