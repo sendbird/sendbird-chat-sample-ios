@@ -36,12 +36,15 @@ extension OpenChannelViewController {
     
     private func presentReplyUserMessageAlert(for message: UserMessage) {
         presentTextFieldAlert(title: "Reply to message", message: "Enter your reply", defaultTextFieldMessage: "") { [weak self] messageString in
-           let userMessage = self?.replyMessageUseCase.replyToMessage(message,reply: messageString) { result in
+            var userMessage: UserMessage?
+            userMessage = self?.replyMessageUseCase.replyToMessage(message, reply: messageString) { result in
                 switch result {
                 case .success(let message):
                     self?.targetMessageForScrolling = message
                     self?.messageListUseCase.didSuccessSendMessage(message)
                 case .failure(let error):
+                    // Shows the reply as failed instead of pending.
+                    self?.messageListUseCase.didFailSendMessage(userMessage)
                     self?.presentAlert(error: error)
                 }
             }
