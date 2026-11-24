@@ -17,9 +17,9 @@ class GroupChannelReadMembersListViewController: UITableViewController {
 
     private lazy var useCase = MembersReadMessageUseCase(channel: channel)
     
-    private var members: [Member] {
-        return useCase.getReadMembers(for: message)
-    }
+    /// A snapshot of the members, taken when the screen loads. The SDK updates the read status in place,
+    /// so the table keeps its own copy to stay consistent while it shows the rows.
+    private var members: [Member] = []
         
     init(channel: GroupChannel, message: BaseMessage) {
         self.channel = channel
@@ -36,6 +36,7 @@ class GroupChannelReadMembersListViewController: UITableViewController {
         
         setupNavigation()
         tableView.register(BasicChannelMemberCell.self)
+        members = useCase.getReadMembers(for: message)
     }
     
     private func setupNavigation() {
@@ -53,6 +54,8 @@ class GroupChannelReadMembersListViewController: UITableViewController {
     }
     
     override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
+        // Supergroup channels don't keep read receipts, so the SDK returns no members for them.
+        if channel.isSuper { return "Read receipts aren't available in Supergroup channels" }
         return members.count == 0 ? "No members read the message" : "Read By"
     }
     

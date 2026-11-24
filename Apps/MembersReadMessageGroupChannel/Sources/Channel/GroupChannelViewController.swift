@@ -162,6 +162,8 @@ extension GroupChannelViewController: UITableViewDelegate {
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
         let message = messageListUseCase.messages[indexPath.row]
+        // Only sent messages have a read status. Admin messages have none.
+        guard message.sendingStatus == .succeeded, !(message is AdminMessage) else { return }
         let messageInfoController = GroupChannelReadMembersListViewController(channel: channel, message: message)
         navigationController?.pushViewController(messageInfoController, animated: true)
     }
