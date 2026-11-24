@@ -42,9 +42,8 @@ struct BanChannelView: View {
                 }
             }
             .onChange(of: banNotice.bannedChannel) { _, bannedChannel in
-                // A banned user is no longer a member, so the channel screen closes.
-                // The message collection also reports the channel as deleted, but `GroupChannelView` may not
-                // close while the ban alert is presented, so this screen closes itself too.
+                // The message collection usually reports the channel as deleted too, but `GroupChannelView`
+                // may not close while the ban alert is presented.
                 if bannedChannel?.url == channel.channelURL { dismiss() }
             }
             .sheet(isPresented: $isManagingBans) {
@@ -230,14 +229,12 @@ struct BannedAlertModifier: ViewModifier {
     }
 }
 
-/// Receives the ban events of all channels on the main queue, where the SDK calls delegates by default.
 @MainActor
 final class BanEvents: NSObject, @preconcurrency GroupChannelDelegate {
     var onBanned: (BaseChannel) -> Void = { _ in }
 
     func channel(_ channel: BaseChannel, userWasBanned user: RestrictedUser) {
-        // The delegate also receives the bans of open channels, which this sample does not use.
-        guard channel is GroupChannel, user.userId == SendbirdChat.getCurrentUser()?.userId else { return }
+        guard user.userId == SendbirdChat.getCurrentUser()?.userId else { return }
         onBanned(channel)
     }
 }
