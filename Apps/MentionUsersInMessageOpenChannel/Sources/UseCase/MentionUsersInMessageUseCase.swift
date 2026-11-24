@@ -18,9 +18,9 @@ class MentionUsersInMessageUseCase {
 
     func sendMessage(_ message: String, mentionedUsers: [User], completion: @escaping (Result<UserMessage, SBError>) -> Void) -> UserMessage? {
         let userParams = UserMessageCreateParams(message: message)
-        userParams.mentionedUserIds = mentionedUsers.map({
-            return $0.userId
-        })
+        // Setting the users, not only their IDs, lets the pending message show its mentions.
+        // The SDK leaves the current user out of the mentions.
+        userParams.mentionedUsers = mentionedUsers
         userParams.mentionType = .users
         return channel.sendUserMessage(params: userParams, completionHandler: { message, error in
             if let error = error {

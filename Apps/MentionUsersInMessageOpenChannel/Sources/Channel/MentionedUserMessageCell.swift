@@ -18,6 +18,7 @@ class MentionedUserMessageCell: BasicMessageCell {
         usersLabel.font = .systemFont(ofSize: 12)
         usersLabel.textAlignment = .right
         usersLabel.textColor = .systemBlue
+        usersLabel.accessibilityIdentifier = "mentionedUsers"
         return usersLabel
     }()
     
@@ -39,8 +40,9 @@ class MentionedUserMessageCell: BasicMessageCell {
         with message: BaseMessage
     ) {
         configure(with: message)
+        // Users without a nickname show their user ID.
         let userNames: [String] = message.mentionedUsers.map {
-            $0.nickname
+            $0.nickname.isEmpty ? $0.userId : $0.nickname
         }
         usersLabel.text = userNames.joined(separator: ",")
     }
