@@ -8,7 +8,10 @@ import ProjectDescription
 extension Project {
     
     /// Helper function to create the Project for this ExampleApp
-    public static func app(name: String) -> Project {
+    /// - Parameters:
+    ///   - name: The feature name, also the folder name in `Apps`.
+    ///   - entitlements: The entitlements file in the app folder, for example to receive push notifications.
+    public static func app(name: String, entitlements: String? = nil) -> Project {
         Project(
             name: name,
             organizationName: "Sendbird",
@@ -16,6 +19,7 @@ extension Project {
                 makeAppTarget(
                     name: name,
                     platform: .iOS,
+                    entitlements: entitlements,
                     dependencies: [
                         .project(
                             target: "CommonModule",
@@ -33,7 +37,7 @@ extension Project {
     // MARK: - Private
 
     /// Helper function to create the application target and the unit test target.
-    private static func makeAppTarget(name: String, platform: Platform, dependencies: [TargetDependency]) -> Target {
+    private static func makeAppTarget(name: String, platform: Platform, entitlements: String?, dependencies: [TargetDependency]) -> Target {
         let platform: Platform = platform
         let infoPlist: [String: InfoPlist.Value] = [
             "CFBundleShortVersionString": "1.0",
@@ -64,6 +68,7 @@ extension Project {
             infoPlist: .extendingDefault(with: infoPlist),
             sources: [.glob(.relativeToManifest("Sources/**"))],
             resources: [.glob(pattern: .relativeToManifest("Resources/**"))],
+            entitlements: entitlements.map { .relativeToManifest($0) },
             dependencies: dependencies,
             settings: .settings(
                 base: SettingsDictionary().automaticCodeSigning(devTeam: "RM4A5PXTUX"),

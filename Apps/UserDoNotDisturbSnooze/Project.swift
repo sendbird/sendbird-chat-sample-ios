@@ -3,4 +3,4 @@ import ProjectDescriptionHelpers
 
 // MARK: - Project
 
-let project = Project.app(name: "UserDoNotDisturbSnooze")
+let project = Project.app(name: "UserDoNotDisturbSnooze", entitlements: "UserDoNotDisturbSnooze.entitlements")
