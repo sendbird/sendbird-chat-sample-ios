@@ -18,6 +18,8 @@ class OpenChannelViewController: UIViewController {
     private lazy var tableView: UITableView = {
         let tableView: UITableView = UITableView(frame: .zero, style: .plain)
         tableView.register(AddExtraDataMessageCell.self)
+        // Shows the channel color of the view behind the messages.
+        tableView.backgroundColor = .clear
         tableView.register(BasicFileCell.self)
         tableView.rowHeight = UITableView.automaticDimension
         tableView.estimatedRowHeight = 140.0

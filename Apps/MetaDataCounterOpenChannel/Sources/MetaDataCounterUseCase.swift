@@ -1,6 +1,6 @@
 //
-//  AddExtraDataToMessageUseCase.swift
-//  AddExtraDataMessageOpenChannel
+//  MetaDataCounterUseCase.swift
+//  MetaDataCounterOpenChannel
 //
 //  Created by Yogesh Veeraraj on 04.05.22.
 //  Copyright © 2022 Sendbird. All rights reserved.
@@ -8,7 +8,6 @@
 
 import Foundation
 import SendbirdChatSDK
-import UIKit
 
 class MetaDataCounterUseCase {
     private let channel: OpenChannel
@@ -31,8 +30,8 @@ class MetaDataCounterUseCase {
         }
     }
     
-    func updateMetaData(completion: @escaping (Result<[String: String], SBError>)-> Void) {
-        let metaData = ["color": "#808080"]
+    func updateMetaData(color: String, completion: @escaping (Result<[String: String], SBError>)-> Void) {
+        let metaData = ["color": color]
         channel.updateMetaData(metaData) { metaData, error in
             if let error = error {
                 completion(.failure(error))
