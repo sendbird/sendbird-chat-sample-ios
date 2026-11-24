@@ -44,7 +44,7 @@ class TrackAndCancelFileUploadUseCase: GroupChannelFileMessageUseCase {
         fileMessageParams.thumbnailSizes = [.make(maxWidth: 320.0, maxHeight: 320.0)]
         
         currentFileMessage = channel.sendFileMessage(params: fileMessageParams) { [weak self] requestId, bytesSent, totalBytesSent, totalBytesExpectedToSend in
-            guard let self = self else { return }
+            guard let self = self, totalBytesExpectedToSend > 0 else { return }
             let uploadProgress: Float = Float(totalBytesSent) / Float(totalBytesExpectedToSend)
             self.delegate?.trackAndCancelFileUploadUseCase(self, fileProgress: uploadProgress)
 
