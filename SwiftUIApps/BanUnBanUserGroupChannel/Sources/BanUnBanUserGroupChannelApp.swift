@@ -171,7 +171,9 @@ struct RestrictionText: View {
     var body: some View {
         Group {
             if info.endAt > 0 {
-                Text("\(info.desc ?? "Banned") until \(Date(timeIntervalSince1970: TimeInterval(info.endAt) / 1000), style: .time)")
+                // A ban can last years (`seconds: 0` bans for 10 years), so the date is shown too.
+                let end = Date(timeIntervalSince1970: TimeInterval(info.endAt) / 1000)
+                Text("\(info.desc ?? "Banned") until \(end.formatted(date: .abbreviated, time: .shortened))")
             } else {
                 Text(info.desc ?? "Banned")
             }
@@ -223,6 +225,7 @@ struct BannedAlertModifier: ViewModifier {
     }
 }
 
+/// The SDK calls delegates on the main queue by default. `setCompletionHandlerDelegateQueue(_:)` with another queue breaks `@MainActor`.
 @MainActor
 final class BanEvents: NSObject, @preconcurrency GroupChannelDelegate {
     var onBanned: (BaseChannel) -> Void = { _ in }
