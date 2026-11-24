@@ -72,7 +72,9 @@ extension GroupMemberListViewController: UITableViewDataSource {
     }
     
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        if channel.myRole == .operator {
+        let member = useCase.members[indexPath.row]
+        // Operators can mute the other members, not themselves.
+        if channel.myRole == .operator, member.userId != SendbirdChat.getCurrentUser()?.userId {
             let cell: GroupChannelMemberCell = tableView.dequeueReusableCell(for: indexPath)
             cell.update(member: useCase.members[indexPath.row], useCase: muteUnmuteUseCase)
             cell.delegate = self
@@ -102,6 +104,8 @@ extension GroupMemberListViewController: UITableViewDelegate {
 extension GroupMemberListViewController: GroupChannelMemberCellDelegate {
     func groupChannelMemberCell(cell: GroupChannelMemberCell, didUpdateMember: Member) {
         useCase.resetAndLoad()
+        // `resetAndLoad()` empties the members, so the table must not show the old rows.
+        tableView.reloadData()
         presentAlert(title: "User", message: "Mute/UnMute successful", closeHandler: nil)
     }
     
