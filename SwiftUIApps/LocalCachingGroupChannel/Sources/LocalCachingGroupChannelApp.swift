@@ -28,7 +28,7 @@ struct LocalCachingGroupChannelApp: App {
     @State private var connection: ConnectionMonitor
 
     init() {
-        SendbirdLogger.setLevel(.error, for: .chat)
+        SendbirdLogger.setLevel(.error)
 
         // `maxSize` is in megabytes (64 at least). These are the default values.
         // Over the limit at a `connect` (not a reconnection), the SDK clears cached users, then deletes
@@ -73,6 +73,7 @@ struct LocalCachingGroupChannelApp: App {
 
 // MARK: - Connection
 
+/// The SDK calls delegates on the main queue by default. `setCompletionHandlerDelegateQueue(_:)` with another queue breaks `@MainActor`.
 @MainActor
 @Observable
 final class ConnectionMonitor: NSObject, @preconcurrency ConnectionDelegate {
@@ -158,7 +159,7 @@ struct LocalCacheSection: View {
             LabeledContent("Cached Data Size", value: cachedDataSize.formatted(.byteCount(style: .file)))
                 .accessibilityIdentifier("cache.size")
                 .onAppear(perform: updateSize)
-            Button("Clear Cached Data", role: .destructive, action: clearCachedData)
+            Button("Clear Cached Data", role: .destructive) { Task { await clearCachedData() } }
                 .disabled(clearState == .clearing)
                 .accessibilityIdentifier("cache.clear")
         } header: {
@@ -178,14 +179,13 @@ struct LocalCacheSection: View {
     }
 
     /// Also empties the auto resend queue.
-    private func clearCachedData() {
+    private func clearCachedData() async {
         clearState = .clearing
-        SendbirdChat.clearCachedData { _ in
-            Task { @MainActor in
-                updateSize()
-                clearState = .cleared
-            }
+        await withCheckedContinuation { continuation in
+            SendbirdChat.clearCachedData { _ in continuation.resume() }
         }
+        updateSize()
+        clearState = .cleared
     }
 
     private func updateSize() {
