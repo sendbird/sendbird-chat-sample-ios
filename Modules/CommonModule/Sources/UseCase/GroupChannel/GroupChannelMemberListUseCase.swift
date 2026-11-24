@@ -33,7 +33,8 @@ open class GroupChannelMemberListUseCase {
               memberListQuery.hasNext else { return }
         
         memberListQuery.loadNextPage { [weak self] members, error in
-            guard let self = self else { return }
+            // Ignore a page of a query replaced by `resetAndLoad()` in the meantime.
+            guard let self = self, memberListQuery === self.memberListQuery else { return }
             
             if let error = error {
                 self.delegate?.groupChannelMemberListUseCase(self, didReceiveError: error)
@@ -48,6 +49,8 @@ open class GroupChannelMemberListUseCase {
     open func resetAndLoad() {
         members = []
         memberListQuery = channel.createMemberListQuery()
+        // Tell the delegate right away, so a table view never shows rows of the previous list.
+        delegate?.groupChannelMemberListUseCase(self, didUpdateMembers: members)
         loadNextPage()
     }
 }
