@@ -1,4 +1,5 @@
 import ProjectDescription
+import ProjectDescriptionHelpers
 
 // MARK: - Project
 
@@ -12,7 +13,7 @@ let project = Project(
             platform: .iOS,
             product: .framework,
             bundleId: "com.sendbird.chat.CommonModule",
-            deploymentTarget: .iOS(targetVersion: "13.0", devices: .iphone),
+            deploymentTarget: .iOS(targetVersion: Project.uiKitDeploymentTarget, devices: .iphone),
             infoPlist: .default,
             sources: ["Sources/**"],
             resources: ["Resources/**"],

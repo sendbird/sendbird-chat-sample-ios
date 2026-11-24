@@ -27,16 +27,32 @@ extension Project {
         )
     }
 
+    /// The minimum iOS version of the UIKit samples and `CommonModule`.
+    public static let uiKitDeploymentTarget = "16.0"
+
     // MARK: - Private
-    
+
     /// Helper function to create the application target and the unit test target.
     private static func makeAppTarget(name: String, platform: Platform, dependencies: [TargetDependency]) -> Target {
         let platform: Platform = platform
         let infoPlist: [String: InfoPlist.Value] = [
             "CFBundleShortVersionString": "1.0",
             "CFBundleVersion": "1",
-            "UIMainStoryboardFile": "Main",
             "UILaunchStoryboardName": "LaunchScreen",
+            "UIApplicationSceneManifest": .dictionary([
+                "UIApplicationSupportsMultipleScenes": .boolean(false),
+                "UISceneConfigurations": .dictionary([
+                    "UIWindowSceneSessionRoleApplication": .array([
+                        .dictionary([
+                            "UISceneConfigurationName": "Default Configuration",
+                            "UISceneDelegateClassName": "$(PRODUCT_MODULE_NAME).SceneDelegate",
+                        ])
+                    ])
+                ])
+            ]),
+            "NSCameraUsageDescription": "Take a photo or a video to send it in a channel.",
+            "NSMicrophoneUsageDescription": "Record a video with sound to send it in a channel.",
+            "NSPhotoLibraryUsageDescription": "Choose a photo or a video to send it in a channel.",
         ]
 
         let mainTarget = Target(
@@ -44,7 +60,7 @@ extension Project {
             platform: platform,
             product: .app,
             bundleId: "com.sendbird.chat.\(name)",
-            deploymentTarget: .iOS(targetVersion: "13.0", devices: .iphone),
+            deploymentTarget: .iOS(targetVersion: uiKitDeploymentTarget, devices: .iphone),
             infoPlist: .extendingDefault(with: infoPlist),
             sources: [.glob(.relativeToManifest("Sources/**"))],
             resources: [.glob(pattern: .relativeToManifest("Resources/**"))],
