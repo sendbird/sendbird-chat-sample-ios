@@ -18,22 +18,29 @@ final class ScheduledMessagesModel {
     private(set) var messages: [BaseMessage] = []
     private(set) var isLoading = false
     var error: Error?
+    @ObservationIgnored private var reloadGeneration = 0
 
     init(channel: GroupChannel) {
         self.channel = channel
     }
 
+    /// Only the latest call applies its result, because an earlier one can finish later with an older list.
     func reload() async {
+        reloadGeneration += 1
+        let generation = reloadGeneration
         isLoading = true
-        defer { isLoading = false }
+        defer { if generation == reloadGeneration { isLoading = false } }
         let query = SendbirdChat.createScheduledMessageListQuery(channelURL: channel.channelURL) {
             $0.scheduledStatusOptions = .pending
             $0.order = .scheduledAt
             $0.limit = 50
         }
         do {
-            messages = try await query.loadNextPage()
+            let messages = try await query.loadNextPage()
+            guard generation == reloadGeneration else { return }
+            self.messages = messages
         } catch {
+            guard generation == reloadGeneration else { return }
             self.error = error
         }
     }
@@ -119,9 +126,9 @@ struct ScheduledMessagesBar: View {
             ScheduledMessageListView()
                 .environment(scheduled)
         }
-        // A scheduled message leaves the pending list when the server sends it, so reload when messages arrive.
+        // A scheduled message leaves the pending list when the server sends it, so reload when a new message arrives.
         // No channel event reports changes of scheduled messages.
-        .onChange(of: model.messages.count) { _, _ in
+        .onChange(of: model.messages.last?.messageId) { _, _ in
             Task { await scheduled.reload() }
         }
     }
