@@ -5,7 +5,15 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Tuist - Build](https://github.com/sendbird/sendbird-chat-sample-ios/actions/workflows/tuist-build.yml/badge.svg)](https://github.com/sendbird/sendbird-chat-sample-ios/actions/workflows/tuist-build.yml)
 
-This repository provides feature-level Chat samples with Swift.
+This repository provides one small app per feature of the [Sendbird Chat SDK for iOS](https://github.com/sendbird/sendbird-chat-sdk-ios) (v4).
+Every feature has two versions:
+
+- **SwiftUI sample** in [`SwiftUIApps`](SwiftUIApps): SwiftUI, iOS 26, Swift 6 with strict concurrency, `@Observable` models and async/await. Start here.
+- **UIKit sample** in [`Apps`](Apps): UIKit view controllers, iOS 16.
+
+Each sample focuses on one feature. Open the app file of a SwiftUI sample, for example
+[`SwiftUIApps/ReactToMessageGroupChannel/Sources/ReactToMessageGroupChannelApp.swift`](SwiftUIApps/ReactToMessageGroupChannel/Sources/ReactToMessageGroupChannelApp.swift),
+to see the SDK calls of that feature.
 
 ## 🔒 Security tip
 When a new Sendbird application is created in the dashboard the default security settings are set permissive to simplify running samples and implementing your first code.
@@ -14,74 +22,162 @@ Before launching make sure to review the security tab under ⚙️ Settings -> S
 
 ## 🚀 Get started
 
-You must use [tuist](https://github.com/tuist/tuist) to build these sample apps.
+### Requirements
 
-### 1. Install tuist
+- Xcode 26 or later
+- [Tuist](https://github.com/tuist/tuist) 3.17.0, the version in [`.tuist-version`](.tuist-version). Tuist generates the Xcode workspace and fetches the Swift packages.
+
+### 1. Install Tuist
+
+Download the Tuist release pinned in `.tuist-version` and put it on your `PATH`:
+
 ```bash
-curl -Ls https://install.tuist.io | bash
+TUIST_VERSION=$(cat .tuist-version)
+curl -sSL -o /tmp/tuist.zip "https://github.com/tuist/tuist/releases/download/${TUIST_VERSION}/tuist.zip"
+mkdir -p ~/.local/share/tuist-${TUIST_VERSION}
+unzip -o -q /tmp/tuist.zip -d ~/.local/share/tuist-${TUIST_VERSION}
+export PATH="$HOME/.local/share/tuist-${TUIST_VERSION}:$PATH"
 ```
 
-### 2. Install Dependencies
+### 2. Fetch dependencies
+
 ```bash
 tuist fetch
 ```
 
-### 3. Generate Xcode project & workspace
+### 3. Generate the Xcode workspace
+
 ```bash
-tuist generate 
+tuist generate
 ```
 
-For more details: [Tuist Docs](https://docs.tuist.io/tutorial/get-started)
+### 4. Run a sample
 
-### 4. Execute sample apps
+1. Open `Samples.xcworkspace`.
+2. Select the scheme of the feature. The SwiftUI sample of a feature is `<Feature>SwiftUI`, the UIKit sample is `<Feature>`.
+3. Run it on a simulator or a device, and connect with any user ID.
 
-1. Execute `Samples.xcworkspace`.
-2. Select the scheme of the feature you want to test.
-3. Run the scheme.
+The samples use a public sample application. To use your own application:
+
+- SwiftUI samples: pass your application ID in the app file, `SampleEnvironment.initializeSendbirdChat(applicationId: "<YOUR_APP_ID>")`.
+- UIKit samples: change the application ID in [`EnvironmentUseCase.swift`](Modules/CommonModule/Sources/UseCase/EnvironmentUseCase.swift).
+
+## 📚 Features
+
+### Group channel
+
+| Feature | SwiftUI sample | UIKit sample |
+| --- | --- | --- |
+| **AddRemoveOperatorsGroupChannel** — Add and remove operators of a group channel | [SwiftUIApps/AddRemoveOperatorsGroupChannel](SwiftUIApps/AddRemoveOperatorsGroupChannel) | [Apps/AddRemoveOperatorsGroupChannel](Apps/AddRemoveOperatorsGroupChannel) |
+| **BanUnBanUserGroupChannel** — Ban and unban members of a group channel | [SwiftUIApps/BanUnBanUserGroupChannel](SwiftUIApps/BanUnBanUserGroupChannel) | [Apps/BanUnBanUserGroupChannel](Apps/BanUnBanUserGroupChannel) |
+| **BasicGroupChannel** — Create group channels, send text and file messages, edit, delete and resend them, invite and list members, leave and delete channels | [SwiftUIApps/BasicGroupChannel](SwiftUIApps/BasicGroupChannel) | [Apps/BasicGroupChannel](Apps/BasicGroupChannel) |
+| **CategorizeMessageGroupChannel** — Categorize messages with their custom type and list the messages of a category | [SwiftUIApps/CategorizeMessageGroupChannel](SwiftUIApps/CategorizeMessageGroupChannel) | [Apps/CategorizeMessageGroupChannel](Apps/CategorizeMessageGroupChannel) |
+| **CategorizeWithCustomTypeGroupChannel** — Create and list group channels by custom type | [SwiftUIApps/CategorizeWithCustomTypeGroupChannel](SwiftUIApps/CategorizeWithCustomTypeGroupChannel) | [Apps/CategorizeWithCustomTypeGroupChannel](Apps/CategorizeWithCustomTypeGroupChannel) |
+| **ChannelTypesGroupChannel** — Create private, public and super group channels | [SwiftUIApps/ChannelTypesGroupChannel](SwiftUIApps/ChannelTypesGroupChannel) | [Apps/ChannelTypesGroupChannel](Apps/ChannelTypesGroupChannel) |
+| **FreezeUnFreezeGroupChannel** — Freeze and unfreeze a group channel | [SwiftUIApps/FreezeUnFreezeGroupChannel](SwiftUIApps/FreezeUnFreezeGroupChannel) | [Apps/FreezeUnFreezeGroupChannel](Apps/FreezeUnFreezeGroupChannel) |
+| **HideOrArchiveGroupChannel** — Hide, archive and unhide group channels | [SwiftUIApps/HideOrArchiveGroupChannel](SwiftUIApps/HideOrArchiveGroupChannel) | [Apps/HideOrArchiveGroupChannel](Apps/HideOrArchiveGroupChannel) |
+| **LocalCachingGroupChannel** — Keep channels and messages in the local cache with collections | [SwiftUIApps/LocalCachingGroupChannel](SwiftUIApps/LocalCachingGroupChannel) | [Apps/LocalCachingGroupChannel](Apps/LocalCachingGroupChannel) |
+| **MarkAsReadGroupChannel** — Mark one or all channels as read and see when other members read a channel | [SwiftUIApps/MarkAsReadGroupChannel](SwiftUIApps/MarkAsReadGroupChannel) | [Apps/MarkAsReadGroupChannel](Apps/MarkAsReadGroupChannel) |
+| **MembersReadMessageGroupChannel** — Show which members read a message | [SwiftUIApps/MembersReadMessageGroupChannel](SwiftUIApps/MembersReadMessageGroupChannel) | [Apps/MembersReadMessageGroupChannel](Apps/MembersReadMessageGroupChannel) |
+| **MembersUnReadMessageGroupChannel** — Show which members have not read a message | [SwiftUIApps/MembersUnReadMessageGroupChannel](SwiftUIApps/MembersUnReadMessageGroupChannel) | [Apps/MembersUnReadMessageGroupChannel](Apps/MembersUnReadMessageGroupChannel) |
+| **MentionUsersInMessageGroupChannel** — Mention members in a message | [SwiftUIApps/MentionUsersInMessageGroupChannel](SwiftUIApps/MentionUsersInMessageGroupChannel) | [Apps/MentionUsersInMessageGroupChannel](Apps/MentionUsersInMessageGroupChannel) |
+| **MessageThreadingGroupChannel** — Reply to a message in a thread | [SwiftUIApps/MessageThreadingGroupChannel](SwiftUIApps/MessageThreadingGroupChannel) | [Apps/MessageThreadingGroupChannel](Apps/MessageThreadingGroupChannel) |
+| **MessageUndeliveredCountGroupChannel** — Show how many members have not received a message | [SwiftUIApps/MessageUndeliveredCountGroupChannel](SwiftUIApps/MessageUndeliveredCountGroupChannel) | [Apps/MessageUndeliveredCountGroupChannel](Apps/MessageUndeliveredCountGroupChannel) |
+| **MuteAndUnMuteUsersGroupChannel** — Mute and unmute members of a group channel | [SwiftUIApps/MuteAndUnMuteUsersGroupChannel](SwiftUIApps/MuteAndUnMuteUsersGroupChannel) | [Apps/MuteAndUnMuteUsersGroupChannel](Apps/MuteAndUnMuteUsersGroupChannel) |
+| **MutedAndBannedUsersListGroupChannel** — List the muted and banned members of a group channel | [SwiftUIApps/MutedAndBannedUsersListGroupChannel](SwiftUIApps/MutedAndBannedUsersListGroupChannel) | [Apps/MutedAndBannedUsersListGroupChannel](Apps/MutedAndBannedUsersListGroupChannel) |
+| **OpenGraphTagsGroupChannel** — Show link previews with Open Graph tags | [SwiftUIApps/OpenGraphTagsGroupChannel](SwiftUIApps/OpenGraphTagsGroupChannel) | [Apps/OpenGraphTagsGroupChannel](Apps/OpenGraphTagsGroupChannel) |
+| **OperatorsListGroupChannel** — List the operators of a group channel | [SwiftUIApps/OperatorsListGroupChannel](SwiftUIApps/OperatorsListGroupChannel) | [Apps/OperatorsListGroupChannel](Apps/OperatorsListGroupChannel) |
+| **OrderedMembersOperatorsGroupChannel** — List members with operators first | [SwiftUIApps/OrderedMembersOperatorsGroupChannel](SwiftUIApps/OrderedMembersOperatorsGroupChannel) | [Apps/OrderedMembersOperatorsGroupChannel](Apps/OrderedMembersOperatorsGroupChannel) |
+| **PinMessageGroupChannel** — Pin and unpin messages | [SwiftUIApps/PinMessageGroupChannel](SwiftUIApps/PinMessageGroupChannel) | [Apps/PinMessageGroupChannel](Apps/PinMessageGroupChannel) |
+| **PollsGroupChannel** — Create polls, vote and see the results in real time | [SwiftUIApps/PollsGroupChannel](SwiftUIApps/PollsGroupChannel) | [Apps/PollsGroupChannel](Apps/PollsGroupChannel) |
+| **PushNotificationsGroupChannel** — Register the APNs device token and choose which messages send push notifications | [SwiftUIApps/PushNotificationsGroupChannel](SwiftUIApps/PushNotificationsGroupChannel) | [Apps/PushNotificationsGroupChannel](Apps/PushNotificationsGroupChannel) |
+| **PushNotificationsTranslationGroupChannel** — Receive push notifications translated into preferred languages | [SwiftUIApps/PushNotificationsTranslationGroupChannel](SwiftUIApps/PushNotificationsTranslationGroupChannel) | [Apps/PushNotificationsTranslationGroupChannel](Apps/PushNotificationsTranslationGroupChannel) |
+| **ReactToMessageGroupChannel** — Add and remove emoji reactions to messages | [SwiftUIApps/ReactToMessageGroupChannel](SwiftUIApps/ReactToMessageGroupChannel) | [Apps/ReactToMessageGroupChannel](Apps/ReactToMessageGroupChannel) |
+| **ReportMessageUserGroupChannel** — Report messages, users and channels | [SwiftUIApps/ReportMessageUserGroupChannel](SwiftUIApps/ReportMessageUserGroupChannel) | [Apps/ReportMessageUserGroupChannel](Apps/ReportMessageUserGroupChannel) |
+| **ScheduledMessagesGroupChannel** — Schedule messages, and update, send now or cancel them | [SwiftUIApps/ScheduledMessagesGroupChannel](SwiftUIApps/ScheduledMessagesGroupChannel) | [Apps/ScheduledMessagesGroupChannel](Apps/ScheduledMessagesGroupChannel) |
+| **TrackFileUploadAndCancelGroupChannel** — Track the upload progress of a file and cancel it | [SwiftUIApps/TrackFileUploadAndCancelGroupChannel](SwiftUIApps/TrackFileUploadAndCancelGroupChannel) | [Apps/TrackFileUploadAndCancelGroupChannel](Apps/TrackFileUploadAndCancelGroupChannel) |
+| **TypingIndicatorGroupChannel** — Show who is typing | [SwiftUIApps/TypingIndicatorGroupChannel](SwiftUIApps/TypingIndicatorGroupChannel) | [Apps/TypingIndicatorGroupChannel](Apps/TypingIndicatorGroupChannel) |
+| **UpdateDeleteMessageGroupChannel** — Update and delete messages | [SwiftUIApps/UpdateDeleteMessageGroupChannel](SwiftUIApps/UpdateDeleteMessageGroupChannel) | [Apps/UpdateDeleteMessageGroupChannel](Apps/UpdateDeleteMessageGroupChannel) |
+| **iOSTrueGroupChannel** — Show the connection state of the current user and whether members are online | [SwiftUIApps/iOSTrueGroupChannel](SwiftUIApps/iOSTrueGroupChannel) | [Apps/iOSTrueGroupChannel](Apps/iOSTrueGroupChannel) |
+
+### Open channel
+
+| Feature | SwiftUI sample | UIKit sample |
+| --- | --- | --- |
+| **AddExtraDataMessageOpenChannel** — Add extra data to messages with meta arrays | [SwiftUIApps/AddExtraDataMessageOpenChannel](SwiftUIApps/AddExtraDataMessageOpenChannel) | [Apps/AddExtraDataMessageOpenChannel](Apps/AddExtraDataMessageOpenChannel) |
+| **AddStructuredDataMessageOpenChannel** — Add structured data to messages | [SwiftUIApps/AddStructuredDataMessageOpenChannel](SwiftUIApps/AddStructuredDataMessageOpenChannel) | [Apps/AddStructuredDataMessageOpenChannel](Apps/AddStructuredDataMessageOpenChannel) |
+| **BasicOpenChannel** — Create and enter open channels, send text and file messages, edit, delete and resend them, list participants | [SwiftUIApps/BasicOpenChannel](SwiftUIApps/BasicOpenChannel) | [Apps/BasicOpenChannel](Apps/BasicOpenChannel) |
+| **CategorizeMessageOpenChannel** — Categorize messages with their custom type | [SwiftUIApps/CategorizeMessageOpenChannel](SwiftUIApps/CategorizeMessageOpenChannel) | [Apps/CategorizeMessageOpenChannel](Apps/CategorizeMessageOpenChannel) |
+| **CategorizeWithCustomTypeOpenChannel** — Create and list open channels by custom type | [SwiftUIApps/CategorizeWithCustomTypeOpenChannel](SwiftUIApps/CategorizeWithCustomTypeOpenChannel) | [Apps/CategorizeWithCustomTypeOpenChannel](Apps/CategorizeWithCustomTypeOpenChannel) |
+| **CopyMessageOpenChannel** — Copy a message to another channel | [SwiftUIApps/CopyMessageOpenChannel](SwiftUIApps/CopyMessageOpenChannel) | [Apps/CopyMessageOpenChannel](Apps/CopyMessageOpenChannel) |
+| **DeleteMessageOpenChannel** — Delete messages | [SwiftUIApps/DeleteMessageOpenChannel](SwiftUIApps/DeleteMessageOpenChannel) | [Apps/DeleteMessageOpenChannel](Apps/DeleteMessageOpenChannel) |
+| **GenerateThumbnailForFileOpenChannel** — Generate thumbnails of image files | [SwiftUIApps/GenerateThumbnailForFileOpenChannel](SwiftUIApps/GenerateThumbnailForFileOpenChannel) | [Apps/GenerateThumbnailForFileOpenChannel](Apps/GenerateThumbnailForFileOpenChannel) |
+| **MentionUsersInMessageOpenChannel** — Mention participants in a message | [SwiftUIApps/MentionUsersInMessageOpenChannel](SwiftUIApps/MentionUsersInMessageOpenChannel) | [Apps/MentionUsersInMessageOpenChannel](Apps/MentionUsersInMessageOpenChannel) |
+| **MessageThreadingOpenChannel** — Reply to a message in a thread | [SwiftUIApps/MessageThreadingOpenChannel](SwiftUIApps/MessageThreadingOpenChannel) | [Apps/MessageThreadingOpenChannel](Apps/MessageThreadingOpenChannel) |
+| **MetaDataCounterOpenChannel** — Store channel metadata and meta counters | [SwiftUIApps/MetaDataCounterOpenChannel](SwiftUIApps/MetaDataCounterOpenChannel) | [Apps/MetaDataCounterOpenChannel](Apps/MetaDataCounterOpenChannel) |
+| **OpenGraphTagsOpenChannel** — Show link previews with Open Graph tags | [SwiftUIApps/OpenGraphTagsOpenChannel](SwiftUIApps/OpenGraphTagsOpenChannel) | [Apps/OpenGraphTagsOpenChannel](Apps/OpenGraphTagsOpenChannel) |
+| **ReportMessageUserOpenChannel** — Report messages, users and channels | [SwiftUIApps/ReportMessageUserOpenChannel](SwiftUIApps/ReportMessageUserOpenChannel) | [Apps/ReportMessageUserOpenChannel](Apps/ReportMessageUserOpenChannel) |
+| **SendVariousTypesOfFileOpenChannel** — Send images, videos and other files | [SwiftUIApps/SendVariousTypesOfFileOpenChannel](SwiftUIApps/SendVariousTypesOfFileOpenChannel) | [Apps/SendVariousTypesOfFileOpenChannel](Apps/SendVariousTypesOfFileOpenChannel) |
+| **UpdateMessageOpenChannel** — Update messages | [SwiftUIApps/UpdateMessageOpenChannel](SwiftUIApps/UpdateMessageOpenChannel) | [Apps/UpdateMessageOpenChannel](Apps/UpdateMessageOpenChannel) |
+
+### User
+
+| Feature | SwiftUI sample | UIKit sample |
+| --- | --- | --- |
+| **UserDoNotDisturbSnooze** — Set Do Not Disturb schedules and snooze notifications | [SwiftUIApps/UserDoNotDisturbSnooze](SwiftUIApps/UserDoNotDisturbSnooze) | [Apps/UserDoNotDisturbSnooze](Apps/UserDoNotDisturbSnooze) |
+| **UserNickNameAndPicture** — Update the nickname and the profile image | [SwiftUIApps/UserNickNameAndPicture](SwiftUIApps/UserNickNameAndPicture) | [Apps/UserNickNameAndPicture](Apps/UserNickNameAndPicture) |
 
 ## 🏗 Project structure
 
 ```
 .
-├── Samples.xcworkspace
+├── Samples.xcworkspace          # Generated by `tuist generate`
+├── SwiftUIApps                  # SwiftUI samples, one folder per feature
+│   ├── BasicGroupChannel
+│   ├── BasicOpenChannel
+│   └── <Feature>
+├── Apps                         # UIKit samples, one folder per feature
+│   ├── BasicGroupChannel
+│   ├── BasicOpenChannel
+│   └── <Feature>
 ├── Modules
-│   └── CommonModule # Common Logic & View
-├── Apps
-│   ├── BasicGroupChannel
-│   ├── BasicOpenChannel
-│   ├── GroupChannelFeatureA
-│   ├── OpenChannelFeatureA
-│   ├── ...
-│   ├── GroupChannelFeatureN
-│   └── OpenChannelFeatureN
-└── Tuist
+│   ├── SwiftUICommonModule      # Screens and models shared by the SwiftUI samples
+│   └── CommonModule             # Use cases and views shared by the UIKit samples
+└── Tuist                        # Project templates and dependencies
 ```
+
+### [SwiftUICommonModule](Modules/SwiftUICommonModule)
+
+The building blocks of the SwiftUI samples. A feature sample is usually one app file that adds its feature to these screens.
+
+- [`Core`](Modules/SwiftUICommonModule/Sources/Core): SDK initialization, the connected session (`ChatSession`), a paged list model for SDK queries,
+  and async/await wrappers of the completion-handler APIs of the SDK that the samples use.
+- [`GroupChannel`](Modules/SwiftUICommonModule/Sources/GroupChannel) and [`OpenChannel`](Modules/SwiftUICommonModule/Sources/OpenChannel):
+  `@Observable` models of a channel list and a channel, built on the SDK's `GroupChannelCollection` and `MessageCollection`.
+- [`Views`](Modules/SwiftUICommonModule/Sources/Views): the login screen, channel lists, channel screens, the message list and input, members and settings.
+- [`SampleCustomization.swift`](Modules/SwiftUICommonModule/Sources/Views/Customization/SampleCustomization.swift):
+  view modifiers that add a feature to the shared screens, for example `.messageAccessory { message in ReactionsView(message: message) }`.
 
 ### [CommonModule](Modules/CommonModule)
 
-- [UseCase](Modules/CommonModule/Sources/UseCase): Objects that can be conceptually bundled and used in SendbirdSDK.
-  - For example, when implementing the chat room message list, the functions to initialize the list, get the previous message, and get the next message are mostly used together.
-  - So, even if it is not divided into screen units, things that can be grouped with a similar concept are grouped with UseCase.
-  - If necessary, change the Access Control of BaseModule to open and use it.
-- [View](Modules/CommonModule/Sources/UseCase)
-  - Small Views that can be easily modularized
-  - It is recommended to collect all Views that are used for both Group Channel and Open Channel here.
-- `CommonModule` is used as an embedded framework in each Sample App.
+The shared code of the UIKit samples.
 
+- [UseCase](Modules/CommonModule/Sources/UseCase): SDK logic grouped by concept, such as loading the messages of a channel, independent of a screen.
+- [View](Modules/CommonModule/Sources/View): small views used by both group and open channel samples.
 
 # 🛠 For contributors
-Below is an additional explanation for contributors.
 
-## 📲 How to add new `Feature Sample App` with tuist
-1. Copy [Apps/BasicGroupChannel](Apps/BasicGroupChannel) or [Apps/BasicOpenChannel](Apps/BasicOpenChannel)
-2. Paste under [Apps](Apps) folder.
-3. Rename folder name `BasicGroupChannel` to `{FeatureSampleName}`
-4. Rename parameter `"BasicGroupChannel"` to `"{FeatureSampleName}"` in `Apps/{FeatureSampleName}/Project.swift`
+## 📲 How to add a feature sample
+
+1. Copy [SwiftUIApps/BasicGroupChannel](SwiftUIApps/BasicGroupChannel) or [SwiftUIApps/BasicOpenChannel](SwiftUIApps/BasicOpenChannel) to `SwiftUIApps/<Feature>`,
+   and [Apps/BasicGroupChannel](Apps/BasicGroupChannel) or [Apps/BasicOpenChannel](Apps/BasicOpenChannel) to `Apps/<Feature>`.
+2. Rename the app name in each `Project.swift`:
 ```swift
-let project = Project.app(name: {FeatureSampleName})
+let project = Project.swiftUIApp(name: "<Feature>") // SwiftUIApps/<Feature>/Project.swift
+let project = Project.app(name: "<Feature>")        // Apps/<Feature>/Project.swift
 ```
-5. Re-generate Xcode project & workspace
-```
+3. Generate the workspace again. Tuist collects the source files at generation time, so run it after adding or removing any file.
+```bash
 tuist generate
 ```
 
