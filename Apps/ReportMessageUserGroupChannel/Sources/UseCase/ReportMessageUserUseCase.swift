@@ -1,6 +1,6 @@
 //
 //  ReportMessageUserUseCase.swift
-//  ReportMessageUserOpenChannel
+//  ReportMessageUserGroupChannel
 //
 //  Created by Yogesh Veeraraj on 28.04.22.
 //  Copyright © 2022 Sendbird. All rights reserved.
@@ -43,42 +43,77 @@ final class ReportMessageUserUseCase {
     }
     
     func reportMessage(_ message: BaseMessage) {
-        channel.report(message: message, reportCategory: .spam, reportDescription: "Message contains spamming information") { [weak self] error in
-            guard let self = self else {
-                return
-            }
-            if let error = error {
-                self.delegate?.reportMessageUserUseCase(self, didFailedReporting: error)
-            } else {
-                self.delegate?.reportMessageUserUseCase(self, didSuccessReporting: message)
+        withReportCategory(named: "spam") { [weak self] category in
+            self?.channel.reportMessage(message, reportCategoryInfo: category, reportDescription: "Message contains spamming information") { error in
+                guard let self = self else {
+                    return
+                }
+                if let error = error {
+                    self.delegate?.reportMessageUserUseCase(self, didFailedReporting: error)
+                } else {
+                    self.delegate?.reportMessageUserUseCase(self, didSuccessReporting: message)
+                }
             }
         }
     }
     
     func reportUser(_ user: User) {
-        channel.report(offendingUser: user, reportCategory: .harassing, reportDescription: "User is abusive") { [weak self] error in
-            guard let self = self else {
-                return
-            }
-            if let error = error {
-                self.delegate?.reportMessageUserUseCase(self, didFailedReporting: error)
-            } else {
-                self.delegate?.reportMessageUserUseCase(self, didSuccessReporting: user)
+        withReportCategory(named: "harassing") { [weak self] category in
+            self?.channel.reportUser(user, reportCategoryInfo: category, reportDescription: "User is abusive") { error in
+                guard let self = self else {
+                    return
+                }
+                if let error = error {
+                    self.delegate?.reportMessageUserUseCase(self, didFailedReporting: error)
+                } else {
+                    self.delegate?.reportMessageUserUseCase(self, didSuccessReporting: user)
+                }
             }
         }
     }
     
     func reportChannel() {
-        channel.report(category: .suspicious, reportDescription: "Suspicious", completionHandler: { [weak self] error in
+        withReportCategory(named: "suspicious") { [weak self] category in
+            self?.channel.report(reportCategoryInfo: category, reportDescription: "Suspicious") { error in
+                guard let self = self else {
+                    return
+                }
+                if let error = error {
+                    self.delegate?.reportMessageUserUseCase(self, didFailedReporting: error)
+                } else {
+                    self.delegate?.reportMessageUserUseCase(self, didSuccessReporting: self.channel)
+                }
+            }
+        }
+    }
+    
+    /// Loads the report categories of the application with `SendbirdChat.getReportCategoryInfoList`
+    /// and calls `completion` with the one named `name`, or with the first category when the application
+    /// has no category with that name. The SDK keeps the list after the first request.
+    private func withReportCategory(named name: String, completion: @escaping (ReportCategoryInfo) -> Void) {
+        SendbirdChat.getReportCategoryInfoList { [weak self] categories, error in
             guard let self = self else {
                 return
             }
             if let error = error {
                 self.delegate?.reportMessageUserUseCase(self, didFailedReporting: error)
-            } else {
-                self.delegate?.reportMessageUserUseCase(self, didSuccessReporting: self.channel)
+                return
             }
-        })
+            guard let categories = categories, let category = self.category(named: name, in: categories) else {
+                let error = SBError(
+                    domain: "ReportMessageUserUseCase",
+                    code: 0,
+                    userInfo: [NSLocalizedDescriptionKey: "The application has no report category."]
+                )
+                self.delegate?.reportMessageUserUseCase(self, didFailedReporting: error)
+                return
+            }
+            completion(category)
+        }
+    }
+    
+    private func category(named name: String, in categories: [ReportCategoryInfo]) -> ReportCategoryInfo? {
+        categories.first { $0.name.caseInsensitiveCompare(name) == .orderedSame } ?? categories.first
     }
 
 }

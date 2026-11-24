@@ -11,6 +11,9 @@ import SendbirdChatSDK
 extension GroupChannelViewController {
     
     func handleLongPress(for message: BaseMessage) {
+        // Admin messages have no sender to report.
+        guard message is AdminMessage == false else { return }
+        
         guard message.sender?.userId == SendbirdChat.getCurrentUser()?.userId else {
             presentReportingMessageAlert(for: message)
             return
