@@ -23,15 +23,10 @@ class GroupChannelTypeListCell: GroupChannelListCell {
         }
         let channelDisplayTitle = channel.name + " " + String(format: "(%@)", channelType)
         
-        if #available(iOS 14.0, *) {
-            var content = defaultContentConfiguration()
-            content.text = channelDisplayTitle
-            content.secondaryText = channel.lastMessage?.message
-            contentConfiguration = content
-        } else {
-            textLabel?.text = channelDisplayTitle
-            detailTextLabel?.text = channel.lastMessage?.message
-        }
+        var content = defaultContentConfiguration()
+        content.text = channelDisplayTitle
+        content.secondaryText = channel.lastMessage?.message
+        contentConfiguration = content
     }
     
 }

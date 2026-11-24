@@ -14,9 +14,7 @@ extension UIAlertController{
         let datePicker = UIDatePicker()
         datePicker.date = Date()
         datePicker.locale = .current
-        if #available(iOS 13.4, *) {
-            datePicker.preferredDatePickerStyle = .wheels
-        }
+        datePicker.preferredDatePickerStyle = .wheels
 
         view.addSubview(datePicker)
         addAction(UIAlertAction(title: "Done", style: .cancel, handler: { action in

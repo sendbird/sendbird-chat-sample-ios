@@ -14,14 +14,9 @@ class GroupChannelCustomTypeListCell: GroupChannelListCell {
     override func configure(with channel: GroupChannel) {
         let customType =  channel.customType ?? "none"
         let channelText = channel.name + "\n" + "CustomType: " +  (customType.isEmpty ? "none" : customType)
-        if #available(iOS 14.0, *) {
-            var content = defaultContentConfiguration()
-            content.text = channelText
-            content.secondaryText = channel.lastMessage?.message
-            contentConfiguration = content
-        } else {
-            textLabel?.text = channelText
-            detailTextLabel?.text = channel.lastMessage?.message
-        }
+        var content = defaultContentConfiguration()
+        content.text = channelText
+        content.secondaryText = channel.lastMessage?.message
+        contentConfiguration = content
     }
 }

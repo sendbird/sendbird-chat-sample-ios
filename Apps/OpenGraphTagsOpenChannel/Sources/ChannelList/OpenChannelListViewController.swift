@@ -96,13 +96,9 @@ extension OpenChannelListViewController: UITableViewDataSource {
         let cell = tableView.dequeueReusableCell(withIdentifier: "OpenChannelListCell", for: indexPath)
         let channel = useCase.channels[indexPath.row]
         
-        if #available(iOS 14.0, *) {
-            var content = cell.defaultContentConfiguration()
-            content.text = channel.name
-            cell.contentConfiguration = content
-        } else {
-            cell.textLabel?.text = channel.name
-        }
+        var content = cell.defaultContentConfiguration()
+        content.text = channel.name
+        cell.contentConfiguration = content
         
         cell.accessoryType = .disclosureIndicator
         
