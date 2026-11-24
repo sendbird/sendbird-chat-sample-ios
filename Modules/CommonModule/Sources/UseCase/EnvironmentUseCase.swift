@@ -25,10 +25,12 @@ public class EnvironmentUseCase {
     }
     
     public static func initializeSendbirdSDK(applicationId: ApplicationId) {
+        // Logs errors of every Sendbird SDK layer, including the connection layer of the auth SDK.
+        SendbirdLogger.setLevel(.error)
+
         let initParams = InitParams(
             applicationId: applicationId.rawValue,
             isLocalCachingEnabled: true,
-            logLevel: .error,
             appVersion: "1.0.0"
         )
         SendbirdChat.initialize(params: initParams)
