@@ -219,6 +219,11 @@ extension GroupChannelViewController: MessageInputViewDelegate {
             switch result {
             case .success(let sendedMessage):
                 self?.targetMessageForScrolling = sendedMessage
+            case .failure(let error) where SendbirdChat.isLocalCachingEnabled && (
+                error.code == ChatError.webSocketConnectionClosed.rawValue || error.code == ChatError.webSocketConnectionFailed.rawValue
+            ):
+                // Without a connection, local caching keeps the message pending and resends it after reconnecting.
+                break
             case .failure(let error):
                 self?.presentAlert(error: error)
             }
