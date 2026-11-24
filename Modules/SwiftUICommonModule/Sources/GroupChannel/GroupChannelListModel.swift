@@ -7,10 +7,6 @@ import Foundation
 import Observation
 @preconcurrency import SendbirdChatSDK
 
-/// Keeps the current user's group channels up to date with a `GroupChannelCollection`.
-///
-/// The collection loads channels from the local cache and the server,
-/// and calls its delegate whenever a channel is added, updated or removed.
 @MainActor
 @Observable
 public final class GroupChannelListModel {
@@ -26,14 +22,23 @@ public final class GroupChannelListModel {
     @ObservationIgnored private var collection: GroupChannelCollection?
     @ObservationIgnored private let events = GroupChannelCollectionEvents()
     @ObservationIgnored private let makeQuery: () -> GroupChannelListQuery
+    @ObservationIgnored private let channelEvents = NewChannelEvents()
+    @ObservationIgnored private let channelEventsIdentifier = UUID().uuidString
+    @ObservationIgnored private var channelsFromEvents: [String: GroupChannel] = [:]
 
-    /// - Parameter makeQuery: Builds the query of the collection. Override it to filter or order channels.
     public init(makeQuery: @escaping () -> GroupChannelListQuery = GroupChannelListModel.defaultQuery) {
         self.makeQuery = makeQuery
         events.onChange = { [weak self] in self?.syncChannels() }
+        channelEvents.onJoin = { [weak self] channel in self?.addChannelFromEvent(channel) }
+        channelEvents.onChange = { [weak self] channel in self?.updateChannelFromEvent(channel) }
+        channelEvents.onRemove = { [weak self] channelURL in self?.removeChannelFromEvent(channelURL) }
+        SendbirdChat.addChannelDelegate(channelEvents, identifier: channelEventsIdentifier)
     }
 
-    /// The channels of the current user, including empty ones, ordered by their latest message.
+    deinit {
+        SendbirdChat.removeChannelDelegate(forIdentifier: channelEventsIdentifier)
+    }
+
     nonisolated public static func defaultQuery() -> GroupChannelListQuery {
         GroupChannel.createMyGroupChannelListQuery {
             $0.order = .latestLastMessage
@@ -42,15 +47,14 @@ public final class GroupChannelListModel {
         }
     }
 
-    /// Creates a new collection and loads the first page.
     public func reload() async {
         collection?.dispose()
         collection = SendbirdChat.createGroupChannelCollection(query: makeQuery())
         collection?.delegate = events
+        channelsFromEvents = [:]
         await loadNextPage()
     }
 
-    /// Loads the next page, if any.
     public func loadNextPage() async {
         guard let collection, isLoading == false else { return }
         if collection.hasNext == false, channels.isEmpty == false { return }
@@ -64,25 +68,52 @@ public final class GroupChannelListModel {
         }
     }
 
-    /// Stops receiving channel events.
     public func dispose() {
         collection?.dispose()
         collection = nil
     }
 
-    /// Redraws the channels, for example after changing a channel in place.
+    /// Call after changing a channel in place.
     public func refresh() {
         syncChannels()
     }
 
+    /// The invitation and the join of a new channel both arrive.
+    private func addChannelFromEvent(_ channel: GroupChannel) {
+        guard let collection,
+              collection.query.belongsTo(channel: channel),
+              collection.channelList.contains(where: { $0.channelURL == channel.channelURL }) == false else { return }
+        channelsFromEvents[channel.channelURL] = channel
+        syncChannels()
+    }
+
+    private func updateChannelFromEvent(_ channel: GroupChannel) {
+        guard let collection, channelsFromEvents[channel.channelURL] != nil else { return }
+        channelsFromEvents[channel.channelURL] = collection.query.belongsTo(channel: channel) ? channel : nil
+        syncChannels()
+    }
+
+    private func removeChannelFromEvent(_ channelURL: String) {
+        guard channelsFromEvents.removeValue(forKey: channelURL) != nil else { return }
+        syncChannels()
+    }
+
     private func syncChannels() {
-        channels = collection?.sortedChannelList ?? []
-        hasNext = collection?.hasNext ?? false
+        guard let collection else {
+            channels = []
+            hasNext = false
+            revision += 1
+            return
+        }
+        let listedURLs = Set(collection.channelList.map(\.channelURL))
+        channelsFromEvents = channelsFromEvents.filter { listedURLs.contains($0.key) == false }
+        channels = collection.sortedChannelList(adding: Array(channelsFromEvents.values))
+        hasNext = collection.hasNext
         revision += 1
     }
 }
 
-/// Receives the events of a `GroupChannelCollection` on the main queue, where the SDK calls delegates by default.
+/// The SDK calls delegates on the main queue by default.
 @MainActor
 final class GroupChannelCollectionEvents: NSObject, @preconcurrency GroupChannelCollectionDelegate {
     var onChange: () -> Void = { }
@@ -100,18 +131,78 @@ final class GroupChannelCollectionEvents: NSObject, @preconcurrency GroupChannel
     }
 }
 
+/// Workaround for the Chat SDK (4.39.15): the collection doesn't add a new channel without messages, such as
+/// a channel the current user was just invited to, while it has more pages and its last listed channel has
+/// a message. It compares the channel's creation time in seconds with message times in milliseconds.
+/// The SDK still reports the channel in real time to channel delegates, so the list adds it from these events
+/// when it matches the query, and follows its changes until the collection lists it.
+@MainActor
+final class NewChannelEvents: NSObject, @preconcurrency GroupChannelDelegate {
+    var onJoin: (GroupChannel) -> Void = { _ in }
+    var onChange: (GroupChannel) -> Void = { _ in }
+    var onRemove: (String) -> Void = { _ in }
+
+    func channel(_ channel: GroupChannel, didReceiveInvitation invitees: [User]?, inviter: User?) {
+        guard invitees?.contains(where: isCurrentUser) == true else { return }
+        onJoin(channel)
+    }
+
+    func channel(_ channel: GroupChannel, userDidJoin user: User) {
+        guard isCurrentUser(user) else { return }
+        onJoin(channel)
+    }
+
+    func channel(_ channel: GroupChannel, didDeclineInvitation invitee: User, inviter: User?) {
+        guard isCurrentUser(invitee) else { return }
+        onRemove(channel.channelURL)
+    }
+
+    // `query.belongsTo(channel:)` stays true for a private channel the user left or was banned from.
+    func channel(_ channel: GroupChannel, userDidLeave user: User) {
+        guard isCurrentUser(user) else { return }
+        onRemove(channel.channelURL)
+    }
+
+    func channel(_ channel: BaseChannel, userWasBanned user: RestrictedUser) {
+        guard isCurrentUser(user) else { return }
+        onRemove(channel.channelURL)
+    }
+
+    func channelWasDeleted(_ channelURL: String, channelType: ChannelType) {
+        onRemove(channelURL)
+    }
+
+    func channelWasHidden(_ channel: GroupChannel) {
+        onChange(channel)
+    }
+
+    func channelWasChanged(_ channel: BaseChannel) {
+        guard let channel = channel as? GroupChannel else { return }
+        onChange(channel)
+    }
+
+    private func isCurrentUser(_ user: User) -> Bool {
+        user.userId == SendbirdChat.getCurrentUser()?.userId
+    }
+}
+
 extension GroupChannelCollection {
 
-    /// `channelList`, with channels without messages placed by their creation time.
-    ///
     /// Workaround for the Chat SDK (4.39.15): with the `.latestLastMessage` order, the collection lists
     /// channels without messages last, and compares their creation time in seconds with the time of the
-    /// last message of other channels in milliseconds. So a new empty channel is listed last, or not at all
-    /// while the collection has more pages (`hasNext`); the samples open a channel right after creating it.
-    /// This sorts the list again by the latest activity, with both times in milliseconds.
+    /// last message of other channels in milliseconds. This sorts the list again by the latest activity,
+    /// with both times in milliseconds.
     var sortedChannelList: [GroupChannel] {
-        let channels = channelList
-        guard query.order == .latestLastMessage else { return channels }
+        sortedChannelList(adding: [])
+    }
+
+    func sortedChannelList(adding otherChannels: [GroupChannel]) -> [GroupChannel] {
+        let listedURLs = Set(channelList.map(\.channelURL))
+        let channels = channelList + otherChannels.filter { listedURLs.contains($0.channelURL) == false }
+        guard query.order == .latestLastMessage else {
+            guard otherChannels.isEmpty == false else { return channels }
+            return channels.sorted { GroupChannel.compare(channelA: $0, channelB: $1, order: query.order) }
+        }
         func latestActivity(_ channel: GroupChannel) -> Int64 {
             channel.lastMessage?.createdAt ?? channel.createdAt * 1000
         }
