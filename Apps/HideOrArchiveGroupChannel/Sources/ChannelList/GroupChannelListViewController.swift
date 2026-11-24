@@ -164,10 +164,11 @@ extension GroupChannelListViewController: UITableViewDelegate {
             }
             return UISwipeActionsConfiguration(actions: [unHideAction])
         } else {
+            // The channel is taken now: the list can change before an action is tapped.
+            let channel = useCase.channels[indexPath.row]
+            
             let hideAction = UIContextualAction(style: .normal, title: "Hide") { [weak self] _, _, completion in
                 guard let self = self else { return }
-                
-                let channel = self.useCase.channels[indexPath.row]
                 
                 self.hideArchiveUseCase.hideChannel(channel, completion: { result in
                     switch result {
@@ -182,8 +183,6 @@ extension GroupChannelListViewController: UITableViewDelegate {
             
             let archiveAction = UIContextualAction(style: .normal, title: "Archive") { [weak self] _, _, completion in
                 guard let self = self else { return }
-                
-                let channel = self.useCase.channels[indexPath.row]
                 
                 self.hideArchiveUseCase.archiveChannel(channel, completion: { result in
                     switch result {

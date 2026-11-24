@@ -77,30 +77,25 @@ class HideArchiveChannelListUsecase: NSObject {
     }
 }
 
-// MARK: - BaseChannelDelegate
+// MARK: - GroupChannelCollectionDelegate
 
 extension HideArchiveChannelListUsecase:  GroupChannelCollectionDelegate {
     
+    // The collection keeps its channels filtered and sorted, so the list takes them from the collection.
+    // A channel that is unhidden, by `unhide()` or by a new message, is deleted from this hidden-only collection.
+    
     func channelCollection(_ collection: GroupChannelCollection, context: ChannelContext, addedChannels channels: [GroupChannel]) {
-        self.channels.insert(contentsOf: channels, at: 0)
+        self.channels = collection.channelList
         self.delegate?.groupChannelListUseCase(self, didUpdateChannels: self.channels)
     }
     
     func channelCollection(_ collection: GroupChannelCollection, context: ChannelContext, updatedChannels channels: [GroupChannel]) {
-        let updatedChannels = channels
-        
-        self.channels = self.channels.map { channel in
-            updatedChannels.first(where: { $0.channelURL == channel.channelURL }) ?? channel
-        }
-        
+        self.channels = collection.channelList
         self.delegate?.groupChannelListUseCase(self, didUpdateChannels: self.channels)
     }
     
     func channelCollection(_ collection: GroupChannelCollection, context: ChannelContext, deletedChannelURLs: [String]) {
-        self.channels = self.channels.filter {
-            deletedChannelURLs.contains($0.channelURL) == false
-        }
-
+        self.channels = collection.channelList
         self.delegate?.groupChannelListUseCase(self, didUpdateChannels: self.channels)
     }
 }
