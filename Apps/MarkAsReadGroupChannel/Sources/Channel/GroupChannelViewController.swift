@@ -100,6 +100,9 @@ class GroupChannelViewController: UIViewController {
         
         setupNavigation()
         
+        // Marks the channel as read again when the user comes back to the app with the channel open.
+        NotificationCenter.default.addObserver(self, selector: #selector(sceneWillEnterForeground), name: UIScene.willEnterForegroundNotification, object: nil)
+        
         messageListUseCase.loadInitialMessages()
     }
     
@@ -111,6 +114,11 @@ class GroupChannelViewController: UIViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         
+        markAsReadUseCase.markAsRead()
+    }
+    
+    @objc private func sceneWillEnterForeground() {
+        guard viewIfLoaded?.window != nil else { return }
         markAsReadUseCase.markAsRead()
     }
 
@@ -188,9 +196,8 @@ extension GroupChannelViewController: MarkAsReadUseCaseDelegate {
         presentAlert(error: error)
     }
     
-    func markAsReadUseCaseUseCase(_ useCase: MarkAsReadUseCase, didDidUpdateReadStatus channel: GroupChannel) {
-        presentAlert(title: "Read Receipt", message: "Messages read and recived receipt", closeHandler: nil)
-        // refresh UI
+    func markAsReadUseCaseUseCase(_ useCase: MarkAsReadUseCase, didMarkAsRead channel: GroupChannel, userIds: [String]) {
+        presentAlert(title: "Read Receipt", message: "Messages read by \(userIds.joined(separator: ", "))", closeHandler: nil)
     }
 }
 
@@ -205,6 +212,10 @@ extension GroupChannelViewController: GroupChannelMessageListUseCaseDelegate {
     func groupChannelMessageListUseCase(_ useCase: GroupChannelMessageListUseCase, didUpdateMessages messages: [BaseMessage]) {
         tableView.reloadData()
         scrollToFocusMessage()
+        // The user sees the new messages while the channel is on screen.
+        if viewIfLoaded?.window != nil {
+            markAsReadUseCase.markAsRead()
+        }
     }
     
     private func scrollToFocusMessage() {
