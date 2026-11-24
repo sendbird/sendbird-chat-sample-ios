@@ -1,6 +1,6 @@
 //
 //  GroupChannelMemberCell.swift
-//  MuteAndUnMuteUsersGroupChannel
+//  BanUnBanUserGroupChannel
 //
 //  Created by Yogesh Veeraraj on 07.04.22.
 //  Copyright © 2022 Sendbird. All rights reserved.
@@ -13,7 +13,7 @@ import SendbirdChatSDK
 protocol GroupChannelMemberCellDelegate: AnyObject {
     func groupChannelMemberCell(
         cell: GroupChannelMemberCell,
-        didUpdateMember: Member
+        didUpdateUser: User
     )
     
     func groupChannelMemberCell(
@@ -25,20 +25,23 @@ protocol GroupChannelMemberCellDelegate: AnyObject {
 class GroupChannelMemberCell: BasicChannelMemberCell {
     
     private var useCase: BanAndUnBanUseCase?
-    private var member: Member?
+    private var user: User?
+    private var isBanned = false
     
     public weak var delegate: GroupChannelMemberCellDelegate?
     
-    private lazy var addRemoveOperatorButton: UIButton = {
+    private lazy var banUnbanButton: UIButton = {
         let button = UIButton(type: .system)
-        button.addTarget(self, action: #selector(addRemoveOperatorAction), for: .touchUpInside)
+        button.addTarget(self, action: #selector(banUnbanAction), for: .touchUpInside)
         return button
     }()
     
     override func prepareForReuse() {
         super.prepareForReuse()
         useCase = nil
-        member = nil
+        user = nil
+        isBanned = false
+        banUnbanButton.isEnabled = true
     }
     
     public override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
@@ -55,37 +58,42 @@ class GroupChannelMemberCell: BasicChannelMemberCell {
         let emptyView = UIView()
         emptyView.translatesAutoresizingMaskIntoConstraints = false
         contentStackView.addArrangedSubview(emptyView)
-        contentStackView.addArrangedSubview(addRemoveOperatorButton)
+        contentStackView.addArrangedSubview(banUnbanButton)
     }
     
-    func update(member: Member, useCase: BanAndUnBanUseCase) {
+    /// Shows a member with a Ban button, or a banned user with an Unban button.
+    func update(user: User, isBanned: Bool, useCase: BanAndUnBanUseCase) {
         self.useCase = useCase
-        self.member = member
-        configure(with: member)
-        let buttonTitle = useCase.isBanned(user: member) ? "Unban" : "Ban"
-        addRemoveOperatorButton.setTitle(buttonTitle, for: .normal)
+        self.user = user
+        self.isBanned = isBanned
+        configure(with: user)
+        let buttonTitle = isBanned ? "Unban" : "Ban"
+        banUnbanButton.setTitle(buttonTitle, for: .normal)
     }
     
-    @objc func addRemoveOperatorAction() {
-        guard let useCase = useCase, let member = member else {
+    @objc func banUnbanAction() {
+        guard let useCase = useCase, let user = user else {
             return
         }
+        // Prevents a second request while the first one is in flight.
+        banUnbanButton.isEnabled = false
         
-        if useCase.isBanned(user: member) {
-            useCase.unBan(user: member) { [weak self] result in
-                self?.handle(result: result, member: member)
+        if isBanned {
+            useCase.unBan(user: user) { [weak self] result in
+                self?.handle(result: result, user: user)
             }
         } else {
-            useCase.ban(user: member) { [weak self] result in
-                self?.handle(result: result, member: member)
+            useCase.ban(user: user) { [weak self] result in
+                self?.handle(result: result, user: user)
             }
         }
     }
     
-    private func handle(result: Result<Void, SBError>, member: Member) {
+    private func handle(result: Result<Void, SBError>, user: User) {
+        banUnbanButton.isEnabled = true
         switch result {
         case .success():
-            delegate?.groupChannelMemberCell(cell: self, didUpdateMember: member)
+            delegate?.groupChannelMemberCell(cell: self, didUpdateUser: user)
         case .failure(let error):
             delegate?.groupChannelMemberCell(cell: self, didReceiveError: error)
         }
