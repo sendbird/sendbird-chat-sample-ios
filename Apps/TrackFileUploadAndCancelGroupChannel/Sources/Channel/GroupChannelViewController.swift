@@ -43,7 +43,10 @@ class GroupChannelViewController: UIViewController {
     public lazy var alertView: UIAlertController = {
        let alertView = UIAlertController(title: "Please wait", message: "File upload in progress", preferredStyle: .alert)
         alertView.addAction(UIAlertAction(title: "Cancel Upload", style: .cancel, handler: { [weak self] _ in
-            self?.fileMessageUseCase.cancelUpload()
+            self?.fileMessageUseCase.cancelUpload { canceled in
+                guard canceled == false else { return }
+                self?.presentAlert(title: "Upload Not Canceled", message: "The file had already been uploaded, so it is sent.")
+            }
         }))
         return alertView
     }()
