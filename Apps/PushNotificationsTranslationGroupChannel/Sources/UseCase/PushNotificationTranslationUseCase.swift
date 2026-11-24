@@ -11,27 +11,25 @@ import SendbirdChatSDK
 
 class PushNotificationTranslationUseCase {
     
-    func updatePreferredLanguages(for user: User, completion: @escaping(Result<Void, SBError>) -> Void) {
-        let preferredLanguages = ["fr", "de", "es"]
-        
-        SendbirdChat.updateCurrentUserInfo(preferredLanguages: preferredLanguages, completionHandler: { error in
-            guard error == nil, let languages = user.preferredLanguages else {
-                completion(.failure(error!))
+    /// The preferred languages of the current user, at most four. When a message is in none of them, Sendbird translates
+    /// its push notification into the first one and adds the others in `sendbird.translations` of the payload.
+    /// Push translation must be turned on in the Sendbird Dashboard.
+    static let preferredLanguages = ["fr", "de", "es"]
+    
+    /// The preferred languages saved for the current user.
+    var currentPreferredLanguages: [String] {
+        SendbirdChat.getCurrentUser()?.preferredLanguages ?? []
+    }
+    
+    /// Saves the preferred languages of the current user, and returns the languages the SDK keeps for the user.
+    func updatePreferredLanguages(completion: @escaping (Result<[String], SBError>) -> Void) {
+        SendbirdChat.updateCurrentUserInfo(preferredLanguages: Self.preferredLanguages, completionHandler: { error in
+            if let error = error {
+                completion(.failure(error))
                 return
             }
-
-            var isUpdatedSuccessfully = true
-
-            for language in languages {
-                if !preferredLanguages.contains(language) {
-                    isUpdatedSuccessfully = false
-                    break
-                }
-            }
-            if isUpdatedSuccessfully == true {
-                completion(.success(()))
-            }
+            // The SDK updates the current user with the saved languages before calling back.
+            completion(.success(SendbirdChat.getCurrentUser()?.preferredLanguages ?? []))
         })
-
     }
 }

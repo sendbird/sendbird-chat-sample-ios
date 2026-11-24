@@ -38,7 +38,7 @@ public class UserConnectionUseCase {
             guard let user = user else { return }
             
             self?.registerPushTokenIfNeeded()
-            self?.updatePreferredLanguages(for: user)
+            self?.updatePreferredLanguages()
             self?.storeUserInfo(user)
             completion(.success(user))
         }
@@ -51,10 +51,24 @@ public class UserConnectionUseCase {
         }
     }
     
-    private func updatePreferredLanguages(for user: User) {
-        pushNotificationTranslationUseCase.updatePreferredLanguages(for: user) { result in
-            // Handle result
-            print(result)
+    /// Registers the push token again after every login, unless the user turned push notifications off.
+    /// The SDK retries a token it received before the login only for the first login after receiving it,
+    /// so logging in again after a logout would otherwise leave the device without push notifications.
+    private func registerPushTokenIfNeeded() {
+        guard let pushToken = PushNotificationUseCase.deviceToken ?? SendbirdChat.getPendingPushToken() else { return }
+        PushNotificationUseCase().registerPushToken(deviceToken: pushToken)
+    }
+    
+    /// Saves the sample's preferred languages on every login. This replaces languages set on other devices,
+    /// so a real app saves the languages the user chooses instead.
+    private func updatePreferredLanguages() {
+        pushNotificationTranslationUseCase.updatePreferredLanguages { result in
+            switch result {
+            case .success(let languages):
+                print("Preferred languages: \(languages)")
+            case .failure(let error):
+                print("Updating the preferred languages failed. \(error)")
+            }
         }
     }
     
@@ -74,25 +88,6 @@ public class UserConnectionUseCase {
         })
     }
     
-    private func registerPushTokenIfNeeded() {
-        guard let pushToken = SendbirdChat.getPendingPushToken() else {
-            return
-        }
-        
-        SendbirdChat.registerDevicePushTokenForMultiDevicePush(pushToken) { status, error in
-            if let error = error {
-                print("APNS registration failed. \(error)")
-                return
-            }
-            
-            if status == .pending {
-                print("Push registration is pending.")
-            } else {
-                print("APNS Token is registered.")
-            }
-        }
-    }
-        
     private func storeUserInfo(_ user: User) {
         userId = user.userId
         isAutoLogin = true

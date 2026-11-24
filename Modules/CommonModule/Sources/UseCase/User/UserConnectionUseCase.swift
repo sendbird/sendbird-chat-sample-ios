@@ -21,6 +21,10 @@ public class UserConnectionUseCase {
     public var currentUser: User? {
         SendbirdChat.getCurrentUser()
     }
+    
+    /// Whether to register the push token after a login. Samples with a push notification setting
+    /// return `false` while the user has turned push notifications off.
+    public var shouldRegisterPushToken: () -> Bool = { true }
         
     private init() { }
     
@@ -67,7 +71,7 @@ public class UserConnectionUseCase {
     /// (`getPendingPushToken()`) but retries it by itself only for the first login after the token was received,
     /// so logging in again after a logout would otherwise leave the device without push notifications.
     private func registerPushTokenIfNeeded() {
-        guard let pushToken = SendbirdChat.getPendingPushToken() else {
+        guard shouldRegisterPushToken(), let pushToken = SendbirdChat.getPendingPushToken() else {
             return
         }
         
