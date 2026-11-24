@@ -38,9 +38,10 @@ class ReactToMessageCell: BasicMessageCell {
         with message: BaseMessage
     ) {
         configure(with: message)
+        // Each reaction shows its key and how many users reacted with it, for example "👍 2".
         let reactions = message.reactions.map {
-            $0.key
+            "\($0.key) \($0.count)"
         }
-        reactionLabel.text = reactions.joined(separator: " ")
+        reactionLabel.text = reactions.joined(separator: "  ")
     }
 }

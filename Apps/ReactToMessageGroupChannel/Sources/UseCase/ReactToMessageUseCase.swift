@@ -8,7 +8,6 @@
 
 import Foundation
 import SendbirdChatSDK
-import MapKit
 
 class ReactToMessageUseCase {
     
@@ -18,9 +17,21 @@ class ReactToMessageUseCase {
         self.channel = channel
     }
     
-    func reactToMessage(_ message: BaseMessage, reaction: String) {
-        channel.addReaction(with: message, key: reaction) { event, error in
-            // Update and listen to event
+    /// Whether the current user already reacted to the message with the key.
+    func hasReacted(to message: BaseMessage, with key: String) -> Bool {
+        message.reactions.first { $0.key == key }?.hasCurrentUserReacted ?? false
+    }
+    
+    /// Adds the reaction, or removes it when the current user already reacted with the same key.
+    /// The SDK passes the reaction event to the message collection, which updates the message.
+    func toggleReaction(_ key: String, on message: BaseMessage, completion: @escaping (SBError?) -> Void) {
+        let handler: ReactionEventHandler = { _, error in
+            completion(error)
+        }
+        if hasReacted(to: message, with: key) {
+            channel.deleteReaction(with: message, key: key, completionHandler: handler)
+        } else {
+            channel.addReaction(with: message, key: key, completionHandler: handler)
         }
     }
 }

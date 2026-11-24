@@ -41,7 +41,7 @@ class GroupChannelViewController: UIViewController {
     private let timestampStorage: TimestampStorage
     
     public private(set) lazy var messageListUseCase: GroupChannelMessageListUseCase = {
-        let messageListUseCase = GroupChannelMessageListUseCase(channel: channel, timestampStorage: timestampStorage)
+        let messageListUseCase = ReactionMessageListUseCase(channel: channel, timestampStorage: timestampStorage)
         messageListUseCase.delegate = self
         return messageListUseCase
     }()
