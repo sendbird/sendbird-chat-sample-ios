@@ -4,7 +4,9 @@
 //
 //  Show who is typing in a group channel. The message input calls `GroupChannel.startTyping()` while
 //  the user types and `endTyping()` when the text is sent or cleared. The other members receive
-//  `GroupChannelDelegate.channelDidUpdateTypingStatus(_:)` and read `GroupChannel.getTypingUsers()`.
+//  `GroupChannelDelegate.channelDidUpdateTypingStatus(_:)`, or with a message collection
+//  `messageCollection(_:channelContext:updatedChannel:)` with the source `.eventTypingStatusUpdated`,
+//  and read `GroupChannel.getTypingUsers()`.
 //
 
 import SwiftUI
@@ -20,8 +22,8 @@ struct TypingIndicatorGroupChannelApp: App {
     var body: some Scene {
         WindowGroup {
             GroupChannelSampleView(title: "Typing Indicator")
-                .groupChannelHeader { channel in
-                    TypingIndicatorView(channel: channel)
+                .groupChannelHeader { _ in
+                    TypingIndicatorView()
                 }
                 .groupChannelInput { _ in
                     TypingMessageInput()
@@ -72,14 +74,16 @@ struct TypingMessageInput: View {
 
 // MARK: - Receiving the typing status
 
+/// `GroupChannelModel` increases `channelRevision` on typing status updates too, so reading it redraws this view.
 struct TypingIndicatorView: View {
-    let channel: GroupChannel
-    @State private var events: TypingEvents?
-    @State private var typingUserNames: [String] = []
+    @Environment(GroupChannelModel.self) private var model
 
     var body: some View {
+        let _ = model.channelRevision
+        // `getTypingUsers()` never includes the current user.
+        let typingUserNames = (model.channel.getTypingUsers() ?? []).map(\.displayName)
         Group {
-            if let text = typingText {
+            if let text = typingText(typingUserNames) {
                 Text(text)
                     .font(.footnote)
                     .italic()
@@ -88,58 +92,17 @@ struct TypingIndicatorView: View {
                     .padding(.horizontal)
                     .padding(.vertical, 4)
                     .accessibilityIdentifier("typingIndicator")
-            } else {
-                // Keeps a view in place while nobody types, so `onAppear` runs.
-                Color.clear.frame(height: 0)
             }
         }
         .animation(.default, value: typingUserNames)
-        .onAppear { startListening() }
-        .onDisappear { stopListening() }
     }
 
-    private var typingText: String? {
-        switch typingUserNames.count {
+    private func typingText(_ names: [String]) -> String? {
+        switch names.count {
         case 0: nil
-        case 1: "\(typingUserNames[0]) is typing…"
-        case 2: "\(typingUserNames[0]) and \(typingUserNames[1]) are typing…"
-        default: "\(typingUserNames[0]) and \(typingUserNames.count - 1) others are typing…"
+        case 1: "\(names[0]) is typing…"
+        case 2: "\(names[0]) and \(names[1]) are typing…"
+        default: "\(names[0]) and \(names.count - 1) others are typing…"
         }
-    }
-
-    private var delegateIdentifier: String { "TypingIndicator.\(channel.channelURL)" }
-
-    private func startListening() {
-        let events = TypingEvents(channelURL: channel.channelURL)
-        events.onTypingStatusUpdate = { channel in
-            // `getTypingUsers()` never includes the current user.
-            typingUserNames = (channel.getTypingUsers() ?? []).map(\.displayName)
-        }
-        // The SDK keeps a weak reference to the delegate, so the view keeps it in its state.
-        self.events = events
-        SendbirdChat.addChannelDelegate(events, identifier: delegateIdentifier)
-        // Shows the members who were already typing. The SDK keeps the list locally.
-        typingUserNames = (channel.getTypingUsers() ?? []).map(\.displayName)
-    }
-
-    private func stopListening() {
-        SendbirdChat.removeChannelDelegate(forIdentifier: delegateIdentifier)
-        events = nil
-    }
-}
-
-/// The SDK calls delegates on the main queue by default.
-@MainActor
-final class TypingEvents: NSObject, @preconcurrency GroupChannelDelegate {
-    let channelURL: String
-    var onTypingStatusUpdate: (GroupChannel) -> Void = { _ in }
-
-    init(channelURL: String) {
-        self.channelURL = channelURL
-    }
-
-    func channelDidUpdateTypingStatus(_ channel: GroupChannel) {
-        guard channel.channelURL == channelURL else { return }
-        onTypingStatusUpdate(channel)
     }
 }
