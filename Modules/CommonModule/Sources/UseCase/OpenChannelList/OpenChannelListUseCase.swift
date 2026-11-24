@@ -13,7 +13,7 @@ public protocol OpenChannelListUseCaseDelegate: AnyObject {
     func openChannelListUseCase(_ openChannelListUseCase: OpenChannelListUseCase, didReceiveError error: SBError)
 }
 
-// MARK: - GroupChannelListUseCase
+// MARK: - OpenChannelListUseCase
 
 open class OpenChannelListUseCase: NSObject {
     
@@ -30,6 +30,10 @@ open class OpenChannelListUseCase: NSObject {
         super.init()
         
         SendbirdChat.addChannelDelegate(self, identifier: self.description)
+    }
+    
+    deinit {
+        SendbirdChat.removeChannelDelegate(forIdentifier: description)
     }
     
     open func reloadChannels() {
@@ -100,9 +104,10 @@ open class OpenChannelListUseCase: NSObject {
 
 }
 
-// MARK: - BaseChannelDelegate
+// MARK: - OpenChannelDelegate
 
-extension OpenChannelListUseCase: BaseChannelDelegate {
+/// `addChannelDelegate(_:identifier:)` registers a delegate only for the channel types whose delegate protocol it adopts.
+extension OpenChannelListUseCase: OpenChannelDelegate {
     
     open func channelWasDeleted(_ channelURL: String, channelType: ChannelType) {
         guard channelType == .open else { return }
