@@ -42,6 +42,7 @@ class CreateGroupChannelViewController: UIViewController {
     
     private lazy var segmentControl: UISegmentedControl = {
        let control = UISegmentedControl(items: ["Public", "Private", "Super Group"])
+        control.selectedSegmentIndex = self.channelType.rawValue
         control.addTarget(self, action: #selector(channelTypeChanged(_:)), for: .valueChanged)
         control.translatesAutoresizingMaskIntoConstraints = false
         return control
