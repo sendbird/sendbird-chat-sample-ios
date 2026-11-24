@@ -94,7 +94,15 @@ public class UserProfileEditViewController: UIViewController {
     }
     
     @objc private func didTouchUpdateButton() {
-        userUpdateUseCase.updateUserInfo(nickname: profileEditView.text, profileImage: selectedImageData) { [weak self] result in
+        // An empty nickname would be saved as is, so the user must type one.
+        let nickname = profileEditView.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard nickname.isEmpty == false else {
+            presentAlert(title: "Nickname Required", message: "Please write your nickname.")
+            return
+        }
+        doneButtonItem.isEnabled = false
+        userUpdateUseCase.updateUserInfo(nickname: nickname, profileImage: selectedImageData) { [weak self] result in
+            self?.doneButtonItem.isEnabled = true
             switch result {
             case .success:
                 self?.dismiss(animated: true, completion: {
@@ -116,7 +124,18 @@ extension UserProfileEditViewController: ImagePickerRouterDelegate {
         guard let image = UIImage(data: mediaFile.data) else { return }
         
         profileEditView.setImage(image)
-        selectedImageData = mediaFile.data
+        // The picker can return HEIC. Uploads a JPEG of avatar size, which every client can show.
+        selectedImageData = image.resizedForProfile().jpegData(compressionQuality: 0.8)
     }
 
+}
+
+private extension UIImage {
+    /// The image scaled down so that its longer side is at most `maxLength` points.
+    func resizedForProfile(maxLength: CGFloat = 512) -> UIImage {
+        let scale = min(1, maxLength / max(size.width, size.height))
+        guard scale < 1 else { return self }
+        let newSize = CGSize(width: size.width * scale, height: size.height * scale)
+        return UIGraphicsImageRenderer(size: newSize).image { _ in draw(in: CGRect(origin: .zero, size: newSize)) }
+    }
 }
