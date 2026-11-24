@@ -42,9 +42,21 @@ open class GroupChannelSettingUseCase {
         }
     }
     
+    /// The URLs of the channels the current user is leaving from this device.
+    /// The channel screen uses it to tell its own leave from a removal by someone else.
+    public private(set) static var leavingChannelURLs: Set<String> = []
+
+    /// Forgets that the current user is leaving the channel, once the channel screen handled it.
+    public static func didHandleLeave(of channelURL: String) {
+        leavingChannelURLs.remove(channelURL)
+    }
+
     open func leaveChannel(completion: @escaping (Result<Void, SBError>) -> Void) {
+        let channelURL = channel.channelURL
+        Self.leavingChannelURLs.insert(channelURL)
         channel.leave { error in
             if let error = error {
+                Self.leavingChannelURLs.remove(channelURL)
                 completion(.failure(error))
                 return
             }

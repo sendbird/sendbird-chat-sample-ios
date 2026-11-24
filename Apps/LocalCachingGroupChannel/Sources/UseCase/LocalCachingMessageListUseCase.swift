@@ -54,7 +54,7 @@ class LocalCachingMessageListUseCase: NSObject {
             self?.handleInitialMessages(messages: messages, error: error)
         }, apiResultHandler: { [weak self] messages, error in
             // Messages will be retrieved from the Sendbird server through API.
-            // According to the SBDMessageCollectionInitPolicy.cacheAndReplaceByApi,
+            // According to the MessageCollectionInitPolicy.cacheAndReplaceByApi,
             // the existing data source needs to be cleared
             // before adding retrieved messages to the local cache.
             self?.handleInitialMessages(messages: messages, error: error)
@@ -68,7 +68,10 @@ class LocalCachingMessageListUseCase: NSObject {
         }
         
         guard let messages = messages else { return }
-        self.messages = messages
+        // The handlers return only sent messages. The collection keeps the unsent ones apart:
+        // failed messages, and pending messages that wait for auto resend.
+        let unsentMessages = (messageCollection?.failedMessages ?? []) + (messageCollection?.pendingMessages ?? [])
+        self.messages = (messages + unsentMessages).sorted { $0.createdAt < $1.createdAt }
     }
         
     open func loadPreviousMessages() {
@@ -114,7 +117,7 @@ class LocalCachingMessageListUseCase: NSObject {
     }
     
     open func createMessageCollection() -> MessageCollection? {
-        // You can use a SBDMessageListParams instance for the SBDMessageCollection.
+        // You can use a MessageListParams instance for the MessageCollection.
         let params = MessageListParams()
         params.previousResultSize = 20
         params.nextResultSize = 20
@@ -152,13 +155,21 @@ class LocalCachingMessageListUseCase: NSObject {
                 
     private func replaceMessages(_ newMessages: [BaseMessage]) {
         newMessages.forEach { newMessage in
-            if let index = messages.firstIndex(where: {
-                $0.messageId == newMessage.messageId
-                || $0.requestId == newMessage.requestId
-            }) {
+            if let index = messages.firstIndex(where: { isSameMessage($0, newMessage) }) {
                 messages[index] = newMessage
+            } else {
+                // For example, a message resent automatically after reconnecting, which the list did not show.
+                messages = (messages + [newMessage]).sorted { $0.createdAt < $1.createdAt }
             }
         }
+    }
+    
+    /// Unsent messages have no message ID yet, so they are matched by their request ID.
+    private func isSameMessage(_ lhs: BaseMessage, _ rhs: BaseMessage) -> Bool {
+        if lhs.messageId != 0, lhs.messageId == rhs.messageId {
+            return true
+        }
+        return rhs.requestId.isEmpty == false && lhs.requestId == rhs.requestId
     }
     
     private func notifyChangeMessages() {
@@ -189,23 +200,30 @@ extension LocalCachingMessageListUseCase: MessageCollectionDelegate {
             self.messages = self.messages.filter { oldMessage in
                 deletedMessages.map { $0.messageId }.contains(oldMessage.messageId) == false
             }
-        case .failed:
-            // Remove the failed message from your data source.
-            print("[localCachingMessageListUseCase] failed deletedMessages: \(deletedMessages)")
         default:
-            print("[localCachingMessageListUseCase] default deletedMessages: \(deletedMessages)")
+            // Pending and failed messages have no message ID, so remove them by their request ID.
+            self.messages = self.messages.filter { oldMessage in
+                deletedMessages.contains { isSameMessage(oldMessage, $0) } == false
+            }
         }
     }
 
-    func messageCollection(_ collection: MessageCollection, context: MessageContext, updatedChannel channel: GroupChannel) {
+    func messageCollection(_ collection: MessageCollection, channelContext: ChannelContext, updatedChannel channel: GroupChannel) {
         // Change the chat view with the updated channel information.
         self.channel = channel
         delegate?.localCachingMessageListUseCase(self, didUpdateChannel: channel)
     }
 
-    func messageCollection(_ collection: MessageCollection, context: MessageContext, deletedChannel channelURL: String) {
-        // This is called when a channel was deleted. So the current chat view should be cleared.
+    func messageCollection(_ collection: MessageCollection, channelContext: ChannelContext, deletedChannel channelURL: String) {
+        // This is called when the channel was deleted, or when the current user is no longer a member of it.
+        // So the current chat view should be cleared.
         guard channel.channelURL == channelURL else { return }
+        // When the current user leaves the channel from this screen, the screen closes itself after `leave` succeeds.
+        // A removal for another reason, like leaving on another device or a ban, still notifies the delegate.
+        if GroupChannelSettingUseCase.leavingChannelURLs.contains(channelURL) {
+            GroupChannelSettingUseCase.didHandleLeave(of: channelURL)
+            return
+        }
         delegate?.localCachingMessageListUseCase(self, didDeleteChannel: channel)
     }
 
