@@ -113,11 +113,6 @@ class GroupChannelViewController: UIViewController {
         messageListUseCase.markAsRead()
     }
 
-    override func viewWillDisappear(_ animated: Bool) {
-        super.viewWillDisappear(animated)
-
-    }
-    
     private func setupNavigation() {
         title = channel.name
         navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Setting", style: .plain, target: self, action: #selector(didTouchSettingButton))
