@@ -61,7 +61,7 @@ public struct GroupChannelView: View {
             await model.markAsRead()
         }
         .onDisappear { model.dispose() }
-        .onChange(of: model.messages.count) { _, _ in
+        .onChange(of: model.messages.last?.messageId) { _, _ in
             Task { await model.markAsRead() }
         }
         .onChange(of: model.isChannelDeleted) { _, isDeleted in
@@ -72,7 +72,7 @@ public struct GroupChannelView: View {
 }
 
 /// Add items with `.groupChannelMenuItems { }`.
-public struct GroupChannelMenu: View {
+struct GroupChannelMenu: View {
     let channel: GroupChannel
     let revision: Int
     let onLeave: () -> Void
@@ -84,13 +84,13 @@ public struct GroupChannelMenu: View {
     @State private var isConfirmingDelete = false
     @State private var error: Error?
 
-    public init(channel: GroupChannel, revision: Int = 0, onLeave: @escaping () -> Void) {
+    init(channel: GroupChannel, revision: Int = 0, onLeave: @escaping () -> Void) {
         self.channel = channel
         self.revision = revision
         self.onLeave = onLeave
     }
 
-    public var body: some View {
+    var body: some View {
         Menu {
             Button("Members", systemImage: "person.2") { isShowingMembers = true }
             Button("Invite Members", systemImage: "person.badge.plus") { isInviting = true }
@@ -152,17 +152,17 @@ public struct GroupChannelMenu: View {
     }
 }
 
-public struct InviteMembersView: View {
+struct InviteMembersView: View {
     let channel: GroupChannel
     @Environment(\.dismiss) private var dismiss
     @State private var selectedUsers: [User] = []
     @State private var error: Error?
 
-    public init(channel: GroupChannel) {
+    init(channel: GroupChannel) {
         self.channel = channel
     }
 
-    public var body: some View {
+    var body: some View {
         NavigationStack {
             UserPickerView(selection: $selectedUsers, excludedUserIds: Set(channel.members.map(\.userId)))
                 .navigationTitle("Invite Members")

@@ -32,10 +32,10 @@ public final class GroupChannelListModel {
         channelEvents.onJoin = { [weak self] channel in self?.addChannelFromEvent(channel) }
         channelEvents.onChange = { [weak self] channel in self?.updateChannelFromEvent(channel) }
         channelEvents.onRemove = { [weak self] channelURL in self?.removeChannelFromEvent(channelURL) }
-        SendbirdChat.addChannelDelegate(channelEvents, identifier: channelEventsIdentifier)
     }
 
-    deinit {
+    isolated deinit {
+        collection?.dispose()
         SendbirdChat.removeChannelDelegate(forIdentifier: channelEventsIdentifier)
     }
 
@@ -48,10 +48,14 @@ public final class GroupChannelListModel {
     }
 
     public func reload() async {
+        // Not in `init`: a view creates a new model every time SwiftUI recreates the view, and `@State` keeps
+        // only the first one. Adding the delegate again with the same identifier replaces it.
+        SendbirdChat.addChannelDelegate(channelEvents, identifier: channelEventsIdentifier)
         collection?.dispose()
         collection = SendbirdChat.createGroupChannelCollection(query: makeQuery())
         collection?.delegate = events
         channelsFromEvents = [:]
+        isLoading = false
         await loadNextPage()
     }
 
@@ -59,11 +63,14 @@ public final class GroupChannelListModel {
         guard let collection, isLoading == false else { return }
         if collection.hasNext == false, channels.isEmpty == false { return }
         isLoading = true
-        defer { isLoading = false }
+        // A `reload()` during the request replaced the collection. The new collection reports its own results.
+        defer { if collection === self.collection { isLoading = false } }
         do {
             _ = try await collection.loadMore()
+            guard collection === self.collection else { return }
             syncChannels()
         } catch {
+            guard collection === self.collection else { return }
             self.error = error
         }
     }

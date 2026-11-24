@@ -64,15 +64,15 @@ public extension SendbirdChat {
     /// so the app can show its cached channels and messages.
     @discardableResult
     static func connect(userId: String, authToken: String? = nil) async throws -> User {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<UncheckedBox<User>, Error>) in
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<User, Error>) in
             connect(userId: userId, authToken: authToken) { user, error in
                 if let user {
-                    continuation.resume(returning: UncheckedBox(user))
+                    continuation.resume(returning: user)
                 } else {
                     continuation.resume(throwing: error ?? MissingResultError())
                 }
             }
-        }.value
+        }
     }
 
     static func disconnect() async {
@@ -137,13 +137,13 @@ public extension GroupChannel {
         }
     }
 
-    func inviteUsers(_ users: [User]) async throws {
+    internal func inviteUsers(_ users: [User]) async throws {
         try await withSendbirdCompletion { completion in
             inviteUsers(users, completionHandler: completion)
         }
     }
 
-    func leave() async throws {
+    internal func leave() async throws {
         try await withSendbirdCompletion { completion in
             leave(completionHandler: completion)
         }
@@ -240,7 +240,7 @@ public extension OpenChannelListQuery {
 
 @MainActor
 public extension GroupChannelCollection {
-    func loadMore() async throws -> [GroupChannel] {
+    internal func loadMore() async throws -> [GroupChannel] {
         try await withSendbirdResult { completion in loadMore(completionHandler: completion) }
     }
 }

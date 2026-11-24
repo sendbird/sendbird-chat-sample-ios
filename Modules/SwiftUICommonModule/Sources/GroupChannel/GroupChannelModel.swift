@@ -50,6 +50,10 @@ public final class GroupChannelModel {
         events.onHugeGap = { [weak self] in Task { await self?.start() } }
     }
 
+    isolated deinit {
+        collection?.dispose()
+    }
+
     nonisolated public static func defaultParams() -> MessageListParams {
         let params = MessageListParams()
         params.previousResultSize = 20
@@ -75,8 +79,8 @@ public final class GroupChannelModel {
         let error: SBError? = await withCheckedContinuation { continuation in
             collection.startCollection(
                 initPolicy: .cacheAndReplaceByApi,
-                cacheResultHandler: { [events] _, _ in
-                    MainActor.assumeIsolated { events.onMessagesChange() }
+                cacheResultHandler: { [weak self] _, _ in
+                    self?.syncMessages()
                 },
                 apiResultHandler: { _, error in
                     continuation.resume(returning: error)
@@ -150,6 +154,32 @@ public final class GroupChannelModel {
         }
     }
 
+    /// Returns the pending message right away, for example to cancel the upload with its request ID.
+    /// Unlike `sendFile(params:data:)`, the caller handles the result, and no error goes to `error`.
+    /// `data` is kept to resend the message if it fails.
+    @discardableResult
+    public func sendFile(
+        params: FileMessageCreateParams,
+        data: Data?,
+        progressHandler: @escaping @MainActor (_ totalBytesSent: Int64, _ totalBytesExpectedToSend: Int64) -> Void,
+        completionHandler: @escaping @MainActor (FileMessage?, SBError?) -> Void
+    ) -> FileMessage? {
+        let pending = channel.sendFileMessage(
+            params: params,
+            progressHandler: { _, _, totalBytesSent, totalBytesExpectedToSend in
+                progressHandler(totalBytesSent, totalBytesExpectedToSend)
+            },
+            completionHandler: { [weak self] message, error in
+                if let message, message.sendingStatus == .succeeded || message.sendingStatus == .canceled {
+                    self?.fileDataForResending[message.requestId] = nil
+                }
+                completionHandler(message, error)
+            }
+        )
+        if let pending, let data { fileDataForResending[pending.requestId] = data }
+        return pending
+    }
+
     public func resend(_ message: BaseMessage) async {
         if let userMessage = message as? UserMessage {
             await send { completion in
@@ -175,7 +205,7 @@ public final class GroupChannelModel {
         if message.sendingStatus == .failed {
             // The collection removes failed messages asynchronously and sends no event, so redraw when it is done.
             collection?.removeFailed(messages: [message]) { [weak self] _, _ in
-                MainActor.assumeIsolated { self?.syncMessages() }
+                self?.syncMessages()
             }
             return
         }

@@ -6,19 +6,19 @@
 import SwiftUI
 @preconcurrency import SendbirdChatSDK
 
-public struct OpenChannelListView: View {
+struct OpenChannelListView: View {
     @State private var channels: PagedListModel<OpenChannel>
     @State private var isCreatingChannel = false
     @State private var searchText = ""
     private let source: @MainActor (String) -> PageSource<OpenChannel>
     @Environment(\.openChannelListToolbarItems) private var toolbarItems
 
-    public init(source: @escaping @MainActor (_ searchText: String) -> PageSource<OpenChannel> = { .openChannels(named: $0) }) {
+    init(source: @escaping @MainActor (_ searchText: String) -> PageSource<OpenChannel> = { .openChannels(named: $0) }) {
         self.source = source
         _channels = State(initialValue: PagedListModel { source("") })
     }
 
-    public var body: some View {
+    var body: some View {
         List {
             ForEach(channels.items, id: \.channelURL) { channel in
                 NavigationLink(value: channel) {
@@ -60,23 +60,22 @@ public struct OpenChannelListView: View {
             if searchText.isEmpty == false { try? await Task.sleep(for: .milliseconds(300)) }
             guard Task.isCancelled == false else { return }
             let name = searchText
-            channels = PagedListModel { source(name) }
-            await channels.reload()
+            await channels.reload { source(name) }
         }
         .refreshable { await channels.reload() }
         .errorAlert($channels.error)
     }
 }
 
-public struct CreateOpenChannelView: View {
+struct CreateOpenChannelView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var isCreating = false
     @State private var error: Error?
 
-    public init() { }
+    init() { }
 
-    public var body: some View {
+    var body: some View {
         NavigationStack {
             Form {
                 TextField("Channel Name", text: $name)
@@ -173,7 +172,7 @@ public struct OpenChannelView: View {
 }
 
 /// Add items with `.openChannelMenuItems { }`.
-public struct OpenChannelMenu: View {
+struct OpenChannelMenu: View {
     let channel: OpenChannel
     let revision: Int
     let onExit: () -> Void
@@ -183,7 +182,7 @@ public struct OpenChannelMenu: View {
     @State private var isConfirmingDelete = false
     @State private var error: Error?
 
-    public init(channel: OpenChannel, revision: Int = 0, onExit: @escaping () -> Void) {
+    init(channel: OpenChannel, revision: Int = 0, onExit: @escaping () -> Void) {
         self.channel = channel
         self.revision = revision
         self.onExit = onExit
@@ -194,7 +193,7 @@ public struct OpenChannelMenu: View {
         return channel.isOperator(user: currentUser)
     }
 
-    public var body: some View {
+    var body: some View {
         Menu {
             Button("Participants", systemImage: "person.2") { isShowingParticipants = true }
             if isOperator {

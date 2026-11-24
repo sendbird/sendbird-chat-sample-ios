@@ -114,7 +114,7 @@ public struct GroupChannelRow: View {
     }
 }
 
-public struct CreateGroupChannelView: View {
+struct CreateGroupChannelView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.configureGroupChannelCreateParams) private var configureParams
     @Environment(\.openGroupChannel) private var openGroupChannel
@@ -123,9 +123,9 @@ public struct CreateGroupChannelView: View {
     @State private var isCreating = false
     @State private var error: Error?
 
-    public init() { }
+    init() { }
 
-    public var body: some View {
+    var body: some View {
         NavigationStack {
             UserPickerView(selection: $selectedUsers) {
                 Section("Channel Name") {
@@ -167,20 +167,20 @@ public struct CreateGroupChannelView: View {
     }
 }
 
-public struct UserPickerView<Header: View>: View {
+struct UserPickerView<Header: View>: View {
     @Binding var selection: [User]
     let excludedUserIds: Set<String>
     let header: Header
     @State private var users = PagedListModel<User> { .applicationUsers() }
     @State private var searchText = ""
 
-    public init(selection: Binding<[User]>, excludedUserIds: Set<String> = [], @ViewBuilder header: () -> Header = { EmptyView() }) {
+    init(selection: Binding<[User]>, excludedUserIds: Set<String> = [], @ViewBuilder header: () -> Header = { EmptyView() }) {
         _selection = selection
         self.excludedUserIds = excludedUserIds
         self.header = header()
     }
 
-    public var body: some View {
+    var body: some View {
         List {
             header
             Section("Users") {
@@ -214,8 +214,7 @@ public struct UserPickerView<Header: View>: View {
             try? await Task.sleep(for: .milliseconds(300))
             guard Task.isCancelled == false else { return }
             let prefix = searchText
-            users = PagedListModel { .applicationUsers(nicknamePrefix: prefix) }
-            await users.reload()
+            await users.reload { .applicationUsers(nicknamePrefix: prefix) }
         }
         .errorAlert($users.error)
     }

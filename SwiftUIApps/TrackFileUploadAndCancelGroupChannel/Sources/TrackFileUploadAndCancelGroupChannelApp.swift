@@ -5,7 +5,9 @@
 //  Track the upload progress of a file message and cancel the upload.
 //
 //  - `sendFileMessage(params:progressHandler:completionHandler:)` returns the pending message right away
-//    and calls the progress handler while the file uploads.
+//    and calls the progress handler while the file uploads. The sample calls it through
+//    `GroupChannelModel.sendFile(params:data:progressHandler:completionHandler:)`, which keeps the file data
+//    to resend the message if the upload fails.
 //  - `GroupChannel.cancelUploadingFileMessage(requestId:completionHandler:)` cancels the upload with the
 //    request ID of the pending message. The completion handler of the send call then receives an error.
 //
@@ -57,7 +59,7 @@ final class FileUpload {
     }
 
     /// The message collection of the channel shows the pending message.
-    func start(_ file: SampleFile, in channel: GroupChannel) {
+    func start(_ file: SampleFile, in model: GroupChannelModel) {
         let params = FileMessageCreateParams(file: file.data)
         params.fileName = file.name
         params.fileSize = UInt(file.data.count)
@@ -67,9 +69,10 @@ final class FileUpload {
         }
 
         // The SDK calls both handlers on its completion handler queue, the main queue by default.
-        let pendingMessage = channel.sendFileMessage(
+        let pendingMessage = model.sendFile(
             params: params,
-            progressHandler: { [weak self] _, _, totalBytesSent, totalBytesExpectedToSend in
+            data: file.data,
+            progressHandler: { [weak self] totalBytesSent, totalBytesExpectedToSend in
                 guard let self, totalBytesExpectedToSend > 0 else { return }
                 self.progress = Double(totalBytesSent) / Double(totalBytesExpectedToSend)
             },
@@ -136,7 +139,7 @@ struct UploadTrackingInput: View {
 
     private func send(_ file: SampleFile) {
         let upload = FileUpload(fileName: file.name)
-        upload.start(file, in: model.channel)
+        upload.start(file, in: model)
         self.upload = upload
     }
 }

@@ -22,13 +22,19 @@ public final class PagedListModel<Item> {
 
     public var hasNext: Bool { source?.hasNext() ?? true }
 
-    @ObservationIgnored private let makeSource: @MainActor () -> PageSource<Item>
+    @ObservationIgnored private var makeSource: @MainActor () -> PageSource<Item>
     @ObservationIgnored private var source: PageSource<Item>?
     @ObservationIgnored private var generation = 0
 
     /// - Parameter makeSource: Creates a new query. It is called on every `reload()`.
     public init(_ makeSource: @escaping @MainActor () -> PageSource<Item>) {
         self.makeSource = makeSource
+    }
+
+    /// Replaces the query, for example when the search text changes. Later `reload()` calls use it too.
+    public func reload(_ makeSource: @escaping @MainActor () -> PageSource<Item>) async {
+        self.makeSource = makeSource
+        await reload()
     }
 
     public func reload() async {

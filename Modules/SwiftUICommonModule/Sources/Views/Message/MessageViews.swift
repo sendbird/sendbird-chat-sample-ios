@@ -136,14 +136,14 @@ public struct MessageBubble: View {
     }
 }
 
-public struct FileMessageContent: View {
+struct FileMessageContent: View {
     let message: FileMessage
 
-    public init(message: FileMessage) {
+    init(message: FileMessage) {
         self.message = message
     }
 
-    public var body: some View {
+    var body: some View {
         if message.type.hasPrefix("image") {
             let url = message.thumbnails?.first?.url ?? message.url
             AsyncImage(url: URL(string: url)) { image in
@@ -162,14 +162,14 @@ public struct FileMessageContent: View {
     }
 }
 
-public struct MessageStatusView: View {
+struct MessageStatusView: View {
     let message: BaseMessage
 
-    public init(message: BaseMessage) {
+    init(message: BaseMessage) {
         self.message = message
     }
 
-    public var body: some View {
+    var body: some View {
         switch message.sendingStatus {
         case .pending:
             ProgressView().controlSize(.mini)
@@ -276,13 +276,13 @@ public struct MessageInputBar: View {
 
 // MARK: - Message actions
 
-public struct DefaultMessageMenuItems: View {
+struct DefaultMessageMenuItems: View {
     let message: BaseMessage
     let onEdit: (UserMessage) -> Void
     let onResend: (BaseMessage) -> Void
     let onDelete: (BaseMessage) -> Void
 
-    public init(
+    init(
         message: BaseMessage,
         onEdit: @escaping (UserMessage) -> Void,
         onResend: @escaping (BaseMessage) -> Void,
@@ -294,7 +294,7 @@ public struct DefaultMessageMenuItems: View {
         self.onDelete = onDelete
     }
 
-    public var body: some View {
+    var body: some View {
         if message.message.isEmpty == false {
             Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = message.message }
         }

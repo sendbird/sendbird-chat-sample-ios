@@ -51,7 +51,7 @@ public struct SettingsView: View {
     }
 }
 
-public struct ProfileEditView: View {
+struct ProfileEditView: View {
     @Environment(ChatSession.self) private var session
     @Environment(\.dismiss) private var dismiss
     @State private var nickname = ""
@@ -61,9 +61,9 @@ public struct ProfileEditView: View {
     @State private var isSaving = false
     @State private var error: Error?
 
-    public init() { }
+    init() { }
 
-    public var body: some View {
+    var body: some View {
         NavigationStack {
             Form {
                 Section {

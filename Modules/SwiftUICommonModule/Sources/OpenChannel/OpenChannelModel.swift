@@ -82,7 +82,7 @@ public final class OpenChannelModel {
         try? await channel.exit()
     }
 
-    public func loadLatest() async {
+    func loadLatest() async {
         loadGeneration += 1
         let generation = loadGeneration
         isLoading = true
