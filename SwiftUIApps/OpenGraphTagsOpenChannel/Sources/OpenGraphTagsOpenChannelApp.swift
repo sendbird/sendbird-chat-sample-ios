@@ -2,11 +2,12 @@
 //  OpenGraphTagsOpenChannelApp.swift
 //  OpenGraphTagsOpenChannelSwiftUI
 //
-//  Shows link previews built from Open Graph tags. When a user message contains a URL,
-//  the server reads the Open Graph tags of the page and sets `ogMetaData` on the message.
-//  The message first arrives without it; participants then receive the message again
-//  with `channel(_:didUpdate:)`, which `OpenChannelModel` applies to the list.
-//  Open Graph tags must be enabled for the application in the Sendbird Dashboard.
+//  Open Graph tags in an open channel: when a user message contains the URL of a web page, the Sendbird server
+//  fetches the Open Graph tags of the page and adds them to the message as `ogMetaData`.
+//  When the server has not cached the tags of the page yet, the message arrives first without them,
+//  then participants receive the message again with `channel(_:didUpdate:)`, which `OpenChannelModel` applies.
+//
+//  The feature is on by default. If your application does not get Open Graph tags, contact Sendbird support to turn it on.
 //
 
 import SwiftUI

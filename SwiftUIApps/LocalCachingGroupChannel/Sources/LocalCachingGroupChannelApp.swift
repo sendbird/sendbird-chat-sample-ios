@@ -31,8 +31,8 @@ struct LocalCachingGroupChannelApp: App {
         SendbirdLogger.setLevel(.error, for: .chat)
 
         // The cache is limited to 256 MB, in megabytes (64 at least). These are the default values.
-        // If the cache is over the limit at the first connection after `initialize`, the SDK deletes sent
-        // messages, starting with the channel whose message collection was used least recently.
+        // If the cache is over the limit at a `connect` (not a reconnection), the SDK clears the cached users,
+        // then deletes sent messages, starting with the channel whose message collection was used least recently.
         let cacheConfig = LocalCacheConfig(isEncryptionEnabled: false, enableAutoResend: true)
         cacheConfig.maxSize = 256
         cacheConfig.clearOrder = .messageCollectionAccessedAt

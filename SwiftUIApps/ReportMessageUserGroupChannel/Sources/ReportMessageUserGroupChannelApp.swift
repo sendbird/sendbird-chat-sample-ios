@@ -8,7 +8,7 @@
 //  2. Report with a category and an optional description:
 //     `reportMessage(_:reportCategoryInfo:reportDescription:)`, `reportUser(_:reportCategoryInfo:reportDescription:)`
 //     or `report(reportCategoryInfo:reportDescription:)` for the channel.
-//  Reports are reviewed by the moderators of the application in the Sendbird Dashboard.
+//  List the reports with the Platform API to review them.
 //
 
 import SwiftUI

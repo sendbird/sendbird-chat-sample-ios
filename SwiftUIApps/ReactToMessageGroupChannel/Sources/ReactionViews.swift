@@ -107,7 +107,7 @@ extension GroupChannelModel {
 
 @MainActor
 extension BaseChannel {
-    /// Adds a reaction to a message. Every member receives the reaction event.
+    /// Online members receive the reaction event.
     func addReaction(to message: BaseMessage, key: String) async throws -> ReactionEvent {
         try await withSendbirdResult { completion in
             addReaction(with: message, key: key, completionHandler: completion)

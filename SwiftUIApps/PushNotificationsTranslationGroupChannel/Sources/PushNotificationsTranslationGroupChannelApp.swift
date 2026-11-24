@@ -5,10 +5,11 @@
 //  Receive push notifications translated into the user's languages. Save up to four preferred languages
 //  of the current user with `SendbirdChat.updateCurrentUserInfo(preferredLanguages:completionHandler:)`
 //  (or `UserUpdateParams.preferredLanguages`), and read them back with `User.preferredLanguages`.
-//  When a message is in none of them, Sendbird translates its push notification into the first one
-//  and adds the others in `sendbird.translations` of the payload.
+//  When a message is in none of them, Sendbird translates its push notification into the first one.
+//  When the application includes it, `sendbird.translations` of the payload holds the message's translations
+//  keyed by language code, for the languages of all members.
 //
-//  Translation is a premium feature: turn on auto-translation for push notifications in the Sendbird Dashboard.
+//  Push notification translation is a premium feature.
 //  To receive notifications, add your APNs certificate or key in the Dashboard and the Push Notifications
 //  capability to the app.
 //

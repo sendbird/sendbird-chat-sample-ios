@@ -51,7 +51,8 @@ class GroupMemberListViewController: UIViewController {
         setupNavigation()
         setupTableView()
         useCase.loadNextPage()
-        // The SDK updates the roles when the operator update event arrives, also for changes by other operators.
+        // On operator updates, also by other operators, the SDK updates only `channel.members`,
+        // not the members loaded by the query, so the list loads them again.
         SendbirdChat.addChannelDelegate(self, identifier: delegateIdentifier)
     }
     

@@ -67,8 +67,8 @@ public extension SendbirdChat {
 
     /// Connects to Sendbird with a user ID and an optional access or session token.
     ///
-    /// With local caching, connecting while offline returns the cached user together with an error,
-    /// and the SDK keeps reconnecting in the background. This returns the user in that case,
+    /// With local caching and a stored session, connecting while offline returns the cached user together
+    /// with an error, and the SDK keeps reconnecting in the background. This returns the user in that case,
     /// so the app can show its cached channels and messages.
     @discardableResult
     static func connect(userId: String, authToken: String? = nil) async throws -> User {

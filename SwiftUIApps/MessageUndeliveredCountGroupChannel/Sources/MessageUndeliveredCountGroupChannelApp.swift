@@ -49,8 +49,8 @@ struct DeliveryStatusLabel: View {
         }
     }
 
-    /// Whether the channel has delivery data for any member. Without it, for example when delivery receipts are off
-    /// for the application in the Sendbird Dashboard, `getUndeliveredMemberCount(_:)` returns 0 for every message.
+    /// Without delivery data, for example when the delivery receipt feature is not enabled for the application,
+    /// `getUndeliveredMemberCount(_:)` returns 0 for every message.
     private var hasDeliveryData: Bool {
         model.channel.getDeliveryStatus(with: true).values.contains { $0.timestamp > 0 }
     }

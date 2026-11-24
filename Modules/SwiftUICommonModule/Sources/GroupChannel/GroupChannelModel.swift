@@ -72,8 +72,8 @@ public final class GroupChannelModel {
 
     // MARK: Loading
 
-    /// Starts the collection from the latest message. The cached messages show first,
-    /// then the ones from the server replace them.
+    /// Starts the collection from the latest message. The cached messages show first. The server's messages
+    /// replace them only when the cache doesn't cover the latest messages; later changes arrive as events.
     public func start() async {
         collection?.dispose()
         let params = makeParams()

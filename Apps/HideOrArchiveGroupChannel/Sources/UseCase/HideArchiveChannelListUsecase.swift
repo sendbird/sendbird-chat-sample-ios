@@ -81,8 +81,8 @@ class HideArchiveChannelListUsecase: NSObject {
 
 extension HideArchiveChannelListUsecase:  GroupChannelCollectionDelegate {
     
-    // The collection keeps its channels filtered and sorted, so the list takes them from the collection.
-    // A channel that is unhidden, by `unhide()` or by a new message, is deleted from this hidden-only collection.
+    // A channel unhidden by `unhide()`, or by a new message when it was hidden with `allowAutoUnhide`
+    // (not an archived one), is deleted from this hidden-only collection.
     
     func channelCollection(_ collection: GroupChannelCollection, context: ChannelContext, addedChannels channels: [GroupChannel]) {
         self.channels = collection.channelList

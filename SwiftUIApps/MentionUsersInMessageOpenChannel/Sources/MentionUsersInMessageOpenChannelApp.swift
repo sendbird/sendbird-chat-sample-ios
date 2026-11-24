@@ -83,8 +83,8 @@ struct MentionMessageInput: View {
     }
 }
 
-/// Selects the participants to mention. Only participants of an open channel receive its messages,
-/// and users can't mention themselves: the SDK leaves the current user out of `mentionedUsers`.
+/// Only participants of an open channel receive its messages. The SDK leaves the current user out of
+/// the mentioned user IDs it sends.
 struct MentionPickerView: View {
     let channel: OpenChannel
     @Binding var selection: [User]

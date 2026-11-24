@@ -67,9 +67,9 @@ public class UserConnectionUseCase {
         })
     }
     
-    /// Registers the push token again after every login. The SDK keeps the last token it received
-    /// (`getPendingPushToken()`) but retries it by itself only for the first login after the token was received,
-    /// so logging in again after a logout would otherwise leave the device without push notifications.
+    /// The SDK keeps the last token after a logout (`getPendingPushToken()`), but registers it by itself only once,
+    /// at the next connection after a registration attempted while disconnected. Without this, the user who logs in
+    /// after a logout gets no push notifications on this device.
     private func registerPushTokenIfNeeded() {
         guard shouldRegisterPushToken(), let pushToken = SendbirdChat.getPendingPushToken() else {
             return

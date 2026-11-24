@@ -11,9 +11,7 @@ import SendbirdChatSDK
 
 class PushNotificationTranslationUseCase {
     
-    /// The preferred languages of the current user, at most four. When a message is in none of them, Sendbird translates
-    /// its push notification into the first one and adds the others in `sendbird.translations` of the payload.
-    /// Push translation must be turned on in the Sendbird Dashboard.
+    /// At most four. When a message is in none of them, Sendbird translates its push notification into the first one.
     static let preferredLanguages = ["fr", "de", "es"]
     
     /// The preferred languages saved for the current user.

@@ -9,7 +9,8 @@
 //  - once, for a period starting now, with `SendbirdChat.setSnoozePeriod(enabled:startTimestamp:endTimestamp:completionHandler:)`
 //    and `getSnoozePeriod`.
 //
-//  Clearing the weekly schedule resets all push preferences of the user, such as the push trigger option, except snoozing.
+//  Clearing the weekly schedule also resets the push trigger option, the push sound and the time zone (to UTC),
+//  but not snoozing.
 //
 //  To receive notifications, add your APNs certificate or key in the Sendbird Dashboard
 //  and the Push Notifications capability to the app.
@@ -271,7 +272,7 @@ extension SendbirdChat {
         }
     }
 
-    /// Removes the weekly Do Not Disturb schedule of the current user. This resets all push preferences except snoozing.
+    /// Also resets the push trigger option, the push sound and the time zone (to UTC), but not snoozing.
     static func removeWeeklyDoNotDisturb() async throws {
         try await withSendbirdCompletion { completion in
             clearWeeklyDoNotDisturb(completionHandler: completion)

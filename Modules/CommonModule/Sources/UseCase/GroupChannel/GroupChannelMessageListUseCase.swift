@@ -199,7 +199,8 @@ extension GroupChannelMessageListUseCase: MessageCollectionDelegate {
     }
    
     open func messageCollection(_ collection: MessageCollection, context: MessageContext, channel: GroupChannel, deletedMessages: [BaseMessage]) {
-        // Sent messages deleted by anyone, and failed or pending messages removed from the collection.
+        // Also unsent messages that were sent while newer messages aren't loaded (`hasNext`).
+        // `removeFailed(messages:)` sends no event.
         removeMessages(deletedMessages)
     }
 

@@ -31,8 +31,8 @@ struct GenerateThumbnailForFileOpenChannelApp: App {
     }
 }
 
-/// The thumbnail sizes requested for each image, up to three. The server keeps the aspect ratio of the image,
-/// so a thumbnail fits in its maximum size. The SDK documents thumbnails for images only.
+/// Up to three sizes. The server keeps the aspect ratio of the image, so a thumbnail fits in its maximum size.
+/// Thumbnails are generated for images and videos.
 let requestedThumbnailSizes: [ThumbnailSize] = [
     .make(maxWidth: 100, maxHeight: 100),
     .make(maxWidth: 320, maxHeight: 320),

@@ -6,11 +6,11 @@
 import Foundation
 @preconcurrency import SendbirdChatSDK
 
-/// Gives the APNs device token of this device to Sendbird, and gives it again after every login.
+/// Registers the APNs device token whenever a user connects.
 ///
-/// The SDK keeps a token received before the user connects, but registers it by itself only at the next login.
-/// After a logout and a new login, the device would no longer receive push notifications, so this registers
-/// the token whenever a user connects.
+/// The SDK keeps the last token after a logout, but registers it by itself only once, at the next connection
+/// after a registration attempted while disconnected. Without this, the user who logs in after a logout
+/// gets no push notifications on this device.
 @MainActor
 public final class PushTokenRegistration: NSObject {
 
