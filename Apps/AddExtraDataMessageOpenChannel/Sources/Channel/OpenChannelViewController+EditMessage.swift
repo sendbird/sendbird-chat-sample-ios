@@ -57,7 +57,14 @@ extension OpenChannelViewController {
     }
     
     private func addExtraData(for message: BaseMessage) {
-        addExtraDataMessageUseCase.addExtraDataToMessage(message)
+        addExtraDataMessageUseCase.addExtraDataToMessage(message) { [weak self] result in
+            switch result {
+            case .success:
+                break
+            case .failure(let error):
+                self?.presentAlert(error: error)
+            }
+        }
     }
     
     private func presentUpdateUserMessageAlert(for message: UserMessage) {
