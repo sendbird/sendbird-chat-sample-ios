@@ -28,6 +28,7 @@ public class MessageInputView: UIView {
         sendFileMessageButton.setImage(CommonModuleAsset.imgBtnSendFileMsgNormal.image, for: .normal)
         sendFileMessageButton.setImage(CommonModuleAsset.imgBtnSendFileMsgPressed.image, for: .highlighted)
         sendFileMessageButton.addTarget(self, action: #selector(didTouchSendFileMessageButton), for: .touchUpInside)
+        sendFileMessageButton.accessibilityLabel = "Attach File"
         return sendFileMessageButton
     }()
     
@@ -51,6 +52,7 @@ public class MessageInputView: UIView {
         let sendUserMessageButton: UIButton = UIButton()
         sendUserMessageButton.setImage(CommonModuleAsset.imgBtnSendUserMsgPressed.image, for: .normal)
         sendUserMessageButton.addTarget(self, action: #selector(didTouchUserMessageButton), for: .touchUpInside)
+        sendUserMessageButton.accessibilityLabel = "Send"
         return sendUserMessageButton
     }()
         
