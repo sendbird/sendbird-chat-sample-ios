@@ -140,7 +140,7 @@ extension GroupChannelPinnedMessagesViewController: GroupChannelMessageListUseCa
     }
 
     func groupChannelMessageListUseCase(_ useCase: GroupChannelMessageListUseCase, didUpdateChannel channel: GroupChannel) {
-        title = channel.name
+        // The title stays "Pinned Messages".
     }
 
     func groupChannelMessageListUseCase(_ useCase: GroupChannelMessageListUseCase, didDeleteChannel channel: GroupChannel) {

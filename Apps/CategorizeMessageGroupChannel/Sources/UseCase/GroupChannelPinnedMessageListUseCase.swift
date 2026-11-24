@@ -10,13 +10,15 @@ import Foundation
 import CommonModule
 import SendbirdChatSDK
 
+/// Loads the messages categorized as "Pinned" with their custom type.
+/// This is a custom type category, not the pinned messages feature of the SDK (`pinMessage(messageId:)`).
 class GroupChannelPinnedMessageListUseCase: GroupChannelMessageListUseCase {
     override func createMessageCollection() -> MessageCollection? {
         let params = MessageListParams()
         params.previousResultSize = 20
         params.nextResultSize = 20
         params.replyType = .all
-        params.customType = "Pinned"
+        params.customTypes = ["Pinned"]
         params.includeThreadInfo = true
         params.includeParentMessageInfo = true
 
@@ -29,5 +31,10 @@ class GroupChannelPinnedMessageListUseCase: GroupChannelMessageListUseCase {
         collection.delegate = self
 
         return collection
+    }
+
+    override func messageCollection(_ collection: MessageCollection, context: MessageContext, channel: GroupChannel, addedMessages: [BaseMessage]) {
+        // A message categorized later can be older than the loaded ones, so keep the list in chronological order.
+        messages = (messages + addedMessages).sorted { $0.createdAt < $1.createdAt }
     }
 }

@@ -31,29 +31,32 @@ extension GroupChannelViewController {
             )
         }
         
-        alert.addAction(
-            UIAlertAction(title: "Update", style: .default) { [weak self] _ in
-                self?.presentUpdateUserMessageAlert(for: message)
-            }
-        )
+        // Only sent messages have a message ID to update.
+        if message.sendingStatus == .succeeded {
+            alert.addAction(
+                UIAlertAction(title: "Update", style: .default) { [weak self] _ in
+                    self?.presentUpdateUserMessageAlert(for: message)
+                }
+            )
 
-        if message.customType == "Pinned" {
-            alert.addAction(
-                UIAlertAction(title: "UnPin Message", style: .default) { [weak self] _ in
-                    self?.pinMessage(message, isEnablePin: false)
-                }
-            )
-        } else {
-            alert.addAction(
-                UIAlertAction(title: "Pin Message", style: .default) { [weak self] _ in
-                    self?.pinMessage(message, isEnablePin: true)
-                }
-            )
+            if message.customType == "Pinned" {
+                alert.addAction(
+                    UIAlertAction(title: "UnPin Message", style: .default) { [weak self] _ in
+                        self?.pinMessage(message, isEnablePin: false)
+                    }
+                )
+            } else {
+                alert.addAction(
+                    UIAlertAction(title: "Pin Message", style: .default) { [weak self] _ in
+                        self?.pinMessage(message, isEnablePin: true)
+                    }
+                )
+            }
         }
+
         alert.addAction(
             UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
                 self?.deleteMessage(message)
-
             }
         )
 

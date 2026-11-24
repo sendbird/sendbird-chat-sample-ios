@@ -1,6 +1,6 @@
 //
 //  CategorizeUserMessageCell.swift
-//  CategorizeMessageOpenChannel
+//  CategorizeMessageGroupChannel
 //
 //  Created by Yogesh Veeraraj on 03.05.22.
 //  Copyright © 2022 Sendbird. All rights reserved.
