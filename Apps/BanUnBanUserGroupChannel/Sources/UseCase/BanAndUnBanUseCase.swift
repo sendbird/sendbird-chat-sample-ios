@@ -15,6 +15,8 @@ final class BanAndUnBanUseCase {
     /// A banned user is no longer a member of the channel.
     private(set) var bannedUsers: [RestrictedUser] = []
     
+    private var query: BannedUserListQuery?
+    
     init(channel: GroupChannel) {
         self.channel = channel
     }
@@ -40,15 +42,28 @@ final class BanAndUnBanUseCase {
     }
     
     /// Only operators can list the banned users.
+    /// Loads every page and replaces `bannedUsers` once, when the last page arrives.
     func loadBannedUsers(completion: @escaping(Result<[RestrictedUser], SBError>) -> Void) {
-        let query = channel.createBannedUserListQuery { $0.limit = 20 }
-        query?.loadNextPage { [weak self] users, error in
+        guard let query = channel.createBannedUserListQuery(paramsBuilder: { $0.limit = 20 }) else { return }
+        self.query = query
+        loadNextPage(of: query, loadedUsers: [], completion: completion)
+    }
+    
+    private func loadNextPage(of query: BannedUserListQuery, loadedUsers: [RestrictedUser], completion: @escaping(Result<[RestrictedUser], SBError>) -> Void) {
+        query.loadNextPage { [weak self] users, error in
+            // A newer `loadBannedUsers` call replaced this query.
+            guard let self, query === self.query else { return }
             if let error = error {
                 completion(.failure(error))
                 return
             }
-            self?.bannedUsers = users ?? []
-            completion(.success(users ?? []))
+            let loadedUsers = loadedUsers + (users ?? [])
+            if query.hasNext {
+                self.loadNextPage(of: query, loadedUsers: loadedUsers, completion: completion)
+                return
+            }
+            self.bannedUsers = loadedUsers
+            completion(.success(loadedUsers))
         }
     }
 }
