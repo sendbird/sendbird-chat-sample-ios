@@ -24,6 +24,16 @@ final class OpenChannelListViewController: UIViewController {
         return tableView
     }()
     
+    private lazy var searchController: UISearchController = {
+        let searchController = UISearchController(searchResultsController: nil)
+        searchController.searchResultsUpdater = self
+        searchController.obscuresBackgroundDuringPresentation = false
+        searchController.searchBar.placeholder = "Search by channel name"
+        return searchController
+    }()
+
+    private var pendingSearch: DispatchWorkItem?
+
     private lazy var createChannelBarButton = UIBarButtonItem(
         title: "Create",
         style: .plain,
@@ -67,6 +77,8 @@ final class OpenChannelListViewController: UIViewController {
     
     private func setupNavigation() {
         navigationItem.rightBarButtonItem = createChannelBarButton
+        navigationItem.searchController = searchController
+        navigationItem.hidesSearchBarWhenScrolling = false
     }
     
     @objc private func refreshTableView() {
@@ -95,15 +107,12 @@ extension OpenChannelListViewController: UITableViewDataSource {
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: "OpenChannelListCell", for: indexPath)
         let channel = useCase.channels[indexPath.row]
-        let customType =  channel.customType ?? "none"
-        let channelText = channel.name + "\n" + "CustomType: " +  (customType.isEmpty ? "none" : customType)
-        if #available(iOS 14.0, *) {
-            var content = cell.defaultContentConfiguration()
-            content.text = channelText
-            cell.contentConfiguration = content
-        } else {
-            cell.textLabel?.text = channelText
-        }
+        let customType = channel.customType ?? ""
+
+        var content = cell.defaultContentConfiguration()
+        content.text = channel.name
+        content.secondaryText = "CustomType: " + (customType.isEmpty ? "none" : customType)
+        cell.contentConfiguration = content
 
         cell.accessoryType = .disclosureIndicator
         
@@ -171,4 +180,24 @@ extension OpenChannelListViewController: OpenChannelListUseCaseDelegate {
         }
     }
     
+}
+
+// MARK: - UISearchResultsUpdating
+
+extension OpenChannelListViewController: UISearchResultsUpdating {
+
+    func updateSearchResults(for searchController: UISearchController) {
+        let text = searchController.searchBar.text ?? ""
+        guard text != useCase.channelNameFilter else { return }
+
+        // Waits for the user to stop typing before querying the server.
+        pendingSearch?.cancel()
+        let search = DispatchWorkItem { [weak self] in
+            self?.useCase.channelNameFilter = text
+            self?.useCase.reloadChannels()
+        }
+        pendingSearch = search
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: search)
+    }
+
 }
