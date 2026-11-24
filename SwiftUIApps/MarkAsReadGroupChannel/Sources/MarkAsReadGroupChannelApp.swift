@@ -104,12 +104,15 @@ struct MarkAllAsReadButton: View {
 
 // MARK: - Read receipts
 
+/// Lists the members who read the channel since the current user's last message.
 struct ReadReceiptBanner: View {
     let channel: GroupChannel
     @Environment(GroupChannelModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
     @State private var events: ReadEvents?
     @State private var readerIds: [String] = []
+    /// The SDK replaces a delegate added with the same identifier, so each banner uses its own.
+    @State private var delegateIdentifier = UUID().uuidString
 
     var body: some View {
         Group {
@@ -132,6 +135,11 @@ struct ReadReceiptBanner: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await model.markAsRead() } }
         }
+        .onChange(of: lastSentMessageId) { readerIds = [] }
+    }
+
+    private var lastSentMessageId: Int64? {
+        model.messages.last { $0.isMine && $0.sendingStatus == .succeeded }?.messageId
     }
 
     private var readerNames: String {
@@ -140,8 +148,6 @@ struct ReadReceiptBanner: View {
         }
         .joined(separator: ", ")
     }
-
-    private var delegateIdentifier: String { "MarkAsRead.\(channel.channelURL)" }
 
     private func startListening() {
         let events = ReadEvents(channelURL: channel.channelURL)
