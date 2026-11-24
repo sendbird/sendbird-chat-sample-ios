@@ -92,7 +92,7 @@ final class ThreadModel {
     var error: Error?
 
     @ObservationIgnored private let events = ThreadEvents()
-    private var identifier: String { "ThreadModel.\(parent.messageId)" }
+    @ObservationIgnored private let identifier = UUID().uuidString
 
     init(channel: GroupChannel, parent: BaseMessage) {
         self.channel = channel
@@ -117,29 +117,39 @@ final class ThreadModel {
             _ = self?.parent.apply(event)
             self?.revision += 1
         }
+        // No delegate event reports the replies sent while disconnected, so they are loaded again.
+        events.onReconnect = { [weak self] in Task { await self?.load() } }
     }
 
     func start() async {
         SendbirdChat.addChannelDelegate(events, identifier: identifier)
+        SendbirdChat.addConnectionDelegate(events, identifier: identifier)
+        await load()
+    }
+
+    func stop() {
+        SendbirdChat.removeChannelDelegate(forIdentifier: identifier)
+        SendbirdChat.removeConnectionDelegate(forIdentifier: identifier)
+    }
+
+    private func load() async {
         let params = ThreadedMessageListParams()
         params.previousResultSize = 100
         params.nextResultSize = 0
         do {
             let (parent, loadedReplies) = try await parent.getThreadedMessages(timestamp: .max, params: params)
             self.parent = parent
-            // Keeps the replies that arrived or were sent while loading.
-            let newer = replies.filter { reply in
-                loadedReplies.contains { $0.messageId == reply.messageId && reply.messageId > 0 } == false
+            // Keeps the unsent replies, and those that arrived or were sent while loading.
+            let newestLoaded = loadedReplies.map(\.createdAt).max() ?? 0
+            let kept = replies.filter { reply in
+                (reply.sendingStatus != .succeeded || reply.createdAt > newestLoaded)
+                    && loadedReplies.contains { $0.messageId == reply.messageId && reply.messageId > 0 } == false
             }
-            replies = (loadedReplies + newer).sorted { $0.createdAt < $1.createdAt }
+            replies = (loadedReplies + kept).sorted { $0.createdAt < $1.createdAt }
             revision += 1
         } catch {
             self.error = error
         }
-    }
-
-    func stop() {
-        SendbirdChat.removeChannelDelegate(forIdentifier: identifier)
     }
 
     func sendReply(_ text: String) async {
@@ -168,13 +178,14 @@ final class ThreadModel {
 
 /// The SDK calls delegates on the main queue by default.
 @MainActor
-final class ThreadEvents: NSObject, @preconcurrency GroupChannelDelegate {
+final class ThreadEvents: NSObject, @preconcurrency GroupChannelDelegate, @preconcurrency ConnectionDelegate {
     var channelURL = ""
     var parentMessageId: Int64 = 0
     var onReceive: (BaseMessage) -> Void = { _ in }
     var onUpdate: (BaseMessage) -> Void = { _ in }
     var onDelete: (Int64) -> Void = { _ in }
     var onThreadInfoUpdate: (ThreadInfoUpdateEvent) -> Void = { _ in }
+    var onReconnect: () -> Void = { }
 
     func channel(_ channel: BaseChannel, didReceive message: BaseMessage) {
         guard channel.channelURL == channelURL, message.parentMessageId == parentMessageId else { return }
@@ -194,6 +205,10 @@ final class ThreadEvents: NSObject, @preconcurrency GroupChannelDelegate {
     func channel(_ channel: BaseChannel, didUpdateThreadInfo threadInfoUpdateEvent: ThreadInfoUpdateEvent) {
         guard threadInfoUpdateEvent.targetMessageId == parentMessageId else { return }
         onThreadInfoUpdate(threadInfoUpdateEvent)
+    }
+
+    func didSucceedReconnection() {
+        onReconnect()
     }
 }
 
@@ -246,15 +261,17 @@ struct ThreadView: View {
 @MainActor
 extension BaseMessage {
     func getThreadedMessages(timestamp: Int64, params: ThreadedMessageListParams) async throws -> (parent: BaseMessage, replies: [BaseMessage]) {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<SDKObject<(BaseMessage, [BaseMessage])>, Error>) in
+        try await withCheckedThrowingContinuation { continuation in
             getThreadedMessages(timestamp: timestamp, params: params) { parent, replies, error in
                 if let error {
                     continuation.resume(throwing: error)
                 } else {
-                    continuation.resume(returning: SDKObject(value: (parent ?? self, replies ?? [])))
+                    // The SDK calls back on the main queue, where the messages are used.
+                    nonisolated(unsafe) let result = (parent: parent ?? self, replies: replies ?? [])
+                    continuation.resume(returning: result)
                 }
             }
-        }.value
+        }
     }
 }
 
@@ -271,9 +288,4 @@ extension GroupChannel {
             onPending(pending)
         }
     }
-}
-
-/// Carries SDK objects, which are not `Sendable`, across a continuation. The SDK calls back on the main queue by default.
-private struct SDKObject<Value>: @unchecked Sendable {
-    let value: Value
 }

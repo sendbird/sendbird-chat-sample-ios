@@ -4,8 +4,9 @@
 //
 //  Replies to messages in threads: a reply is a message sent with `parentMessageId`.
 //  The thread screen loads the replies of a parent message with `getThreadedMessages(timestamp:params:)`.
-//  Open channels don't receive `channel(_:didUpdateThreadInfo:)` (group channels do), so the channel
-//  screen reloads its messages, with their thread info, when a reply arrives.
+//  Open channels don't receive `channel(_:didUpdateThreadInfo:)` (group channels do), so when a reply
+//  arrives or the thread closes, the channel screen fetches the parent message again with
+//  `BaseMessage.getMessage(params:)` and `includeThreadInfo` to show its reply count.
 //
 
 import SwiftUI
@@ -25,13 +26,15 @@ struct MessageThreadingOpenChannelApp: App {
     }
 }
 
-struct OpenThread {
+struct OpenThread: Identifiable {
     let parent: BaseMessage
     let channelModel: OpenChannelModel
+    var id: Int64 { parent.messageId }
 }
 
 struct MessageThreadingSampleView: View {
     @State private var openThread: OpenThread?
+    @State private var replyCounts = ReplyCounts()
 
     var body: some View {
         OpenChannelSampleView(title: "Message Threading")
@@ -44,18 +47,41 @@ struct MessageThreadingSampleView: View {
             .openChannelHeader { _ in
                 ReplyCountUpdater()
             }
-            .sheet(isPresented: Binding(get: { openThread != nil }, set: { if $0 == false { closeThread() } })) {
-                if let openThread {
-                    ThreadView(parent: openThread.parent, channel: openThread.channelModel.channel)
-                }
+            .environment(replyCounts)
+            .sheet(item: $openThread) { thread in
+                ThreadView(parent: thread.parent, channel: thread.channelModel.channel)
+                    // The SDK doesn't report replies sent from this device back to it.
+                    .onDisappear {
+                        Task { await replyCounts.refresh(parentId: thread.parent.messageId, in: thread.channelModel) }
+                    }
             }
     }
+}
 
-    /// Reloads the channel screen so it shows the replies sent from the thread.
-    private func closeThread() {
-        guard let model = openThread?.channelModel else { return }
-        openThread = nil
-        Task { await model.loadLatest() }
+/// The reply counts fetched after the channel screen loaded its messages, by parent message ID.
+@MainActor
+@Observable
+final class ReplyCounts {
+    private var threadInfos: [Int64: ThreadInfo] = [:]
+
+    /// The loaded message wins when it has a newer reply, for example after the channel screen reloads on reconnection.
+    func replyCount(of message: BaseMessage) -> Int {
+        guard let fetched = threadInfos[message.messageId],
+              fetched.lastRepliedAt >= message.threadInfo.lastRepliedAt else {
+            return message.threadInfo.replyCount
+        }
+        return fetched.replyCount
+    }
+
+    func refresh(parentId: Int64, in model: OpenChannelModel) async {
+        let params = MessageRetrievalParams(channelURL: model.channel.channelURL, channelType: .open, messageId: parentId) {
+            $0.includeThreadInfo = true
+        }
+        do {
+            threadInfos[parentId] = try await BaseMessage.getMessage(params: params).threadInfo
+        } catch {
+            model.error = error
+        }
     }
 }
 
@@ -78,6 +104,7 @@ struct ThreadSummaryView: View {
     let message: BaseMessage
     let onOpen: (OpenThread) -> Void
     @Environment(OpenChannelModel.self) private var model
+    @Environment(ReplyCounts.self) private var replyCounts
 
     var body: some View {
         if message.parentMessageId != 0 {
@@ -87,8 +114,8 @@ struct ThreadSummaryView: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .accessibilityIdentifier("thread.parent.\(parentText)")
-        } else if message.threadInfo.replyCount > 0 {
-            let count = message.threadInfo.replyCount
+        } else if replyCounts.replyCount(of: message) > 0 {
+            let count = replyCounts.replyCount(of: message)
             Button(count == 1 ? "1 reply" : "\(count) replies") {
                 onOpen(OpenThread(parent: message, channelModel: model))
             }
@@ -101,14 +128,15 @@ struct ThreadSummaryView: View {
 /// Shows nothing; it lives in the channel screen's header to share its lifetime.
 struct ReplyCountUpdater: View {
     @Environment(OpenChannelModel.self) private var model
+    @Environment(ReplyCounts.self) private var replyCounts
     @State private var events = ReplyEvents()
 
     var body: some View {
         Color.clear
             .frame(height: 0)
             .onAppear {
-                events.onReply = { [model] in
-                    Task { await model.loadLatest() }
+                events.onReply = { [model, replyCounts] parentId in
+                    Task { await replyCounts.refresh(parentId: parentId, in: model) }
                 }
                 events.start(channelURL: model.channel.channelURL)
             }
@@ -116,10 +144,9 @@ struct ReplyCountUpdater: View {
     }
 }
 
-/// The SDK doesn't report messages sent from this device back to it.
 @MainActor
 final class ReplyEvents: NSObject, @preconcurrency OpenChannelDelegate {
-    var onReply: () -> Void = { }
+    var onReply: (_ parentId: Int64) -> Void = { _ in }
     private var channelURL = ""
     private let identifier = UUID().uuidString
 
@@ -134,7 +161,7 @@ final class ReplyEvents: NSObject, @preconcurrency OpenChannelDelegate {
 
     func channel(_ channel: BaseChannel, didReceive message: BaseMessage) {
         guard channel.channelURL == channelURL, message.parentMessageId != 0 else { return }
-        onReply()
+        onReply(message.parentMessageId)
     }
 }
 
@@ -210,7 +237,7 @@ struct ReplyInputBar: View {
 
 @MainActor
 @Observable
-final class ThreadModel: NSObject, @preconcurrency OpenChannelDelegate {
+final class ThreadModel: NSObject, @preconcurrency OpenChannelDelegate, @preconcurrency ConnectionDelegate {
     let parent: BaseMessage
     let channel: OpenChannel
     private(set) var replies: [BaseMessage] = [] {
@@ -225,22 +252,39 @@ final class ThreadModel: NSObject, @preconcurrency OpenChannelDelegate {
         self.channel = channel
     }
 
-    /// Loads the latest 100. For longer threads, load older replies with the oldest reply's `createdAt` as the timestamp.
     func start() async {
         SendbirdChat.addChannelDelegate(self, identifier: identifier)
+        SendbirdChat.addConnectionDelegate(self, identifier: identifier)
+        await load()
+    }
+
+    func stop() {
+        SendbirdChat.removeChannelDelegate(forIdentifier: identifier)
+        SendbirdChat.removeConnectionDelegate(forIdentifier: identifier)
+    }
+
+    /// Loads the latest 100. For longer threads, load older replies with the oldest reply's `createdAt` as the timestamp.
+    private func load() async {
         let params = ThreadedMessageListParams()
         params.previousResultSize = 100
         params.nextResultSize = 0
         params.isInclusive = true
         do {
-            replies = try await parent.getThreadedMessages(timestamp: .max, params: params)
+            let loaded = try await parent.getThreadedMessages(timestamp: .max, params: params)
+            // Keeps the replies that arrived or were sent while loading.
+            let newestLoaded = loaded.map(\.createdAt).max() ?? 0
+            let newer = replies.filter { reply in
+                reply.createdAt > newestLoaded && loaded.contains { $0.messageId == reply.messageId } == false
+            }
+            replies = (loaded + newer).sorted { $0.createdAt < $1.createdAt }
         } catch {
             self.error = error
         }
     }
 
-    func stop() {
-        SendbirdChat.removeChannelDelegate(forIdentifier: identifier)
+    /// No delegate event reports the replies sent while disconnected, so they are loaded again.
+    func didSucceedReconnection() {
+        Task { await load() }
     }
 
     /// The SDK doesn't report it back through `channel(_:didReceive:)` on this device, so it is appended here.
@@ -292,6 +336,12 @@ extension BaseMessage {
                     continuation.resume(returning: replies)
                 }
             }
+        }
+    }
+
+    static func getMessage(params: MessageRetrievalParams) async throws -> BaseMessage {
+        try await withSendbirdResult { completion in
+            getMessage(params: params, completionHandler: completion)
         }
     }
 }
