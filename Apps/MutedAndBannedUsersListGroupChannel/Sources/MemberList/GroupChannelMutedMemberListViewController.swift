@@ -20,6 +20,8 @@ class GroupChannelMutedMemberListViewController: UITableViewController {
         return useCase
     }()
     
+    private lazy var restrictUserUseCase = RestrictUserUseCase(channel: channel)
+    
     init(channel: GroupChannel) {
         self.channel = channel
         super.init(nibName: nil, bundle: nil)
@@ -62,6 +64,29 @@ extension GroupChannelMutedMemberListViewController {
 // MARK: - UITableViewDelegate
 
 extension GroupChannelMutedMemberListViewController {
+    /// Unmutes the user, then loads the list again.
+    override func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
+        let user = useCase.members[indexPath.row]
+        let unmuteAction = UIContextualAction(style: .normal, title: "Unmute") { [weak self] _, _, completion in
+            self?.restrictUserUseCase.unmute(user: user) { result in
+                self?.handle(result, completion: completion)
+            }
+        }
+        return UISwipeActionsConfiguration(actions: [unmuteAction])
+    }
+    
+    private func handle(_ result: Result<Void, SBError>, completion: (Bool) -> Void) {
+        switch result {
+        case .success:
+            completion(true)
+            useCase.reload()
+            tableView.reloadData()
+        case .failure(let error):
+            completion(false)
+            presentAlert(error: error)
+        }
+    }
+    
     override func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
         if scrollView.contentOffset.y >= (scrollView.contentSize.height - scrollView.frame.size.height) {
             useCase.loadNextPage()
@@ -69,7 +94,7 @@ extension GroupChannelMutedMemberListViewController {
     }
 }
 
-// MARK: - BannedMembersListUseCaseDelegate
+// MARK: - MutedMembersListUseCaseDelegate
 
 extension GroupChannelMutedMemberListViewController: MutedMembersListUseCaseDelegate {
     

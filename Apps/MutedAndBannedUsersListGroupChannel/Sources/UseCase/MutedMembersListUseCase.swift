@@ -1,5 +1,5 @@
 //
-//  MutedMembersListGroupChannel.swift
+//  MutedMembersListUseCase.swift
 //  MutedAndBannedUsersListGroupChannel
 //
 //  Created by Yogesh Veeraraj on 19.04.22.
@@ -33,13 +33,23 @@ class MutedMembersListUseCase {
         self.channel = channel
     }
     
+    /// Loads the list again from the first page, for example after unmuting a user.
+    func reload() {
+        members = []
+        membersListQuery = channel.createMutedUserListQuery {
+            $0.limit = 10
+        }
+        loadNextPage()
+    }
+    
     func loadNextPage() {
         guard let membersListQuery = membersListQuery,
               membersListQuery.isLoading == false,
               membersListQuery.hasNext else { return }
         
         membersListQuery.loadNextPage { [weak self] users, error in
-            guard let self = self else { return }
+            // Ignores a page of a query replaced by `reload()` while it was loading.
+            guard let self = self, membersListQuery === self.membersListQuery else { return }
             
             if let error = error {
                 self.delegate?.groupChannelMutedMembersListUseCase(

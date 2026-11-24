@@ -23,14 +23,23 @@ class BannedMembersListUseCase {
     private let channel: GroupChannel
     
     private lazy var membersListQuery: BannedUserListQuery? = {
-        let params = BannedUserListQueryParams()
-        params.limit = 10
-        let query = channel.createBannedUserListQuery(params: params)
+        let query = channel.createBannedUserListQuery {
+            $0.limit = 10
+        }
         return query
     }()
     
     public init(channel: GroupChannel) {
         self.channel = channel
+    }
+    
+    /// Loads the list again from the first page, for example after unbanning a user.
+    func reload() {
+        members = []
+        membersListQuery = channel.createBannedUserListQuery {
+            $0.limit = 10
+        }
+        loadNextPage()
     }
     
     func loadNextPage() {
@@ -39,7 +48,8 @@ class BannedMembersListUseCase {
               membersListQuery.hasNext else { return }
         
         membersListQuery.loadNextPage { [weak self] users, error in
-            guard let self = self else { return }
+            // Ignores a page of a query replaced by `reload()` while it was loading.
+            guard let self = self, membersListQuery === self.membersListQuery else { return }
             
             if let error = error {
                 self.delegate?.groupChannelBannedMembersListUseCase(

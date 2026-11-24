@@ -19,6 +19,8 @@ class GroupChannelBannedMemberListViewController: UITableViewController {
         return useCase
     }()
         
+    private lazy var restrictUserUseCase = RestrictUserUseCase(channel: channel)
+    
     init(channel: GroupChannel) {
         self.channel = channel
         super.init(nibName: nil, bundle: nil)
@@ -61,6 +63,29 @@ extension GroupChannelBannedMemberListViewController {
 // MARK: - UITableViewDelegate
 
 extension GroupChannelBannedMemberListViewController {
+    /// Unbans the user, then loads the list again.
+    override func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
+        let user = useCase.members[indexPath.row]
+        let unbanAction = UIContextualAction(style: .normal, title: "Unban") { [weak self] _, _, completion in
+            self?.restrictUserUseCase.unban(user: user) { result in
+                self?.handle(result, completion: completion)
+            }
+        }
+        return UISwipeActionsConfiguration(actions: [unbanAction])
+    }
+    
+    private func handle(_ result: Result<Void, SBError>, completion: (Bool) -> Void) {
+        switch result {
+        case .success:
+            completion(true)
+            useCase.reload()
+            tableView.reloadData()
+        case .failure(let error):
+            completion(false)
+            presentAlert(error: error)
+        }
+    }
+    
     override func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
         if scrollView.contentOffset.y >= (scrollView.contentSize.height - scrollView.frame.size.height) {
             useCase.loadNextPage()
