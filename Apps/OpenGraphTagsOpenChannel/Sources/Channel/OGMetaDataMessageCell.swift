@@ -18,6 +18,7 @@ class OGMetaDataMessageCell: BasicMessageCell {
         dataLabel.translatesAutoresizingMaskIntoConstraints = false
         dataLabel.font = .systemFont(ofSize: 14)
         dataLabel.numberOfLines = 0
+        dataLabel.accessibilityIdentifier = "ogTitle"
         return dataLabel
     }()
     
@@ -84,10 +85,17 @@ class OGMetaDataMessageCell: BasicMessageCell {
             urlLabel.text = metaData.url
             titleLabel.text = metaData.title
             descriptionLabel.text = metaData.desc
+            // Reused cells must not keep the image of another message.
+            ogImage.kf.cancelDownloadTask()
+            ogImage.image = nil
+            // `secureURL` is the HTTPS address of the image, when the page provides one.
             if let imageData =  metaData.defaultImage,
-                let urlString = imageData.url,
+                let urlString = imageData.secureURL ?? imageData.url,
                let imageURL = URL(string: urlString) {
+                ogImage.isHidden = false
                 ogImage.kf.setImage(with: imageURL, placeholder: CommonModuleAsset.imgDefaultProfileImage1.image)
+            } else {
+                ogImage.isHidden = true
             }
         } else {
             ogStackView.isHidden = true
