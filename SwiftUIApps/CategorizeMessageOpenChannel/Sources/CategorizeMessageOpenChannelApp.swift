@@ -25,7 +25,12 @@ struct CategorizeMessageOpenChannelApp: App {
 }
 
 struct CategorizeMessageSampleView: View {
-    @State private var pinnedMessagesChannel: OpenChannel?
+    struct PinnedMessagesSheet: Identifiable {
+        let channel: OpenChannel
+        var id: String { channel.channelURL }
+    }
+
+    @State private var pinnedMessagesSheet: PinnedMessagesSheet?
 
     var body: some View {
         OpenChannelSampleView(title: "Categorize Message")
@@ -41,25 +46,19 @@ struct CategorizeMessageSampleView: View {
                 }
             }
             .openChannelMenuItems { channel in
-                Button("Pinned Messages", systemImage: "pin") { pinnedMessagesChannel = channel }
+                Button("Pinned Messages", systemImage: "pin") { pinnedMessagesSheet = PinnedMessagesSheet(channel: channel) }
             }
-            .sheet(isPresented: isShowingPinnedMessages) {
-                if let channel = pinnedMessagesChannel {
-                    NavigationStack {
-                        PinnedMessagesView(channel: channel)
-                            .toolbar {
-                                ToolbarItem(placement: .confirmationAction) {
-                                    Button("Done") { pinnedMessagesChannel = nil }
-                                        .accessibilityIdentifier("sheet.done")
-                                }
+            .sheet(item: $pinnedMessagesSheet) { sheet in
+                NavigationStack {
+                    PinnedMessagesView(channel: sheet.channel)
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button("Done") { pinnedMessagesSheet = nil }
+                                    .accessibilityIdentifier("sheet.done")
                             }
-                    }
+                        }
                 }
             }
-    }
-
-    private var isShowingPinnedMessages: Binding<Bool> {
-        Binding(get: { pinnedMessagesChannel != nil }, set: { if $0 == false { pinnedMessagesChannel = nil } })
     }
 }
 
