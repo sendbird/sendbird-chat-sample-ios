@@ -275,7 +275,8 @@ struct ScheduleMessageView: View {
 
 // MARK: - Scheduled message list
 
-/// The pending scheduled messages. Long-press one to edit it, send it now or cancel it.
+/// The server rejects editing, sending now and canceling a message due within the minimum interval
+/// of the application, 5 minutes by default, so the actions are disabled then.
 struct ScheduledMessageListView: View {
     @Environment(ScheduledMessagesModel.self) private var scheduled
     @Environment(\.dismiss) private var dismiss
@@ -295,11 +296,15 @@ struct ScheduledMessageListView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("scheduled.\(message.message)")
                 .contextMenu {
+                    let isChangeable = isChangeable(message)
                     if message is UserMessage {
                         Button("Edit", systemImage: "pencil") { editingMessage = ScheduledMessageItem(message: message) }
+                            .disabled(isChangeable == false)
                     }
                     Button("Send Now", systemImage: "paperplane") { Task { await scheduled.sendNow(message) } }
+                        .disabled(isChangeable == false)
                     Button("Cancel Message", systemImage: "trash", role: .destructive) { Task { await scheduled.cancel(message) } }
+                        .disabled(isChangeable == false)
                 }
             }
             .overlay {
@@ -331,6 +336,11 @@ struct ScheduledMessageListView: View {
                 }
             }
         }
+    }
+
+    private func isChangeable(_ message: BaseMessage) -> Bool {
+        guard let scheduledAt = message.scheduledInfo?.scheduledAt else { return false }
+        return Date(millisecondsSince1970: scheduledAt).timeIntervalSinceNow >= 5 * 60
     }
 }
 
