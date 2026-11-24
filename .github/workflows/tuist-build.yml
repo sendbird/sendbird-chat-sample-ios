@@ -6,17 +6,37 @@ on:
   pull_request:
     branches: [ main ]
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Build
-    runs-on: macos-latest
+    # The SwiftUI samples target iOS 26 and Kingfisher needs the Swift 6.2 toolchain, so build with Xcode 26.
+    runs-on: macos-26
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
-      - uses: actions/checkout@v1
-      - uses: tuist/tuist-action@0.13.0 # This action has an issue with tuist 3.1.0, so you have to use version 3.0.1: https://github.com/tuist/tuist-action/issues/6
+      - uses: actions/checkout@v7
+
+      - name: Install Tuist
+        # Installs the version pinned in .tuist-version from the Tuist release.
+        run: |
+          TUIST_VERSION=$(cat .tuist-version)
+          curl -sSL -o "$RUNNER_TEMP/tuist.zip" "https://github.com/tuist/tuist/releases/download/${TUIST_VERSION}/tuist.zip"
+          unzip -q "$RUNNER_TEMP/tuist.zip" -d "$RUNNER_TEMP/tuist"
+          echo "$RUNNER_TEMP/tuist" >> "$GITHUB_PATH"
+
+      - name: Cache dependencies
+        uses: actions/cache@v6
         with:
-          command: 'fetch'
-          arguments: ''
-      - uses: tuist/tuist-action@0.13.0 # This action has an issue with tuist 3.1.0, so you have to use version 3.0.1: https://github.com/tuist/tuist-action/issues/6
-        with:
-          command: 'build'
-          arguments: ''
+          path: Tuist/Dependencies
+          key: tuist-dependencies-${{ hashFiles('.tuist-version', 'Tuist/Dependencies.swift') }}
+
+      - name: Fetch dependencies
+        run: tuist fetch
+
+      - name: Build all samples
+        run: tuist build
