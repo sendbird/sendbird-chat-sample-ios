@@ -120,7 +120,6 @@ extension GroupChannelPinnedMessagesViewController: UITableViewDelegate {
 
 extension GroupChannelPinnedMessagesViewController: GroupChannelMessageListUseCaseDelegate {
 
-
     func groupChannelMessageListUseCase(_ useCase: GroupChannelMessageListUseCase, didReceiveError error: SBError) {
         presentAlert(error: error)
     }

@@ -198,7 +198,6 @@ extension GroupChannelViewController: MarkAsReadUseCaseDelegate {
 
 extension GroupChannelViewController: GroupChannelMessageListUseCaseDelegate {
     
-
     func groupChannelMessageListUseCase(_ useCase: GroupChannelMessageListUseCase, didReceiveError error: SBError) {
         presentAlert(error: error)
     }

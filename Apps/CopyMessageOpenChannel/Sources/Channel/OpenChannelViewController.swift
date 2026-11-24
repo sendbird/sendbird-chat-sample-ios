@@ -206,7 +206,6 @@ extension OpenChannelViewController: CopyMessageUseCaseDelegate {
 }
 
 
-
 // MARK: - GroupChannelUseCaseDelegate
 
 extension OpenChannelViewController: OpenChannelMessageListUseCaseDelegate {

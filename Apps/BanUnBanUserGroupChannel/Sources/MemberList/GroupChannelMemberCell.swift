@@ -88,7 +88,6 @@ class GroupChannelMemberCell: BasicChannelMemberCell {
             delegate?.groupChannelMemberCell(cell: self, didUpdateMember: member)
         case .failure(let error):
             delegate?.groupChannelMemberCell(cell: self, didReceiveError: error)
-            
         }
     }
     

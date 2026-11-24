@@ -179,7 +179,6 @@ extension GroupChannelViewController: UITableViewDelegate {
 
 extension GroupChannelViewController: LocalCachingMessageListUseCaseDelegate {
     
-
     func localCachingMessageListUseCase(_ useCase: LocalCachingMessageListUseCase, didReceiveError error: SBError) {
         presentAlert(error: error)
     }

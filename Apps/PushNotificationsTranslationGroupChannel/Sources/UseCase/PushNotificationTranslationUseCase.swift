@@ -28,7 +28,6 @@ class PushNotificationTranslationUseCase {
                     break
                 }
             }
-
             if isUpdatedSuccessfully == true {
                 completion(.success(()))
             }

@@ -22,7 +22,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         window?.backgroundColor = .systemBackground
         window?.rootViewController = createLoginViewController()
         window?.makeKeyAndVisible()
-        
+
         registerForPushNotifications()
         
         return true
@@ -33,7 +33,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
             self?.presentMainViewController()
         })
     }
-    
     private func presentMainViewController() {
         let tabBarController = UITabBarController()
         tabBarController.setViewControllers([

@@ -42,7 +42,6 @@ extension GroupChannelViewController {
                 self?.reacToMessage(message, reaction: "😡")
             }
         )
-
         
         present(alert, animated: true)
     }

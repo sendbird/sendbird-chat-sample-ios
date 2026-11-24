@@ -47,7 +47,6 @@ class CreateGroupChannelViewController: UIViewController {
         return control
     }()
     
-
     init(users: [User], didCreateChannel: DidCreateChannelHandler? = nil) {
         self.users = users
         self.didCreateChannel = didCreateChannel

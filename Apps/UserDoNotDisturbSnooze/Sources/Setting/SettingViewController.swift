@@ -80,8 +80,6 @@ public final class SettingViewController: UIViewController {
         return stackView
     }()
     
-    
-    
     private lazy var logoutButton: UIButton = {
         let logoutButton = UIButton(frame: .zero)
         logoutButton.addTarget(self, action: #selector(didTouchLogoutButton(_:)), for: .touchUpInside)

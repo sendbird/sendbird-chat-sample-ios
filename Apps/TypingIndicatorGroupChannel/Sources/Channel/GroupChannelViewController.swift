@@ -207,7 +207,6 @@ extension GroupChannelViewController: UITableViewDataSource {
 }
 
 // MARK: - UITableViewDelegate
-
 extension GroupChannelViewController: UITableViewDelegate {
     
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
@@ -261,7 +260,6 @@ extension GroupChannelViewController: GroupChannelMessageListUseCaseDelegate {
     }
     
 }
-
 // MARK: - GroupChannelTypingIndicatorUseCaseDelegate
 
 extension GroupChannelViewController: GroupChannelTypingIndicatorUseCaseDelegate {
@@ -289,7 +287,6 @@ extension GroupChannelViewController: MessageInputViewDelegate {
     func messageInputView(_ messageInputView: MessageInputView, didTouchSendFileMessageButton sender: UIButton) {
         presentAttachFileAlert()
     }
-    
     func messageInputView(_ messageInputView: MessageInputView, didStartTyping sender: UITextField) {
         typingIndicatorUseCase.startTyping()
     }
@@ -298,7 +295,6 @@ extension GroupChannelViewController: MessageInputViewDelegate {
         typingIndicatorUseCase.endTyping()
     }
 }
-
 // MARK: - KeyboardObserverDelegate
 
 extension GroupChannelViewController: KeyboardObserverDelegate {

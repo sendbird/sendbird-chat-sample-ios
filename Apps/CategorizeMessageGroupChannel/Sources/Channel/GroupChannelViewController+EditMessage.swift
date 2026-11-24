@@ -53,6 +53,7 @@ extension GroupChannelViewController {
         alert.addAction(
             UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
                 self?.deleteMessage(message)
+
             }
         )
 

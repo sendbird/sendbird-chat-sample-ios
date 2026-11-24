@@ -36,7 +36,6 @@ extension GroupChannelViewController: TrackAndCancelFileUploadUseCaseDelegate {
             self.progressView.frame = rect
             self.alertView.view.addSubview(self.progressView)
         })
-
     }
     
     func trackAndCancelFileUploadUseCase(_ usecase: TrackAndCancelFileUploadUseCase, didSuccessUploadMessage message: FileMessage) {
@@ -50,3 +49,4 @@ extension GroupChannelViewController: TrackAndCancelFileUploadUseCaseDelegate {
         progressView.progress = progress
     }
 }
+

@@ -203,7 +203,6 @@ extension GroupChannelViewController: UITableViewDelegate {
     }
     
 }
-
 // MARK: - GroupChannelMessageListUseCaseDelegate
 
 extension GroupChannelViewController: GroupChannelMessageListUseCaseDelegate {
