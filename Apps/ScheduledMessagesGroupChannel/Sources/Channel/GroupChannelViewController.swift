@@ -34,7 +34,6 @@ class GroupChannelViewController: UIViewController {
         return messageInputView
     }()
     
-    private weak var messageInputBottomConstraint: NSLayoutConstraint?
     
     var targetMessageForScrolling: BaseMessage?
     
@@ -63,12 +62,6 @@ class GroupChannelViewController: UIViewController {
         return imagePickerRouter
     }()
     
-    private lazy var keyboardObserver: KeyboardObserver = {
-        let keyboardObserver = KeyboardObserver()
-        keyboardObserver.delegate = self
-        return keyboardObserver
-    }()
-    
     init(channel: GroupChannel, timestampStorage: TimestampStorage) {
         self.channel = channel
         self.timestampStorage = timestampStorage
@@ -94,15 +87,14 @@ class GroupChannelViewController: UIViewController {
         
         view.addSubview(messageInputView)
         messageInputView.translatesAutoresizingMaskIntoConstraints = false
-        messageInputBottomConstraint = messageInputView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
         NSLayoutConstraint.activate([
             messageInputView.topAnchor.constraint(equalTo: tableView.bottomAnchor),
             messageInputView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             messageInputView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            messageInputView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
-            messageInputView.heightAnchor.constraint(equalToConstant: 50),
-            messageInputBottomConstraint
-        ].compactMap { $0 })
+            // The keyboard layout guide moves the input above the keyboard.
+            messageInputView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
+            messageInputView.heightAnchor.constraint(equalToConstant: 50)
+        ])
         
         setupNavigation()
         
@@ -112,7 +104,6 @@ class GroupChannelViewController: UIViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         
-        keyboardObserver.add()
     }
     
     override func viewDidAppear(_ animated: Bool) {
@@ -124,7 +115,6 @@ class GroupChannelViewController: UIViewController {
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         
-        keyboardObserver.remove()
     }
     
     private func setupNavigation() {
@@ -257,27 +247,4 @@ extension GroupChannelViewController: ScheduledMessageInputViewDelegate {
             self?.presentAttachFileAlert()
         }
     }
-}
-
-// MARK: - KeyboardObserverDelegate
-
-extension GroupChannelViewController: KeyboardObserverDelegate {
-    
-    func keyboardObserver(_ keyboardObserver: KeyboardObserver, willShowKeyboardWith keyboardInfo: KeyboardInfo) {
-        let keyboardHeight = keyboardInfo.height - view.safeAreaInsets.bottom
-        messageInputBottomConstraint?.constant = -keyboardHeight
-        
-        keyboardInfo.animate { [weak self] in
-            self?.view.layoutIfNeeded()
-        }
-    }
-    
-    func keyboardObserver(_ keyboardObserver: KeyboardObserver, willHideKeyboardWith keyboardInfo: KeyboardInfo) {
-        messageInputBottomConstraint?.constant = keyboardInfo.height
-        
-        keyboardInfo.animate { [weak self] in
-            self?.view.layoutIfNeeded()
-        }
-    }
-    
 }
