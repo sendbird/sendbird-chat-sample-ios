@@ -21,11 +21,14 @@ extension GroupChannelViewController {
     private func presentEditUserMessageAlert(for message: UserMessage) {
         let alert = UIAlertController(title: "Choose action for message", message: message.message, preferredStyle: .actionSheet)
         
-        alert.addAction(
-            UIAlertAction(title: "Reply", style: .default) { [weak self] _ in
-                self?.presentReplyUserMessageAlert(for: message)
-            }
-        )
+        // Only sent messages have a message ID to reply to. Without it, the reply would be sent as a new message.
+        if message.sendingStatus == .succeeded {
+            alert.addAction(
+                UIAlertAction(title: "Reply", style: .default) { [weak self] _ in
+                    self?.presentReplyUserMessageAlert(for: message)
+                }
+            )
+        }
         
         alert.addAction(
             UIAlertAction(title: "Cancel", style: .cancel)
