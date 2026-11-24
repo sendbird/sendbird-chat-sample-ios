@@ -66,10 +66,11 @@ struct CategorizedChannelListView: View {
             if let channels {
                 ForEach(channels.items, id: \.channelURL) { channel in
                     NavigationLink(value: channel) {
-                        CategorizedChannelRow(channel: channel, revision: channels.revision)
+                        CategorizedChannelRow(channel: channel)
                     }
                     .accessibilityIdentifier("openChannel.\(channel.displayName)")
                 }
+                .environment(\.channelRevision, channels.revision)
             }
             if channels?.hasNext ?? true {
                 ProgressView()
@@ -114,10 +115,9 @@ extension PageSource where Item == OpenChannel {
     }
 }
 
-/// `revision` redraws the row when the SDK updates the channel in place, without recreating the row.
 struct CategorizedChannelRow: View {
     let channel: OpenChannel
-    let revision: Int
+    @Environment(\.channelRevision) private var revision
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {

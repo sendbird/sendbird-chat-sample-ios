@@ -41,6 +41,7 @@ enum ExtraData {
 /// `channel(_:didUpdate:)`, which `OpenChannelModel` applies to the message list.
 struct ExtraDataMenuItems: View {
     let message: BaseMessage
+    @Environment(\.messageRevision) private var revision
     @Environment(OpenChannelModel.self) private var model
 
     var body: some View {
@@ -80,6 +81,7 @@ struct ExtraDataMenuItems: View {
 
 struct ExtraDataView: View {
     let message: BaseMessage
+    @Environment(\.messageRevision) private var revision
 
     var body: some View {
         if let metaArrays = message.metaArrays, metaArrays.isEmpty == false {

@@ -41,6 +41,7 @@ struct ReportMessageUserOpenChannelApp: App {
 
 struct ReportMessageMenuItems: View {
     let message: BaseMessage
+    @Environment(\.messageRevision) private var revision
     @Environment(OpenChannelModel.self) private var model
     @Environment(ReportingModel.self) private var reporting
 

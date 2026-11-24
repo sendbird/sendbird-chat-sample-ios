@@ -11,6 +11,7 @@ import SwiftUICommonModule
 
 struct PollMessageContent: View {
     let message: BaseMessage
+    @Environment(\.messageRevision) private var revision
 
     var body: some View {
         if let userMessage = message as? UserMessage, let poll = userMessage.poll {
@@ -24,6 +25,7 @@ struct PollMessageContent: View {
 struct PollView: View {
     let message: UserMessage
     let poll: Poll
+    @Environment(\.messageRevision) private var revision
     @Environment(GroupChannelModel.self) private var model
     @State private var isAddingOption = false
 
@@ -107,6 +109,7 @@ struct PollOptionRow: View {
     let isVoted: Bool
     let voterCount: Int64
     let onTap: () -> Void
+    @Environment(\.messageRevision) private var revision
 
     var body: some View {
         Button(action: onTap) {

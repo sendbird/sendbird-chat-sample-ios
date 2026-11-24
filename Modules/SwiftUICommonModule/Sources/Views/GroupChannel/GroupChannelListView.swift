@@ -22,7 +22,6 @@ public struct GroupChannelListView: View {
             ForEach(model.channels, id: \.channelURL) { channel in
                 NavigationLink(value: channel) {
                     GroupChannelRow(channel: channel, accessory: rowAccessory)
-                        .id(model.revision)
                 }
                 .swipeActions {
                     Button("Leave", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
@@ -41,6 +40,7 @@ public struct GroupChannelListView: View {
             }
         }
         .listStyle(.plain)
+        .environment(\.channelRevision, model.revision)
         .overlay {
             if model.channels.isEmpty, model.isLoading == false {
                 EmptyStateView("No Channels", systemImage: "bubble.left.and.bubble.right", description: "Create a channel with the + button.")
@@ -68,6 +68,7 @@ public struct GroupChannelListView: View {
 public struct GroupChannelRow: View {
     let channel: GroupChannel
     let accessory: ChannelViewBuilder<GroupChannel>?
+    @Environment(\.channelRevision) private var revision
 
     public init(channel: GroupChannel, accessory: ChannelViewBuilder<GroupChannel>? = nil) {
         self.channel = channel

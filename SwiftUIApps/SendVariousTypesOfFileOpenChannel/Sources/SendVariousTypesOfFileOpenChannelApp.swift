@@ -82,6 +82,7 @@ struct VariousFilesInput: View {
 
 struct FileInfoView: View {
     let message: FileMessage
+    @Environment(\.messageRevision) private var revision
 
     var body: some View {
         Label("\(message.type) · \(Int64(message.size).formatted(.byteCount(style: .file)))", systemImage: symbol)

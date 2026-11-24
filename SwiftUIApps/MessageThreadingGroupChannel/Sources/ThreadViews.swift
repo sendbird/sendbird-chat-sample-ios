@@ -38,6 +38,7 @@ final class ThreadRouter {
 
 struct ThreadSummaryButton: View {
     let message: BaseMessage
+    @Environment(\.messageRevision) private var revision
     @Environment(ThreadRouter.self) private var router: ThreadRouter?
 
     var body: some View {
@@ -67,6 +68,7 @@ struct ThreadSummaryButton: View {
 
 struct ReplyInThreadMenuItem: View {
     let message: BaseMessage
+    @Environment(\.messageRevision) private var revision
     @Environment(ThreadRouter.self) private var router: ThreadRouter?
 
     var body: some View {
@@ -87,7 +89,7 @@ final class ThreadModel {
     let channel: GroupChannel
     private(set) var parent: BaseMessage
     private(set) var replies: [BaseMessage] = []
-    /// Increases on every change. The SDK updates messages in place, so the rows read it to redraw.
+    /// Increases on every change. The rows receive it as `messageRevision`.
     private(set) var revision = 0
     var error: Error?
 
@@ -223,7 +225,6 @@ struct ThreadView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 8) {
                 MessageRow(message: model.parent)
-                    .id(model.revision)
                 Text(replyCountText)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -232,9 +233,9 @@ struct ThreadView: View {
                 Divider()
                 ForEach(model.replies, id: \.listID) { reply in
                     MessageRow(message: reply)
-                        .id("\(reply.listID)-\(model.revision)")
                 }
             }
+            .environment(\.messageRevision, model.revision)
             .padding()
         }
         .defaultScrollAnchor(.bottom)

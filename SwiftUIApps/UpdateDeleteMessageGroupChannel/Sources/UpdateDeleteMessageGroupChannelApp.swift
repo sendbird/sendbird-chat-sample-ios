@@ -77,6 +77,7 @@ final class MessageModeration {
 
 struct OperatorMessageMenuItems: View {
     let message: BaseMessage
+    @Environment(\.messageRevision) private var revision
     @Environment(GroupChannelModel.self) private var model
     @Environment(MessageModeration.self) private var moderation
 

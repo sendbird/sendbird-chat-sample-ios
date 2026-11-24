@@ -70,6 +70,7 @@ extension BaseMessage {
 
 struct PinMenuItems: View {
     let message: BaseMessage
+    @Environment(\.messageRevision) private var revision
     @Environment(OpenChannelModel.self) private var model
 
     var body: some View {

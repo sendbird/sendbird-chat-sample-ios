@@ -64,6 +64,7 @@ struct UpdateMessageSampleView: View {
 struct UpdateMenuItem: View {
     let message: BaseMessage
     let onUpdate: ((message: UserMessage, model: OpenChannelModel)) -> Void
+    @Environment(\.messageRevision) private var revision
     @Environment(OpenChannelModel.self) private var model
 
     var body: some View {

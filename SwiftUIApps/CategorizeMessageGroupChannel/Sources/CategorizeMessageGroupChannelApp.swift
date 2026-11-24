@@ -135,6 +135,7 @@ struct CategorizedMessageInput: View {
 
 struct CategoryMenuItems: View {
     let message: BaseMessage
+    @Environment(\.messageRevision) private var revision
     @Environment(GroupChannelModel.self) private var model
 
     var body: some View {

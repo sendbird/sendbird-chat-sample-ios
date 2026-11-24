@@ -47,6 +47,7 @@ struct MarkAsReadGroupChannelApp: App {
 
 struct UnreadCountLabel: View {
     let channel: GroupChannel
+    @Environment(\.channelRevision) private var revision
 
     var body: some View {
         if channel.unreadMessageCount > 0 {

@@ -89,6 +89,7 @@ final class ReplyCounts {
 struct ReplyInThreadMenuItem: View {
     let message: BaseMessage
     let onOpen: (OpenThread) -> Void
+    @Environment(\.messageRevision) private var revision
     @Environment(OpenChannelModel.self) private var model
 
     var body: some View {
@@ -103,6 +104,7 @@ struct ReplyInThreadMenuItem: View {
 struct ThreadSummaryView: View {
     let message: BaseMessage
     let onOpen: (OpenThread) -> Void
+    @Environment(\.messageRevision) private var revision
     @Environment(OpenChannelModel.self) private var model
     @Environment(ReplyCounts.self) private var replyCounts
 

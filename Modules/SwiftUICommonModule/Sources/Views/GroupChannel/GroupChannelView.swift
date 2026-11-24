@@ -224,7 +224,6 @@ public struct MemberListView<Accessory: View>: View {
                     Spacer()
                     accessory(member)
                 }
-                .id(members.revision)
                 .accessibilityIdentifier("member.\(member.userId)")
             }
             if members.hasNext {

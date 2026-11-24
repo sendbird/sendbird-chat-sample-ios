@@ -46,6 +46,7 @@ struct CopyMessageSampleView: View {
 struct CopyMenuItem: View {
     let message: BaseMessage
     let onCopy: (CopyRequest) -> Void
+    @Environment(\.messageRevision) private var revision
     @Environment(OpenChannelModel.self) private var model
 
     var body: some View {

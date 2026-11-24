@@ -19,7 +19,7 @@ public struct MessageListView<Row: View>: View {
 
     /// - Parameters:
     ///   - messages: The messages, oldest first.
-    ///   - revision: The `revision` of the model. Rows redraw when it changes, because the SDK updates messages in place.
+    ///   - revision: The `revision` of the model. The rows receive it as `messageRevision`.
     public init(
         messages: [BaseMessage],
         revision: Int,
@@ -44,12 +44,10 @@ public struct MessageListView<Row: View>: View {
                             .task { await loadPrevious() }
                     }
                     ForEach(messages, id: \.listID) { message in
-                        VStack {
-                            row(message).id(revision)
-                        }
-                        .id(message.listID)
+                        row(message).id(message.listID)
                     }
                 }
+                .environment(\.messageRevision, revision)
                 .padding(.horizontal)
                 .padding(.vertical, 8)
             }
@@ -70,6 +68,7 @@ public struct MessageRow: View {
     let message: BaseMessage
     @Environment(\.messageContent) private var customContent
     @Environment(\.messageAccessory) private var accessory
+    @Environment(\.messageRevision) private var revision
 
     public init(message: BaseMessage) {
         self.message = message
@@ -114,6 +113,7 @@ public struct MessageRow: View {
 
 public struct MessageBubble: View {
     let message: BaseMessage
+    @Environment(\.messageRevision) private var revision
 
     public init(message: BaseMessage) {
         self.message = message
@@ -138,6 +138,7 @@ public struct MessageBubble: View {
 
 struct FileMessageContent: View {
     let message: FileMessage
+    @Environment(\.messageRevision) private var revision
 
     init(message: FileMessage) {
         self.message = message
@@ -164,6 +165,7 @@ struct FileMessageContent: View {
 
 struct MessageStatusView: View {
     let message: BaseMessage
+    @Environment(\.messageRevision) private var revision
 
     init(message: BaseMessage) {
         self.message = message
@@ -281,6 +283,7 @@ struct DefaultMessageMenuItems: View {
     let onEdit: (UserMessage) -> Void
     let onResend: (BaseMessage) -> Void
     let onDelete: (BaseMessage) -> Void
+    @Environment(\.messageRevision) private var revision
 
     init(
         message: BaseMessage,

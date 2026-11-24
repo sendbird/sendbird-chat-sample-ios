@@ -73,6 +73,7 @@ struct StructuredDataMessageInput: View {
 
 struct StructuredDataView: View {
     let message: BaseMessage
+    @Environment(\.messageRevision) private var revision
 
     var body: some View {
         if let style = MessageStyle(message: message) {

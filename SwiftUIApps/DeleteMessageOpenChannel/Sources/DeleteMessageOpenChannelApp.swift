@@ -60,6 +60,7 @@ struct DeleteMessageSampleView: View {
 struct DeleteForEveryoneMenuItem: View {
     let message: BaseMessage
     let onDelete: ((message: BaseMessage, model: OpenChannelModel)) -> Void
+    @Environment(\.messageRevision) private var revision
     @Environment(OpenChannelModel.self) private var model
 
     var body: some View {

@@ -32,6 +32,13 @@ extension EnvironmentValues {
     @Entry var settingsSections: SectionBuilder?
     @Entry var willDisconnect: (@MainActor () async -> Void)?
     @Entry public var openGroupChannel: (@MainActor (GroupChannel) -> Void)?
+
+    /// The `revision` of the model behind the message list. The SDK updates messages and channels in place, so a view
+    /// that keeps one doesn't redraw by itself. Declare this with `@Environment` in a view that shows a message to redraw it
+    /// on changes. Unlike `.id(_:)`, this keeps the view's state, such as loaded images and open menus.
+    @Entry public var messageRevision = 0
+    /// The `revision` of the model behind the channel list. Declare it in a view that shows a channel of the list, like `messageRevision`.
+    @Entry public var channelRevision = 0
 }
 
 public extension View {

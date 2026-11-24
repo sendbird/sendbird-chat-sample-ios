@@ -94,7 +94,9 @@ struct HiddenChannelListView: View {
     var body: some View {
         List {
             ForEach(model.channels, id: \.channelURL) { channel in
-                HiddenChannelRow(channel: channel, revision: model.revision)
+                GroupChannelRow(channel: channel) { channel in
+                    AnyView(HiddenStateLabel(channel: channel))
+                }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("hiddenChannel.\(channel.title)")
                 .swipeActions {
@@ -118,6 +120,7 @@ struct HiddenChannelListView: View {
             }
         }
         .listStyle(.plain)
+        .environment(\.channelRevision, model.revision)
         .overlay {
             if model.channels.isEmpty, model.isLoading == false {
                 EmptyStateView("No Hidden Channels", systemImage: "archivebox")
@@ -132,20 +135,9 @@ struct HiddenChannelListView: View {
     }
 }
 
-/// `revision` redraws the row when the SDK updates the channel in place, without recreating the row.
-struct HiddenChannelRow: View {
-    let channel: GroupChannel
-    let revision: Int
-
-    var body: some View {
-        GroupChannelRow(channel: channel) { channel in
-            AnyView(HiddenStateLabel(channel: channel))
-        }
-    }
-}
-
 struct HiddenStateLabel: View {
     let channel: GroupChannel
+    @Environment(\.channelRevision) private var revision
 
     var body: some View {
         // `hiddenPreventAutoUnhide` is an archived channel, `hiddenAllowAutoUnhide` a hidden one.

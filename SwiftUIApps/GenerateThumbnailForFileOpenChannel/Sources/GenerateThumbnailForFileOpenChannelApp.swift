@@ -54,6 +54,7 @@ struct ThumbnailMessageInput: View {
 
 struct ThumbnailsView: View {
     let message: FileMessage
+    @Environment(\.messageRevision) private var revision
 
     var body: some View {
         if let thumbnails = message.thumbnails, thumbnails.isEmpty == false {

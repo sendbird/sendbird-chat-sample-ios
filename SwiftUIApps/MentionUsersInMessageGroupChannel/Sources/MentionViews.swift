@@ -130,6 +130,7 @@ struct MentionSuggestionList: View {
 
 struct MentionMessageBubble: View {
     let message: BaseMessage
+    @Environment(\.messageRevision) private var revision
 
     var body: some View {
         if message is UserMessage, message.mentionedUsers.isEmpty == false {
@@ -166,6 +167,7 @@ struct MentionMessageBubble: View {
 
 struct MentionedUsersLabel: View {
     let message: BaseMessage
+    @Environment(\.messageRevision) private var revision
 
     var body: some View {
         if message.mentionedUsers.isEmpty == false {
@@ -186,6 +188,7 @@ struct MentionedUsersLabel: View {
 
 struct UnreadMentionCountBadge: View {
     let channel: GroupChannel
+    @Environment(\.channelRevision) private var revision
 
     var body: some View {
         if channel.unreadMentionCount > 0 {

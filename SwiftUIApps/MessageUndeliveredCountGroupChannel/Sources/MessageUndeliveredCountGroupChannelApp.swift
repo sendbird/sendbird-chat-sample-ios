@@ -33,6 +33,7 @@ struct MessageUndeliveredCountGroupChannelApp: App {
 /// redraw the rows. Supergroup channels don't track delivery.
 struct DeliveryStatusLabel: View {
     let message: BaseMessage
+    @Environment(\.messageRevision) private var revision
     @Environment(GroupChannelModel.self) private var model
 
     var body: some View {

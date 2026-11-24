@@ -110,6 +110,7 @@ struct MentionPickerView: View {
 
 struct MentionsView: View {
     let message: BaseMessage
+    @Environment(\.messageRevision) private var revision
 
     private var mentionsCurrentUser: Bool {
         message.mentionedUsers.contains { $0.userId == SendbirdChat.getCurrentUser()?.userId }

@@ -142,6 +142,7 @@ struct PinnedMessageBanner: View {
 
 struct PinMenuItem: View {
     let message: BaseMessage
+    @Environment(\.messageRevision) private var revision
     @Environment(PinnedMessagesModel.self) private var pins
 
     var body: some View {
@@ -157,6 +158,7 @@ struct PinMenuItem: View {
 
 struct PinnedLabel: View {
     let message: BaseMessage
+    @Environment(\.messageRevision) private var revision
     @Environment(PinnedMessagesModel.self) private var pins
 
     var body: some View {

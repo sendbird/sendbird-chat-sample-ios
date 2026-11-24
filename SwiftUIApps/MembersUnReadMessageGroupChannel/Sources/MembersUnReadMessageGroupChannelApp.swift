@@ -38,6 +38,7 @@ struct MembersUnReadMessageGroupChannelApp: App {
 struct UnreadMembersButton: View {
     let message: BaseMessage
     let showMembers: (ChannelMessage) -> Void
+    @Environment(\.messageRevision) private var revision
     @Environment(GroupChannelModel.self) private var model
 
     var body: some View {

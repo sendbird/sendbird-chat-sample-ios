@@ -32,7 +32,6 @@ struct OpenChannelListView: View {
                         }
                     }
                 }
-                .id(channels.revision)
                 .accessibilityIdentifier("openChannel.\(channel.displayName)")
             }
             if channels.hasNext {
@@ -268,7 +267,6 @@ public struct ParticipantListView<Accessory: View>: View {
                     Spacer()
                     accessory(user)
                 }
-                .id(participants.revision)
                 .accessibilityIdentifier("participant.\(user.userId)")
             }
             if participants.hasNext {
