@@ -20,7 +20,7 @@ extension OpenChannelViewController: ImagePickerRouterDelegate {
         )
 
         actionSheet.addAction(
-            UIAlertAction(title: "Upload PDF", style: .destructive) { [weak self] _ in
+            UIAlertAction(title: "Upload PDF", style: .default) { [weak self] _ in
                 self?.sendPDFFile()
             }
         )

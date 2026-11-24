@@ -212,7 +212,6 @@ extension OpenChannelViewController: OpenChannelMessageListUseCaseDelegate {
         
         let focusMessageIndexPath = IndexPath(row: messageIndex, section: 0)
         
-        tableView.scrollToRow(at: focusMessageIndexPath, at: .bottom, animated: false)
         let scrollPosition: UITableView.ScrollPosition = (messageIndex == messageListUseCase.messages.count - 1) ? .bottom : .top
         tableView.scrollToRow(at: focusMessageIndexPath, at: scrollPosition, animated: false)
     }
