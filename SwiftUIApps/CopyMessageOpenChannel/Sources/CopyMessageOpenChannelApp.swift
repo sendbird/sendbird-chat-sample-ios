@@ -23,7 +23,8 @@ struct CopyMessageOpenChannelApp: App {
     }
 }
 
-struct CopyRequest {
+struct CopyRequest: Identifiable {
+    let id = UUID()
     let message: BaseMessage
     let sourceChannel: BaseChannel
 }
@@ -36,10 +37,8 @@ struct CopyMessageSampleView: View {
             .messageMenuItems { message in
                 CopyMenuItem(message: message) { copyRequest = $0 }
             }
-            .sheet(isPresented: Binding(get: { copyRequest != nil }, set: { if $0 == false { copyRequest = nil } })) {
-                if let copyRequest {
-                    CopyMessageView(request: copyRequest)
-                }
+            .sheet(item: $copyRequest) { request in
+                CopyMessageView(request: request)
             }
     }
 }
@@ -63,7 +62,9 @@ struct CopyMessageView: View {
     let request: CopyRequest
     @Environment(\.dismiss) private var dismiss
     @State private var searchText = ""
-    @State private var channels = PagedListModel<OpenChannel> { .openChannels() }
+    /// Created in `.task(id:)`: an initial model would load the first page from the progress row, then again when the task replaces it.
+    @State private var channels: PagedListModel<OpenChannel>?
+    @State private var isCopying = false
     @State private var copiedTo: OpenChannel?
     @State private var error: Error?
 
@@ -72,7 +73,7 @@ struct CopyMessageView: View {
             List {
                 // The SDK doesn't report the user's own new messages back to the device that sent them,
                 // so a copy into the current channel would not show up there: the picker leaves it out.
-                ForEach(channels.items.filter { $0.channelURL != request.sourceChannel.channelURL }, id: \.channelURL) { channel in
+                ForEach((channels?.items ?? []).filter { $0.channelURL != request.sourceChannel.channelURL }, id: \.channelURL) { channel in
                     Button {
                         Task { await copy(to: channel) }
                     } label: {
@@ -81,12 +82,13 @@ struct CopyMessageView: View {
                             Text(channel.displayName)
                         }
                     }
+                    .disabled(isCopying)
                     .accessibilityIdentifier("copyTarget.\(channel.displayName)")
                 }
-                if channels.hasNext {
+                if channels?.hasNext ?? true {
                     ProgressView()
                         .frame(maxWidth: .infinity)
-                        .task { await channels.loadNextPage() }
+                        .task { await channels?.loadNextPage() }
                 }
             }
             .listStyle(.plain)
@@ -97,8 +99,9 @@ struct CopyMessageView: View {
                 if searchText.isEmpty == false { try? await Task.sleep(for: .milliseconds(300)) }
                 guard Task.isCancelled == false else { return }
                 let name = searchText
-                channels = PagedListModel { .openChannels(named: name) }
-                await channels.reload()
+                let model = PagedListModel<OpenChannel> { .openChannels(named: name) }
+                channels = model
+                await model.reload()
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -117,6 +120,9 @@ struct CopyMessageView: View {
     /// A copy is a new message in the target, and only participants can send to an open channel,
     /// so the user enters the target for the copy, then exits it.
     private func copy(to target: OpenChannel) async {
+        guard isCopying == false else { return }
+        isCopying = true
+        defer { isCopying = false }
         do {
             try await target.enter()
             if let userMessage = request.message as? UserMessage {
