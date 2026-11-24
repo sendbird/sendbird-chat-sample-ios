@@ -11,6 +11,9 @@ import SendbirdChatSDK
 extension OpenChannelViewController {
     
     func presentEditMessageAlert(for message: BaseMessage) {
+        // Admin messages have no sender to report.
+        guard message is AdminMessage == false else { return }
+        
         guard message.sender?.userId == SendbirdChat.getCurrentUser()?.userId else {
             presentReportingMessageAlert(for: message)
             return
@@ -69,21 +72,6 @@ extension OpenChannelViewController {
         alert.addAction(
             UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
                 self?.deleteMessage(message)
-            }
-        )
-        
-        alert.addAction(
-            UIAlertAction(title: "Report this message", style: .destructive) { [weak self] _ in
-                self?.reportMessage(message)
-            }
-        )
-        
-        let user = message.sender
-        let reportUserString = String(format: "Report %@", user?.userId ?? "User")
-        alert.addAction(
-            UIAlertAction(title: reportUserString, style: .destructive) { [weak self] _ in
-                guard let user = user else { return }
-                self?.reportUser(user)
             }
         )
         
