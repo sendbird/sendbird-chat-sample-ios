@@ -41,6 +41,8 @@ open class GroupChannelMessageListUseCase: NSObject {
     
     deinit {
         messageCollection?.dispose()
+        // The leave event can arrive after this screen closed, and a disposed collection no longer reports it.
+        GroupChannelSettingUseCase.didHandleLeave(of: channel.channelURL)
     }
     
     open func loadInitialMessages() {
@@ -66,7 +68,17 @@ open class GroupChannelMessageListUseCase: NSObject {
         }
         
         guard let messages = messages else { return }
-        self.messages = messages
+        // The handlers return only sent messages. The collection keeps the unsent ones apart:
+        // failed messages, and pending messages that wait for auto resend.
+        let unsentMessages = ((messageCollection?.failedMessages ?? []) + (messageCollection?.pendingMessages ?? []))
+            .filter(includesUnsentMessage)
+        self.messages = (messages + unsentMessages).sorted { $0.createdAt < $1.createdAt }
+    }
+    
+    /// The collection keeps every unsent message of the channel, without the filters of its `MessageListParams`.
+    /// Override it to show only the unsent messages that match those filters.
+    open func includesUnsentMessage(_ message: BaseMessage) -> Bool {
+        true
     }
         
     open func loadPreviousMessages() {
@@ -152,13 +164,16 @@ open class GroupChannelMessageListUseCase: NSObject {
     }
                 
     private func replaceMessages(_ newMessages: [BaseMessage]) {
+        var updatedMessages = messages
         newMessages.forEach { newMessage in
-            if let index = messages.firstIndex(where: { isSameMessage($0, newMessage) }) {
-                messages[index] = newMessage
+            if let index = updatedMessages.firstIndex(where: { isSameMessage($0, newMessage) }) {
+                updatedMessages[index] = newMessage
             } else {
-                messages.append(newMessage)
+                let index = updatedMessages.firstIndex { $0.createdAt > newMessage.createdAt } ?? updatedMessages.endIndex
+                updatedMessages.insert(newMessage, at: index)
             }
         }
+        messages = updatedMessages
     }
     
     private func removeMessages(_ removedMessages: [BaseMessage]) {

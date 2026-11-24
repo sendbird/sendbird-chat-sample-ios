@@ -32,6 +32,10 @@ class GroupChannelPinnedMessageListUseCase: GroupChannelMessageListUseCase {
         return collection
     }
 
+    override func includesUnsentMessage(_ message: BaseMessage) -> Bool {
+        message.customType == "Pinned"
+    }
+
     override func messageCollection(_ collection: MessageCollection, context: MessageContext, channel: GroupChannel, addedMessages: [BaseMessage]) {
         // A message categorized later can be older than the loaded ones, so keep the list in chronological order.
         messages = (messages + addedMessages).sorted { $0.createdAt < $1.createdAt }

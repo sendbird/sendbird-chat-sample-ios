@@ -43,6 +43,8 @@ class LocalCachingMessageListUseCase: NSObject {
     
     deinit {
         messageCollection?.dispose()
+        // The leave event can arrive after this screen closes, and the disposed collection no longer receives it.
+        GroupChannelSettingUseCase.didHandleLeave(of: channel.channelURL)
     }
     
     open func loadInitialMessages() {
@@ -169,7 +171,7 @@ class LocalCachingMessageListUseCase: NSObject {
         if lhs.messageId != 0, lhs.messageId == rhs.messageId {
             return true
         }
-        return rhs.requestId.isEmpty == false && lhs.requestId == rhs.requestId
+        return lhs.requestId.isEmpty == false && lhs.requestId == rhs.requestId
     }
     
     private func notifyChangeMessages() {
