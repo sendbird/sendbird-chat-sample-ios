@@ -239,6 +239,8 @@ extension GroupChannelViewController: MessageInputViewDelegate {
 
 extension GroupChannelViewController: iOSTrueUseCaseDelegate {
     func userConnection(_ useCase: iOSTrueUseCase, didUpdateUserStatus isOnline: Bool) {
+        // Shows the connection status of the current user above the channel name.
+        navigationItem.prompt = isOnline ? "You are online" : "You are offline"
         if !isOnline {
             presentAlert(title: "User Status", message: "User is Offline. Please check your connection", closeHandler: nil)
         }
