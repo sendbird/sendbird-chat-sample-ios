@@ -31,11 +31,14 @@ extension OpenChannelViewController {
             )
         }
         
-        alert.addAction(
-            UIAlertAction(title: "Update", style: .default) { [weak self] _ in
-                self?.presentUpdateUserMessageAlert(for: message)
-            }
-        )
+        // Only sent messages have a message ID to update.
+        if message.sendingStatus == .succeeded {
+            alert.addAction(
+                UIAlertAction(title: "Update", style: .default) { [weak self] _ in
+                    self?.presentUpdateUserMessageAlert(for: message)
+                }
+            )
+        }
         
         alert.addAction(
             UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
