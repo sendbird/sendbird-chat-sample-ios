@@ -96,14 +96,19 @@ struct DeletionNotice: View {
         .task(id: events.deletionCount) {
             guard events.deletionCount > 0 else { return }
             isVisible = true
-            try? await Task.sleep(for: .seconds(8))
-            isVisible = false
+            do {
+                try await Task.sleep(for: .seconds(8))
+                isVisible = false
+            } catch {
+                // A newer deletion restarted the timer, or the view disappeared: the state stays as it is.
+            }
         }
         .onAppear { events.start(channelURL: channelURL) }
         .onDisappear { events.stop() }
     }
 }
 
+/// The SDK calls delegates on the main queue by default. `setCompletionHandlerDelegateQueue(_:)` with another queue breaks `@MainActor`.
 @MainActor
 @Observable
 final class MessageDeletionEvents: NSObject, @preconcurrency OpenChannelDelegate {
