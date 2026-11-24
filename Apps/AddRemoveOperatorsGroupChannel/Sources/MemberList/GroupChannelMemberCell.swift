@@ -39,6 +39,7 @@ class GroupChannelMemberCell: BasicChannelMemberCell {
         super.prepareForReuse()
         useCase = nil
         member = nil
+        addRemoveOperatorButton.isEnabled = true
     }
     
     public override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
@@ -70,6 +71,8 @@ class GroupChannelMemberCell: BasicChannelMemberCell {
         guard let useCase = useCase, let member = member else {
             return
         }
+        // Prevents a second request while the first one is in flight.
+        addRemoveOperatorButton.isEnabled = false
         if useCase.isOperator(member: member) {
             useCase.removeOperator(users: [member]) { [weak self] result in
                 self?.handle(result: result, member: member)
@@ -83,6 +86,7 @@ class GroupChannelMemberCell: BasicChannelMemberCell {
     }
     
     private func handle(result: Result<Void, SBError>, member: Member) {
+        addRemoveOperatorButton.isEnabled = true
         switch result {
         case .success():
             delegate?.groupChannelMemberCell(cell: self, didUpdateOperators: [member])

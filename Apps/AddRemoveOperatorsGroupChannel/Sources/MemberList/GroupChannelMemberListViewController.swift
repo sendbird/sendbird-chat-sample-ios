@@ -30,9 +30,15 @@ class GroupMemberListViewController: UIViewController {
         return tableView
     }()
     
+    private lazy var delegateIdentifier = "\(Self.self).\(channel.channelURL)"
+    
     init(channel: GroupChannel) {
         self.channel = channel
         super.init(nibName: nil, bundle: nil)
+    }
+    
+    deinit {
+        SendbirdChat.removeChannelDelegate(forIdentifier: delegateIdentifier)
     }
     
     required init?(coder: NSCoder) {
@@ -45,6 +51,15 @@ class GroupMemberListViewController: UIViewController {
         setupNavigation()
         setupTableView()
         useCase.loadNextPage()
+        // The SDK updates the roles when the operator update event arrives, also for changes by other operators.
+        SendbirdChat.addChannelDelegate(self, identifier: delegateIdentifier)
+    }
+    
+    /// Loads the members again with their current roles.
+    private func reloadMembers() {
+        useCase.resetAndLoad()
+        // `resetAndLoad()` empties the members, so the table must not show the old rows.
+        tableView.reloadData()
     }
     
     private func setupNavigation() {
@@ -102,7 +117,7 @@ extension GroupMemberListViewController: UITableViewDelegate {
 
 extension GroupMemberListViewController: GroupChannelMemberCellDelegate {
     func groupChannelMemberCell(cell: GroupChannelMemberCell, didUpdateOperators: [Member]) {
-        useCase.resetAndLoad()
+        reloadMembers()
         presentAlert(title: "Operators", message: "Add/Remove Operators successful", closeHandler: nil)
     }
     
@@ -120,5 +135,14 @@ extension GroupMemberListViewController: GroupChannelMemberListUseCaseDelegate {
     
     func groupChannelMemberListUseCase(_ useCase: GroupChannelMemberListUseCase, didUpdateMembers members: [Member]) {
         tableView.reloadData()
+    }
+}
+
+// MARK: - GroupChannelDelegate
+
+extension GroupMemberListViewController: GroupChannelDelegate {
+    func channelDidUpdateOperators(_ channel: BaseChannel) {
+        guard channel.channelURL == self.channel.channelURL else { return }
+        reloadMembers()
     }
 }
