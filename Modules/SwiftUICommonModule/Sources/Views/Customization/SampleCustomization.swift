@@ -30,6 +30,7 @@ extension EnvironmentValues {
     @Entry var openChannelListToolbarItems: SectionBuilder?
     @Entry var configureGroupChannelCreateParams: (@MainActor (GroupChannelCreateParams) -> Void)?
     @Entry var settingsSections: SectionBuilder?
+    @Entry var willDisconnect: (@MainActor () async -> Void)?
     @Entry public var openGroupChannel: (@MainActor (GroupChannel) -> Void)?
 }
 
@@ -95,5 +96,10 @@ public extension View {
 
     func settingsSections(@ViewBuilder _ sections: @escaping @MainActor () -> some View) -> some View {
         environment(\.settingsSections) { AnyView(sections()) }
+    }
+
+    /// Sets `ChatSession.willDisconnect` of the sample screens.
+    func onWillDisconnect(_ action: @escaping @MainActor () async -> Void) -> some View {
+        environment(\.willDisconnect, action)
     }
 }

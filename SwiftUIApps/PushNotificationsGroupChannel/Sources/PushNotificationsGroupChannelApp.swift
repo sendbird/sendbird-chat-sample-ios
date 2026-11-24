@@ -6,7 +6,8 @@
 //  - register the APNs device token with `SendbirdChat.registerDevicePushTokenForMultiDevicePush(_:completionHandler:)`,
 //  - choose which messages notify the user, for all channels with `SendbirdChat.setPushTriggerOption(_:completionHandler:)`
 //    and per channel with `GroupChannel.setMyPushTriggerOption(_:completionHandler:)`,
-//  - open the channel of a tapped notification from the `sendbird` payload.
+//  - open the channel of a tapped notification from the `sendbird` payload,
+//  - unregister the token with `SendbirdChat.unregisterPushToken(_:completionHandler:)` before disconnecting.
 //
 //  To receive notifications, add your APNs certificate or key in the Sendbird Dashboard
 //  and the Push Notifications capability to the app.
@@ -35,6 +36,9 @@ struct PushNotificationsGroupChannelApp: App {
                     ChannelPushTriggerMenu(channel: channel)
                 }
                 .modifier(OpenTappedNotification(push: appDelegate.push))
+                .onWillDisconnect { [push = appDelegate.push] in
+                    await push.unregisterForLogout()
+                }
         }
     }
 }
@@ -67,6 +71,18 @@ final class PushNotificationState {
                 tokenStatus = status == .pending ? "Registers when the user connects" : "Registered"
                 isRegistered = true
             }
+        }
+    }
+
+    /// Keeps `wantsPush`, so the token is registered again when the next user connects.
+    func unregisterForLogout() async {
+        guard isRegistered else { return }
+        do {
+            try await registration.unregister()
+            isRegistered = false
+            tokenStatus = "Registers when the user connects"
+        } catch {
+            tokenStatus = "Unregistration failed: \(error.localizedDescription)"
         }
     }
 }
@@ -126,12 +142,11 @@ struct OpenTappedNotification: ViewModifier {
         content
             .task(id: push.tappedChannelURL) {
                 guard let channelURL = push.tappedChannelURL else { return }
-                // A tapped notification can launch the app before the user reconnects. Waits for the connection,
-                // because getting a channel needs it.
-                while SendbirdChat.getConnectState() != .open {
-                    try? await Task.sleep(for: .seconds(1))
-                    if Task.isCancelled { return }
-                }
+                // A tapped notification can launch the app before the user reconnects. `getChannel(url:)` returns
+                // a channel from the local cache without the connection, but requests the server for a channel
+                // that isn't cached or is outdated, and that needs the connection.
+                await ConnectionWaiter().waitUntilConnected()
+                if Task.isCancelled { return }
                 do {
                     channel = ChannelSelection(channel: try await GroupChannel.getChannel(url: channelURL))
                 } catch {
@@ -151,6 +166,42 @@ struct OpenTappedNotification: ViewModifier {
                 }
             }
             .errorAlert($error)
+    }
+}
+
+/// Waits with `ConnectionDelegate` instead of polling `SendbirdChat.getConnectState()`.
+@MainActor
+final class ConnectionWaiter: NSObject, @preconcurrency ConnectionDelegate {
+    private let identifier = UUID().uuidString
+    private var continuation: CheckedContinuation<Void, Never>?
+
+    /// Also returns when the task is canceled.
+    func waitUntilConnected() async {
+        guard SendbirdChat.getConnectState() != .open else { return }
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                self.continuation = continuation
+                SendbirdChat.addConnectionDelegate(self, identifier: identifier)
+                // The SDK can connect on its own queue before the delegate is added.
+                if SendbirdChat.getConnectState() == .open { resume() }
+            }
+        } onCancel: {
+            Task { @MainActor in self.resume() }
+        }
+    }
+
+    private func resume() {
+        SendbirdChat.removeConnectionDelegate(forIdentifier: identifier)
+        continuation?.resume()
+        continuation = nil
+    }
+
+    func didConnect(userId: String) {
+        resume()
+    }
+
+    func didSucceedReconnection() {
+        resume()
     }
 }
 
@@ -186,8 +237,6 @@ struct PushSettingsSection: View {
             .accessibilityIdentifier("push.triggerOption")
         } header: {
             Text("Push Notifications")
-        } footer: {
-            Text("Turn This Device off before disconnecting, or the device keeps receiving the user's notifications.")
         }
         .task {
             do {
@@ -205,7 +254,7 @@ struct PushSettingsSection: View {
             if isRegistered {
                 try await SendbirdChat.registerDevicePushToken(deviceToken)
             } else {
-                try await SendbirdChat.unregisterDevicePushToken(deviceToken)
+                try await push.registration.unregister()
             }
             push.isRegistered = isRegistered
             push.wantsPush = isRegistered
@@ -286,12 +335,6 @@ extension SendbirdChat {
     static func registerDevicePushToken(_ deviceToken: Data) async throws {
         try await withSendbirdCompletion { completion in
             registerDevicePushTokenForMultiDevicePush(deviceToken) { _, error in completion(error) }
-        }
-    }
-
-    static func unregisterDevicePushToken(_ deviceToken: Data) async throws {
-        try await withSendbirdCompletion { completion in
-            unregisterPushToken(deviceToken, completionHandler: completion)
         }
     }
 }

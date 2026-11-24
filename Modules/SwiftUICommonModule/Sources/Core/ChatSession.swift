@@ -34,6 +34,10 @@ public final class ChatSession {
 
     private static let lastUserIdKey = "sendbird_swiftui_last_user_id"
 
+    /// Runs before `disconnect()` closes the connection, for work that needs the connection, such as
+    /// unregistering the push token. Set it with the `.onWillDisconnect { }` modifier.
+    @ObservationIgnored public var willDisconnect: (@MainActor () async -> Void)?
+
     public init() { }
 
     public func connect(userId: String, nickname: String? = nil) async throws {
@@ -60,6 +64,7 @@ public final class ChatSession {
     }
 
     public func disconnect() async {
+        await willDisconnect?()
         await SendbirdChat.disconnect()
         lastUserId = nil
         currentUser = nil

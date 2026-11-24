@@ -33,10 +33,20 @@ public final class PushTokenRegistration: NSObject {
         register()
     }
 
+    /// Stops the notifications of the current user on this device. Call it before `SendbirdChat.disconnect()`,
+    /// because unregistering needs the connection. Otherwise the device keeps receiving the notifications
+    /// of the user who logged out.
+    public func unregister() async throws {
+        guard let deviceToken else { return }
+        try await withSendbirdCompletion { completion in
+            SendbirdChat.unregisterPushToken(deviceToken, completionHandler: completion)
+        }
+    }
+
     private func register() {
         guard isEnabled(), let deviceToken else { return }
         SendbirdChat.registerDevicePushTokenForMultiDevicePush(deviceToken) { [weak self] status, error in
-            Task { @MainActor in self?.onRegister(status, error) }
+            self?.onRegister(status, error)
         }
     }
 }

@@ -12,6 +12,7 @@ public struct SampleRootView<Content: View>: View {
     let content: () -> Content
     @State private var session = ChatSession()
     @State private var didTryReconnect = false
+    @Environment(\.willDisconnect) private var willDisconnect
 
     public init(title: String, @ViewBuilder content: @escaping () -> Content) {
         self.title = title
@@ -31,6 +32,7 @@ public struct SampleRootView<Content: View>: View {
         }
         .environment(session)
         .task {
+            session.willDisconnect = willDisconnect
             await session.reconnectIfPossible()
             didTryReconnect = true
         }
@@ -38,18 +40,18 @@ public struct SampleRootView<Content: View>: View {
 }
 
 /// The sample application allows users to connect without a token.
-public struct LoginView: View {
+struct LoginView: View {
     let title: String
     @Environment(ChatSession.self) private var session
     @State private var userId = ""
     @State private var nickname = ""
     @State private var error: Error?
 
-    public init(title: String) {
+    init(title: String) {
         self.title = title
     }
 
-    public var body: some View {
+    var body: some View {
         NavigationStack {
             Form {
                 Section {
