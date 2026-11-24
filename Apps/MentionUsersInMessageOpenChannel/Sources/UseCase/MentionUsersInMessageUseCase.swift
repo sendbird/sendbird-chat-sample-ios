@@ -19,8 +19,8 @@ class MentionUsersInMessageUseCase {
     func sendMessage(_ message: String, mentionedUsers: [User], completion: @escaping (Result<UserMessage, SBError>) -> Void) -> UserMessage? {
         let userParams = UserMessageCreateParams(message: message)
         // Setting the users, not only their IDs, lets the pending message show its mentions.
-        // The SDK leaves the current user out of the mentions.
-        userParams.mentionedUsers = mentionedUsers
+        // The SDK leaves the current user out of the IDs it sends, but the pending message lists every user set here.
+        userParams.mentionedUsers = mentionedUsers.filter { $0.userId != SendbirdChat.getCurrentUser()?.userId }
         userParams.mentionType = .users
         return channel.sendUserMessage(params: userParams, completionHandler: { message, error in
             if let error = error {
