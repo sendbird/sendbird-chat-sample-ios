@@ -27,20 +27,21 @@ open class GroupChannelUserSelectionUseCase {
     private let channel: GroupChannel?
     
     private var userListQuery: ApplicationUserListQuery?
+
+    /// Lists only the users whose nickname starts with this text. Call `reloadUsers()` after changing it.
+    public var nicknamePrefix: String = ""
     
     public init(channel: GroupChannel?) {
         self.channel = channel
     }
         
     open func reloadUsers() {
-        userListQuery = createApplicationUserListQuery()
-        
-        guard let userListQuery = userListQuery,
-              userListQuery.hasNext,
-              userListQuery.isLoading == false else { return }
+        let query = createApplicationUserListQuery()
+        userListQuery = query
 
-        userListQuery.loadNextPage { [weak self] users, error in
-            guard let self = self else { return }
+        query.loadNextPage { [weak self] users, error in
+            // Ignores the results of a query replaced by a newer one, for example while searching.
+            guard let self = self, query === self.userListQuery else { return }
 
             if let error = error {
                 self.delegate?.userSelectionUseCase(self, didReceiveError: error)
@@ -50,7 +51,7 @@ open class GroupChannelUserSelectionUseCase {
             guard let users = users else { return }
             
             self.users = self.filterUsers(users)
-            self.delegate?.userSelectionUseCase(self, didUpdateUsers: users)
+            self.delegate?.userSelectionUseCase(self, didUpdateUsers: self.users)
         }
     }
     
@@ -60,7 +61,7 @@ open class GroupChannelUserSelectionUseCase {
               userListQuery.isLoading == false else { return }
 
         userListQuery.loadNextPage { [weak self] users, error in
-            guard let self = self else { return }
+            guard let self = self, userListQuery === self.userListQuery else { return }
 
             if let error = error {
                 self.delegate?.userSelectionUseCase(self, didReceiveError: error)
@@ -75,8 +76,12 @@ open class GroupChannelUserSelectionUseCase {
     }
     
     open func createApplicationUserListQuery() -> ApplicationUserListQuery {
+        let nicknamePrefix = nicknamePrefix
         let query = SendbirdChat.createApplicationUserListQuery {
             $0.limit = 20
+            if nicknamePrefix.isEmpty == false {
+                $0.nicknameStartsWithFilter = nicknamePrefix
+            }
         }
         return query
     }

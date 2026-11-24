@@ -37,6 +37,18 @@ public class UserSelectionViewController: UIViewController {
         action: #selector(onTouchOkButton(_:))
     )
     
+    private lazy var searchController: UISearchController = {
+        let searchController = UISearchController(searchResultsController: nil)
+        searchController.searchResultsUpdater = self
+        searchController.obscuresBackgroundDuringPresentation = false
+        searchController.hidesNavigationBarDuringPresentation = false
+        searchController.searchBar.placeholder = "Search by nickname"
+        searchController.searchBar.autocapitalizationType = .none
+        return searchController
+    }()
+
+    private var pendingSearch: DispatchWorkItem?
+
     private lazy var cancelButtonItem = UIBarButtonItem(
         title: "Cancel",
         style: .plain,
@@ -69,6 +81,8 @@ public class UserSelectionViewController: UIViewController {
         navigationItem.largeTitleDisplayMode = .never
         navigationItem.rightBarButtonItem = okButtonItem
         navigationItem.leftBarButtonItem = cancelButtonItem
+        navigationItem.searchController = searchController
+        navigationItem.hidesSearchBarWhenScrolling = false
         updateOkButton()
     }
     
@@ -157,6 +171,26 @@ extension UserSelectionViewController: GroupChannelUserSelectionUseCaseDelegate 
     
     public func userSelectionUseCase(_ userSelectionUseCase: GroupChannelUserSelectionUseCase, didUpdateSelectedUsers users: [User]) {
         updateOkButton()
+    }
+
+}
+
+// MARK: - UISearchResultsUpdating
+
+extension UserSelectionViewController: UISearchResultsUpdating {
+
+    public func updateSearchResults(for searchController: UISearchController) {
+        let text = searchController.searchBar.text ?? ""
+        guard text != useCase.nicknamePrefix else { return }
+
+        // Waits for the user to stop typing before querying the server.
+        pendingSearch?.cancel()
+        let search = DispatchWorkItem { [weak self] in
+            self?.useCase.nicknamePrefix = text
+            self?.useCase.reloadUsers()
+        }
+        pendingSearch = search
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: search)
     }
 
 }

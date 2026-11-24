@@ -22,6 +22,9 @@ open class OpenChannelListUseCase: NSObject {
     public var channels: [OpenChannel] = []
     
     private lazy var channelListQuery: OpenChannelListQuery = createOpenChannelListQuery()
+
+    /// Lists only the channels whose name contains this text. Call `reloadChannels()` after changing it.
+    public var channelNameFilter: String = ""
     
     public override init() {
         super.init()
@@ -30,11 +33,11 @@ open class OpenChannelListUseCase: NSObject {
     }
     
     open func reloadChannels() {
-        guard channelListQuery.isLoading == false else { return }
-        
-        channelListQuery = createOpenChannelListQuery()
-        channelListQuery.loadNextPage { [weak self] channels, error in
-            guard let self = self else { return }
+        let query = createOpenChannelListQuery()
+        channelListQuery = query
+        query.loadNextPage { [weak self] channels, error in
+            // Ignores the results of a query replaced by a newer one, for example while searching.
+            guard let self = self, query === self.channelListQuery else { return }
             
             if let error = error {
                 self.delegate?.openChannelListUseCase(self, didReceiveError: error)
@@ -50,8 +53,10 @@ open class OpenChannelListUseCase: NSObject {
     open func loadNextPage() {
         guard channelListQuery.isLoading == false, channelListQuery.hasNext else { return }
         
-        channelListQuery.loadNextPage { [weak self] channels, error in
-            guard let self = self else { return }
+        let query = channelListQuery
+        query.loadNextPage { [weak self] channels, error in
+            // Ignores the results of a query replaced by a newer one, for example while searching.
+            guard let self = self, query === self.channelListQuery else { return }
             
             if let error = error {
                 self.delegate?.openChannelListUseCase(self, didReceiveError: error)
@@ -65,8 +70,12 @@ open class OpenChannelListUseCase: NSObject {
     }
         
     open func createOpenChannelListQuery() -> OpenChannelListQuery {
+        let channelNameFilter = channelNameFilter
         let channelListQuery = OpenChannel.createOpenChannelListQuery {
             $0.limit = 20
+            if channelNameFilter.isEmpty == false {
+                $0.channelNameFilter = channelNameFilter
+            }
         }
         return channelListQuery
     }
