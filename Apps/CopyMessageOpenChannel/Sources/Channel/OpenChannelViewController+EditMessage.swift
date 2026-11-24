@@ -31,11 +31,14 @@ extension OpenChannelViewController {
             )
         }
         
-        alert.addAction(
-            UIAlertAction(title: "Copy", style: .default) { [weak self] _ in
-                self?.presentCopyMessageViewController(message: message)
-            }
-        )
+        // Only sent messages can be copied.
+        if message.sendingStatus == .succeeded {
+            alert.addAction(
+                UIAlertAction(title: "Copy", style: .default) { [weak self] _ in
+                    self?.presentCopyMessageViewController(message: message)
+                }
+            )
+        }
 
         alert.addAction(
             UIAlertAction(title: "Update", style: .default) { [weak self] _ in
@@ -89,11 +92,14 @@ extension OpenChannelViewController {
     private func presentEditFileMessageAlert(for message: FileMessage) {
         let alert = UIAlertController(title: "Choose action for message", message: message.name, preferredStyle: .actionSheet)
         
-        alert.addAction(
-            UIAlertAction(title: "Copy", style: .default) { [weak self] _ in
-                self?.presentCopyMessageViewController(message: message)
-            }
-        )
+        // Only sent messages can be copied.
+        if message.sendingStatus == .succeeded {
+            alert.addAction(
+                UIAlertAction(title: "Copy", style: .default) { [weak self] _ in
+                    self?.presentCopyMessageViewController(message: message)
+                }
+            )
+        }
 
         alert.addAction(
             UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
