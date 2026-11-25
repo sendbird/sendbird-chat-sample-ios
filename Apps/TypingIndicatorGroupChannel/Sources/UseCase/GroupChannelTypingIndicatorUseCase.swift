@@ -27,7 +27,7 @@ final class GroupChannelTypingIndicatorUseCase: GroupChannelDelegate {
         subscribeToTypingIndicatorDelegate()
     }
     
-    private var delegateIdentifier: String { "TypingIndicator.\(channel.channelURL)" }
+    private let delegateIdentifier = UUID().uuidString
     
     deinit {
         SendbirdChat.removeChannelDelegate(forIdentifier: delegateIdentifier)

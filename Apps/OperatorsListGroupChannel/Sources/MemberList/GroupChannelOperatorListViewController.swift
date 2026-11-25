@@ -20,7 +20,7 @@ class GroupChannelOperatorListViewController: UITableViewController {
         return useCase
     }()
         
-    private lazy var delegateIdentifier = "\(Self.self).\(channel.channelURL)"
+    private let delegateIdentifier = UUID().uuidString
     
     init(channel: GroupChannel) {
         self.channel = channel
