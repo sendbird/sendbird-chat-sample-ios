@@ -179,8 +179,7 @@ struct SnoozeSection: View {
             let end = Date(timeIntervalSince1970: TimeInterval(period.endTimestamp) / 1000)
             snoozedUntil = period.isEnabled && end > .now ? end : nil
         } catch {
-            // A user who never snoozed may have no snooze period on the server yet. Shows it as off.
-            snoozedUntil = nil
+            self.error = error
         }
     }
 
