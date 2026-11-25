@@ -20,7 +20,7 @@ class MentionUsersInMessageUseCase {
         let userParams = UserMessageCreateParams(message: message)
         // Setting the users, not only their IDs, lets the pending message show its mentions.
         // The SDK leaves the current user out of the IDs it sends, but the pending message lists every user set here.
-        // Up to ten mentioned users are notified.
+        // By default, only the first ten mentioned users are kept.
         userParams.mentionedUsers = mentionedUsers.filter { $0.userId != SendbirdChat.getCurrentUser()?.userId }
         userParams.mentionType = .users
         return channel.sendUserMessage(params: userParams, completionHandler: { message, error in

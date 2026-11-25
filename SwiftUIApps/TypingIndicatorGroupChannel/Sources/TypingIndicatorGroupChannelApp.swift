@@ -80,7 +80,6 @@ struct TypingIndicatorView: View {
 
     var body: some View {
         let _ = model.channelRevision
-        // `getTypingUsers()` never includes the current user.
         let typingUserNames = (model.channel.getTypingUsers() ?? []).map(\.displayName)
         Group {
             if let text = typingText(typingUserNames) {

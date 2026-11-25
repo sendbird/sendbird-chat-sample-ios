@@ -139,9 +139,7 @@ extension GroupChannelPinnedMessagesViewController: GroupChannelMessageListUseCa
         tableView.scrollToRow(at: focusMessageIndexPath, at: .bottom, animated: false)
     }
 
-    func groupChannelMessageListUseCase(_ useCase: GroupChannelMessageListUseCase, didUpdateChannel channel: GroupChannel) {
-        // The title stays "Pinned Messages".
-    }
+    func groupChannelMessageListUseCase(_ useCase: GroupChannelMessageListUseCase, didUpdateChannel channel: GroupChannel) {}
 
     func groupChannelMessageListUseCase(_ useCase: GroupChannelMessageListUseCase, didDeleteChannel channel: GroupChannel) {
         presentAlert(title: "This channel has been deleted", message: nil) { [weak self] in

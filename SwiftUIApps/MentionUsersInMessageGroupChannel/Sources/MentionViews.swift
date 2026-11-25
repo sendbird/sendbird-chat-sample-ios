@@ -43,7 +43,7 @@ struct MentionInputBar: View {
         .background(.bar)
     }
 
-    /// Up to ten mentioned users of a message are notified.
+    /// By default, only the first ten mentioned users of a message are kept.
     private static let maxMentionedUsers = 10
 
     private var mentionQuery: String? {

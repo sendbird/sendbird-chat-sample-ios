@@ -6,8 +6,8 @@
 //  of the current user with `SendbirdChat.updateCurrentUserInfo(preferredLanguages:completionHandler:)`
 //  (or `UserUpdateParams.preferredLanguages`), and read them back with `User.preferredLanguages`.
 //  When a message is in none of them, Sendbird translates its push notification into the first one.
-//  When the application includes it, `sendbird.translations` of the payload holds the message's translations
-//  keyed by language code, for the languages of all members.
+//  When the application includes it, `sendbird.translations` of the payload holds the message translated
+//  into the user's other preferred languages, keyed by language code.
 //
 //  Push notification translation is a premium feature.
 //  To receive notifications, add your APNs certificate or key in the Dashboard and the Push Notifications
@@ -127,7 +127,6 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
         print("No device token:", error)
     }
 
-    /// Sendbird translates the text of notifications when push translation is on.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         [.banner, .list, .sound]
     }

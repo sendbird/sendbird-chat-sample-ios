@@ -9,6 +9,7 @@ import Foundation
 /// The SDK keeps the last token after a logout, but registers it by itself only once, at the next connection
 /// after a registration attempted while disconnected. Without this, the user who logs in after a logout
 /// gets no push notifications on this device.
+/// Create it after `SendbirdChat.initialize`, which doesn't keep the connection delegates added before.
 @MainActor
 public final class PushTokenRegistration: NSObject {
 

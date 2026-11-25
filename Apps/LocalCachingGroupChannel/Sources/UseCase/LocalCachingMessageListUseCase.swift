@@ -160,7 +160,7 @@ class LocalCachingMessageListUseCase: NSObject {
             if let index = messages.firstIndex(where: { isSameMessage($0, newMessage) }) {
                 messages[index] = newMessage
             } else {
-                // For example, a message resent automatically after reconnecting, which the list did not show.
+                // A message the list doesn't have yet is inserted in time order.
                 messages = (messages + [newMessage]).sorted { $0.createdAt < $1.createdAt }
             }
         }

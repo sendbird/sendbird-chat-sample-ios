@@ -65,7 +65,7 @@ struct BanMembersView: View {
         case banned = "Banned"
     }
 
-    /// `-1` bans a user until an operator unbans them.
+    /// `-1` bans without an end. The server stores it as ending 10 years later.
     static let banSeconds = 600
 
     let channel: GroupChannel
@@ -171,7 +171,7 @@ struct RestrictionText: View {
     var body: some View {
         Group {
             if info.endAt > 0 {
-                // A ban can last years (`seconds: 0` bans for 10 years), so the date is shown too.
+                // A ban without an end (`seconds: -1`) is stored as ending 10 years later, so the date is shown too.
                 let end = Date(timeIntervalSince1970: TimeInterval(info.endAt) / 1000)
                 Text("\(info.desc ?? "Banned") until \(end.formatted(date: .abbreviated, time: .shortened))")
             } else {

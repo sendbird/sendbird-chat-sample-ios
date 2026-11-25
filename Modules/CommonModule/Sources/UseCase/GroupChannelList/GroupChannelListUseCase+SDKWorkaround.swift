@@ -60,7 +60,7 @@ extension GroupChannelListUseCase: GroupChannelDelegate {
         user.userId == SendbirdChat.getCurrentUser()?.userId
     }
 
-    /// The invitation and the join of a new channel both arrive.
+    /// Both the invitation and the join arrive for a new channel, so adding the same channel again does nothing.
     private func addChannelFromEvent(_ channel: GroupChannel) {
         guard let collection = channelListCollection,
               collection.query.belongsTo(channel: channel),

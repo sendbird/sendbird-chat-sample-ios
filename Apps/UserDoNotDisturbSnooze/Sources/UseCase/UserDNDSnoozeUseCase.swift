@@ -18,7 +18,7 @@ class UserDNDSnoozeUseCase {
         DndDayEntry(day: day, timeWindows: [DndTimeWindow(startHour: 12, startMinute: 15, endHour: 13, endMinute: 30)])
     }
     
-    /// Clearing resets all push preferences of the user, including the push trigger option, except snoozing.
+    /// Clearing also resets the push trigger option and the push sound. Snoozing is kept.
     func setDND(enable: Bool, completion: @escaping (Result<Void, SBError>) -> Void) {
         let completionHandler: SBErrorHandler = { error in
             guard let error = error else {

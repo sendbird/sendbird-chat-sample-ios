@@ -61,7 +61,7 @@ struct RestrictedUsersView: View {
         case banned = "Banned"
     }
 
-    /// In seconds. For a ban, `-1` bans a user until an operator unbans them.
+    /// In seconds. For a ban, `-1` bans without an end, which the server stores as ending 10 years later.
     static let restrictionSeconds = 600
 
     let channel: GroupChannel
