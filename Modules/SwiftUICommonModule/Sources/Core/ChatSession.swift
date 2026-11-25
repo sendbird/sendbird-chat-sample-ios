@@ -34,9 +34,8 @@ public final class ChatSession {
 
     private static let lastUserIdKey = "sendbird_swiftui_last_user_id"
 
-    /// Runs before `disconnect()` closes the connection, for work that needs the connection, such as
-    /// unregistering the push token. Set it with the `.onWillDisconnect { }` modifier.
-    @ObservationIgnored public var willDisconnect: (@MainActor () async -> Void)?
+    /// The error of the last reconnection on launch, which the login screen shows.
+    public var reconnectError: (any Error)?
 
     public init() { }
 
@@ -60,15 +59,26 @@ public final class ChatSession {
 
     public func reconnectIfPossible() async {
         guard state == .disconnected, let lastUserId else { return }
-        try? await connect(userId: lastUserId)
+        do {
+            try await connect(userId: lastUserId)
+        } catch {
+            reconnectError = error
+        }
     }
 
-    public func disconnect() async {
+    /// - Parameter willDisconnect: Runs before the connection closes, for work that needs the connection,
+    ///   such as unregistering the push token.
+    public func disconnect(willDisconnect: (@MainActor () async -> Void)? = nil) async {
         await willDisconnect?()
         await SendbirdChat.disconnect()
         lastUserId = nil
         currentUser = nil
         state = .disconnected
+    }
+
+    /// Call after changing the current user's profile with the SDK directly.
+    public func reloadProfile() {
+        currentUser = SendbirdChat.getCurrentUser()
     }
 
     public func updateProfile(nickname: String?, profileImage: Data?) async throws {

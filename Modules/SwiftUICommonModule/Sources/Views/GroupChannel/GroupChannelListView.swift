@@ -19,9 +19,10 @@ public struct GroupChannelListView: View {
 
     public var body: some View {
         List {
-            ForEach(model.channels, id: \.channelURL) { channel in
+            ForEach(model.items) { item in
+                let channel = item.channel
                 NavigationLink(value: channel) {
-                    GroupChannelRow(channel: channel, accessory: rowAccessory)
+                    GroupChannelRow(item: item) { rowAccessory?($0) }
                 }
                 .swipeActions {
                     Button("Leave", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
@@ -33,17 +34,16 @@ public struct GroupChannelListView: View {
                 }
                 .accessibilityIdentifier("channel.\(channel.title)")
             }
-            if model.hasNext {
+            if model.hasNext, model.channels.isEmpty == false {
                 ProgressView()
                     .frame(maxWidth: .infinity)
-                    .task { await model.loadNextPage() }
+                    .task(id: model.channels.count) { await model.loadNextPage() }
             }
         }
         .listStyle(.plain)
-        .environment(\.channelRevision, model.revision)
         .overlay {
-            if model.channels.isEmpty, model.isLoading == false {
-                EmptyStateView("No Channels", systemImage: "bubble.left.and.bubble.right", description: "Create a channel with the + button.")
+            if model.hasLoaded, model.channels.isEmpty {
+                ContentUnavailableView("No Channels", systemImage: "bubble.left.and.bubble.right", description: Text("Create a channel with the + button."))
             }
         }
         .navigationTitle("Group Channels")
@@ -65,17 +65,17 @@ public struct GroupChannelListView: View {
     }
 }
 
-public struct GroupChannelRow: View {
-    let channel: GroupChannel
-    let accessory: ChannelViewBuilder<GroupChannel>?
-    @Environment(\.channelRevision) private var revision
+public struct GroupChannelRow<Accessory: View>: View {
+    let item: ChannelItem
+    let accessory: (ChannelItem) -> Accessory
 
-    public init(channel: GroupChannel, accessory: ChannelViewBuilder<GroupChannel>? = nil) {
-        self.channel = channel
+    public init(item: ChannelItem, @ViewBuilder accessory: @escaping (ChannelItem) -> Accessory) {
+        self.item = item
         self.accessory = accessory
     }
 
     public var body: some View {
+        let channel = item.channel
         HStack(spacing: 12) {
             AvatarView(url: channel.coverURL, name: channel.title, size: 48)
             VStack(alignment: .leading, spacing: 4) {
@@ -86,7 +86,7 @@ public struct GroupChannelRow: View {
                     }
                     Spacer()
                     if let lastMessage = channel.lastMessage {
-                        Text(lastMessage.createdDate, style: .relative)
+                        Text(lastMessage.createdDate, format: .relative(presentation: .named))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -101,17 +101,24 @@ public struct GroupChannelRow: View {
                             .padding(.horizontal, 7)
                             .padding(.vertical, 2)
                             .background(.red, in: .capsule)
+                            .accessibilityLabel("\(channel.unreadMessageCount) unread")
                     }
                 }
-                accessory?(channel)
+                accessory(item)
             }
         }
     }
 
     private var lastMessageText: String {
-        guard let lastMessage = channel.lastMessage else { return "No messages yet" }
+        guard let lastMessage = item.channel.lastMessage else { return "No messages yet" }
         if let fileMessage = lastMessage as? FileMessage { return "📎 \(fileMessage.name)" }
         return lastMessage.message
+    }
+}
+
+public extension GroupChannelRow where Accessory == EmptyView {
+    init(item: ChannelItem) {
+        self.init(item: item) { _ in EmptyView() }
     }
 }
 
@@ -122,7 +129,7 @@ struct CreateGroupChannelView: View {
     @State private var name = ""
     @State private var selectedUsers: [User] = []
     @State private var isCreating = false
-    @State private var error: Error?
+    @State private var error: (any Error)?
 
     init() { }
 

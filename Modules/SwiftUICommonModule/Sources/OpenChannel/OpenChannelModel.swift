@@ -13,30 +13,40 @@ import Observation
 @Observable
 public final class OpenChannelModel {
 
-    public private(set) var channel: OpenChannel
-
-    public private(set) var messages: [BaseMessage] = [] {
-        didSet { revision += 1 }
+    /// The SDK updates the channel object in place. Reading `channel` also reads its version,
+    /// so a view that reads it redraws on every channel update.
+    public var channel: OpenChannel {
+        _ = channelVersion
+        return storedChannel
     }
-    /// Increases on every change. The SDK updates channels and messages in place, and `@Observable`
-    /// skips notifying when an array holds the same objects, so views read `revision` to redraw.
-    public private(set) var revision = 0
+
+    public private(set) var messages: [BaseMessage] = []
     public private(set) var hasPrevious = true
     public private(set) var isLoading = false
 
     public private(set) var isChannelDeleted = false
-    public var error: Error?
+    public var error: (any Error)?
 
+    private var channelVersion = 0
+    private var messageVersions = Versions()
+
+    /// The messages with their versions, for views that show what changes in a message.
+    public var items: [MessageItem] {
+        messages.map { MessageItem(message: $0, version: messageVersions[$0.listID]) }
+    }
+
+    @ObservationIgnored private var storedChannel: OpenChannel
     @ObservationIgnored private let events = OpenChannelEvents()
     @ObservationIgnored private let identifier = UUID().uuidString
     @ObservationIgnored private let makeParams: () -> MessageListParams
     @ObservationIgnored private var fileDataForResending: [String: Data] = [:]
     @ObservationIgnored private var loadGeneration = 0
+    @ObservationIgnored private var isStarted = false
 
     nonisolated private static let pageSize = 30
 
     public init(channel: OpenChannel, makeParams: @escaping () -> MessageListParams = OpenChannelModel.defaultParams) {
-        self.channel = channel
+        self.storedChannel = channel
         self.makeParams = makeParams
         events.channelURL = channel.channelURL
         events.onReceive = { [weak self] message in self?.upsert(message) }
@@ -44,8 +54,8 @@ public final class OpenChannelModel {
         events.onUpdate = { [weak self] message in self?.replace(message) }
         events.onDelete = { [weak self] messageId in self?.messages.removeAll { $0.messageId == messageId } }
         events.onChannelChange = { [weak self] channel in
-            self?.channel = channel
-            self?.revision += 1
+            self?.storedChannel = channel
+            self?.channelVersion += 1
         }
         events.onChannelDelete = { [weak self] in self?.isChannelDeleted = true }
         events.onReconnect = { [weak self] in Task { await self?.loadLatest() } }
@@ -65,7 +75,23 @@ public final class OpenChannelModel {
 
     // MARK: Loading
 
+    isolated deinit {
+        guard isStarted else { return }
+        SendbirdChat.removeChannelDelegate(forIdentifier: identifier)
+        SendbirdChat.removeConnectionDelegate(forIdentifier: identifier)
+        // A user can be in up to 10 open channels at a time.
+        storedChannel.exit(completionHandler: nil)
+    }
+
+    /// Enters the channel and loads the latest messages, unless it's already done.
+    /// The model exits the channel when it goes away.
+    public func startIfNeeded() async {
+        guard isStarted == false else { return }
+        await start()
+    }
+
     public func start() async {
+        isStarted = true
         SendbirdChat.addChannelDelegate(events, identifier: identifier)
         SendbirdChat.addConnectionDelegate(events, identifier: identifier)
         do {
@@ -77,6 +103,7 @@ public final class OpenChannelModel {
     }
 
     public func stop() async {
+        isStarted = false
         SendbirdChat.removeChannelDelegate(forIdentifier: identifier)
         SendbirdChat.removeConnectionDelegate(forIdentifier: identifier)
         try? await channel.exit()
@@ -99,6 +126,8 @@ public final class OpenChannelModel {
                 (message.sendingStatus == .pending || message.sendingStatus == .failed) && isInLatest(message) == false
             }
             messages = latest + newer + unsent
+            // The reloaded messages may have changed while the device was offline.
+            messageVersions.increase(latest.map(\.listID))
             hasPrevious = latest.count >= Self.pageSize
         } catch {
             self.error = error
@@ -130,6 +159,18 @@ public final class OpenChannelModel {
         await send { completion in
             channel.sendUserMessage(params: params) { message, error in completion(message, error) }
         }
+    }
+
+    /// Sends a message and returns it once sent. Unlike `sendMessage(params:)`, the caller handles the error,
+    /// for example a screen shown above the channel screen.
+    @discardableResult
+    public func sendUserMessage(params: UserMessageCreateParams) async throws -> BaseMessage {
+        let result = await sendAndShow { completion in
+            channel.sendUserMessage(params: params) { message, error in completion(message, error) }
+        }
+        if let error = result.error { throw error }
+        guard let message = result.message else { throw MissingResultError() }
+        return message
     }
 
     public func sendFile(_ file: SampleFile) async {
@@ -185,20 +226,24 @@ public final class OpenChannelModel {
         }
     }
 
-    /// Shows a message this device sent outside the model, such as a reply sent from a thread screen.
-    /// The SDK doesn't report a message back to the device that sent it in an open channel.
-    public func add(_ message: BaseMessage) {
-        upsert(message)
+    /// Call after applying an event to a message in place, such as a reaction event.
+    public func refresh(_ message: BaseMessage) {
+        messageVersions.increase([message.listID])
     }
 
-    /// Call after applying an event to a message in place, such as a reaction event.
-    public func refresh() {
-        revision += 1
+    /// Call after changing the channel in place.
+    public func refreshChannel() {
+        channelVersion += 1
     }
 
     // MARK: Private
 
     private func send(_ start: (@escaping (BaseMessage?, SBError?) -> Void) -> BaseMessage?) async {
+        if let error = await sendAndShow(start).error { self.error = error }
+    }
+
+    /// Shows the pending message right away, then the sent or failed message.
+    private func sendAndShow(_ start: (@escaping (BaseMessage?, SBError?) -> Void) -> BaseMessage?) async -> (message: BaseMessage?, error: SBError?) {
         let result = await withCheckedContinuation { (continuation: CheckedContinuation<UncheckedBox<(message: BaseMessage?, error: SBError?)>, Never>) in
             let pending = start { message, error in
                 continuation.resume(returning: UncheckedBox((message, error)))
@@ -209,17 +254,19 @@ public final class OpenChannelModel {
             upsert(message)
             if message.sendingStatus == .succeeded { fileDataForResending[message.requestId] = nil }
         }
-        if let error = result.error { self.error = error }
+        return result
     }
 
     private func replace(_ message: BaseMessage) {
         guard let index = messages.firstIndex(where: { $0.isSameMessage(as: message) }) else { return }
         messages[index] = message
+        messageVersions.increase([message.listID])
     }
 
     private func upsert(_ message: BaseMessage) {
         if let index = messages.firstIndex(where: { $0.isSameMessage(as: message) }) {
             messages[index] = message
+            messageVersions.increase([message.listID])
         } else {
             messages.append(message)
         }

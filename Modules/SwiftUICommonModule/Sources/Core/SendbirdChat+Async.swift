@@ -250,8 +250,16 @@ public extension MessageCollection {
     func loadPrevious() async throws -> [BaseMessage] {
         try await withSendbirdResult { completion in loadPrevious(completionHandler: completion) }
     }
+}
 
-    func loadNext() async throws -> [BaseMessage] {
-        try await withSendbirdResult { completion in loadNext(completionHandler: completion) }
+@MainActor
+public extension BaseMessage {
+    /// The parent message, which the SDK passes again with its latest thread info, and the replies.
+    func getThreadedMessages(timestamp: Int64, params: ThreadedMessageListParams) async throws -> (parent: BaseMessage, replies: [BaseMessage]) {
+        try await withSendbirdResult { completion in
+            getThreadedMessages(timestamp: timestamp, params: params) { parent, replies, error in
+                completion(error == nil ? (parent ?? self, replies ?? []) : nil, error)
+            }
+        }
     }
 }

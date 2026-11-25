@@ -3,13 +3,16 @@
 //  SwiftUICommonModule
 //
 //  Feature samples add their feature to the shared screens with these modifiers,
-//  for example `.messageAccessory { message in ReactionsView(message: message) }`.
+//  for example `.messageAccessory { item in ReactionsView(item: item) }`.
+//  The message and channel-row builders receive the object with its version, so the views they return redraw
+//  when it changes. The other channel builders receive the channel object, which the SDK updates in place:
+//  a view that shows what changes in the channel reads `channel` of the model in the environment instead.
 //
 
 import SwiftUI
 @preconcurrency import SendbirdChatSDK
 
-public typealias MessageViewBuilder = @MainActor (BaseMessage) -> AnyView
+public typealias MessageViewBuilder = @MainActor (MessageItem) -> AnyView
 public typealias ChannelViewBuilder<Channel> = @MainActor (Channel) -> AnyView
 public typealias SectionBuilder = @MainActor () -> AnyView
 
@@ -18,13 +21,14 @@ extension EnvironmentValues {
     @Entry var messageContent: MessageViewBuilder?
     @Entry var messageAccessory: MessageViewBuilder?
     @Entry var messageMenuItems: MessageViewBuilder?
+    @Entry var replacesDefaultMessageMenuItems = false
     @Entry var groupChannelMenuItems: ChannelViewBuilder<GroupChannel>?
     @Entry var openChannelMenuItems: ChannelViewBuilder<OpenChannel>?
     @Entry var groupChannelHeader: ChannelViewBuilder<GroupChannel>?
     @Entry var openChannelHeader: ChannelViewBuilder<OpenChannel>?
     @Entry var groupChannelInput: ChannelViewBuilder<GroupChannel>?
     @Entry var openChannelInput: ChannelViewBuilder<OpenChannel>?
-    @Entry var groupChannelRowAccessory: ChannelViewBuilder<GroupChannel>?
+    @Entry var groupChannelRowAccessory: ChannelViewBuilder<ChannelItem>?
     @Entry var groupChannelSwipeActions: ChannelViewBuilder<GroupChannel>?
     @Entry var groupChannelListToolbarItems: SectionBuilder?
     @Entry var openChannelListToolbarItems: SectionBuilder?
@@ -32,27 +36,22 @@ extension EnvironmentValues {
     @Entry var settingsSections: SectionBuilder?
     @Entry var willDisconnect: (@MainActor () async -> Void)?
     @Entry public var openGroupChannel: (@MainActor (GroupChannel) -> Void)?
-
-    /// The `revision` of the model behind the message list. The SDK updates messages and channels in place, so a view
-    /// that keeps one doesn't redraw by itself. Declare this with `@Environment` in a view that shows a message to redraw it
-    /// on changes. Unlike `.id(_:)`, this keeps the view's state, such as loaded images and open menus.
-    @Entry public var messageRevision = 0
-    /// The `revision` of the model behind the channel list. Declare it in a view that shows a channel of the list, like `messageRevision`.
-    @Entry public var channelRevision = 0
 }
 
 public extension View {
 
-    func messageContent(@ViewBuilder _ content: @escaping @MainActor (BaseMessage) -> some View) -> some View {
+    func messageContent(@ViewBuilder _ content: @escaping @MainActor (MessageItem) -> some View) -> some View {
         environment(\.messageContent) { AnyView(content($0)) }
     }
 
-    func messageAccessory(@ViewBuilder _ accessory: @escaping @MainActor (BaseMessage) -> some View) -> some View {
+    func messageAccessory(@ViewBuilder _ accessory: @escaping @MainActor (MessageItem) -> some View) -> some View {
         environment(\.messageAccessory) { AnyView(accessory($0)) }
     }
 
-    func messageMenuItems(@ViewBuilder _ items: @escaping @MainActor (BaseMessage) -> some View) -> some View {
+    /// - Parameter replacingDefaults: Whether the items replace the default Copy, Resend, Edit and Delete items.
+    func messageMenuItems(replacingDefaults: Bool = false, @ViewBuilder _ items: @escaping @MainActor (MessageItem) -> some View) -> some View {
         environment(\.messageMenuItems) { AnyView(items($0)) }
+            .environment(\.replacesDefaultMessageMenuItems, replacingDefaults)
     }
 
     func groupChannelMenuItems(@ViewBuilder _ items: @escaping @MainActor (GroupChannel) -> some View) -> some View {
@@ -81,7 +80,7 @@ public extension View {
         environment(\.openChannelInput) { AnyView(input($0)) }
     }
 
-    func groupChannelRowAccessory(@ViewBuilder _ accessory: @escaping @MainActor (GroupChannel) -> some View) -> some View {
+    func groupChannelRowAccessory(@ViewBuilder _ accessory: @escaping @MainActor (ChannelItem) -> some View) -> some View {
         environment(\.groupChannelRowAccessory) { AnyView(accessory($0)) }
     }
 
@@ -105,7 +104,7 @@ public extension View {
         environment(\.settingsSections) { AnyView(sections()) }
     }
 
-    /// Sets `ChatSession.willDisconnect` of the sample screens.
+    /// Runs when the user disconnects in Settings, before the connection closes.
     func onWillDisconnect(_ action: @escaping @MainActor () async -> Void) -> some View {
         environment(\.willDisconnect, action)
     }

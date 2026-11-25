@@ -11,23 +11,31 @@ import Observation
 @Observable
 public final class GroupChannelModel {
 
-    public private(set) var channel: GroupChannel
+    /// The SDK updates the channel object in place. Reading `channel` also reads its version,
+    /// so a view that reads it redraws on every channel update, including typing status changes.
+    public var channel: GroupChannel {
+        _ = channelVersion
+        return storedChannel
+    }
 
     public private(set) var messages: [BaseMessage] = []
-    /// Increases on every change of the messages or the channel, except typing status changes,
-    /// which no message shows. The SDK updates channels and messages in place, and `@Observable`
-    /// skips notifying when an array holds the same objects, so views read `revision` to redraw.
-    public private(set) var revision = 0
-    /// Increases on every change of the channel, including typing status changes.
-    public private(set) var channelRevision = 0
     public private(set) var hasPrevious = false
     public private(set) var hasNext = false
     public private(set) var isLoading = false
 
     /// `true` once the channel is deleted or the current user is no longer a member.
     public private(set) var isChannelDeleted = false
-    public var error: Error?
+    public var error: (any Error)?
 
+    private var channelVersion = 0
+    private var messageVersions = Versions()
+
+    /// The messages with their versions, for views that show what changes in a message.
+    public var items: [MessageItem] {
+        messages.map { MessageItem(message: $0, version: messageVersions[$0.listID]) }
+    }
+
+    @ObservationIgnored private var storedChannel: GroupChannel
     @ObservationIgnored private var collection: MessageCollection?
     @ObservationIgnored private var params: MessageListParams?
     @ObservationIgnored private let events = MessageCollectionEvents()
@@ -35,16 +43,15 @@ public final class GroupChannelModel {
     @ObservationIgnored private var fileDataForResending: [String: Data] = [:]
 
     public init(channel: GroupChannel, makeParams: @escaping () -> MessageListParams = GroupChannelModel.defaultParams) {
-        self.channel = channel
+        self.storedChannel = channel
         self.makeParams = makeParams
-        events.onMessagesChange = { [weak self] in self?.syncMessages() }
-        events.onChannelUpdate = { [weak self] channel, source in
-            guard let self else { return }
-            self.channel = channel
-            self.channelRevision += 1
-            if source != .eventTypingStatusUpdated {
-                self.revision += 1
-            }
+        events.onMessagesChange = { [weak self] updatedMessages in
+            self?.messageVersions.increase(updatedMessages.map(\.listID))
+            self?.syncMessages()
+        }
+        events.onChannelUpdate = { [weak self] channel in
+            self?.storedChannel = channel
+            self?.channelVersion += 1
         }
         events.onChannelDelete = { [weak self] in self?.isChannelDeleted = true }
         events.onHugeGap = { [weak self] in Task { await self?.start() } }
@@ -94,27 +101,18 @@ public final class GroupChannelModel {
         isLoading = false
     }
 
+    /// Starts the collection unless it's running.
+    public func startIfNeeded() async {
+        guard collection == nil else { return }
+        await start()
+    }
+
     public func loadPrevious() async {
         guard let collection, collection.hasPrevious, isLoading == false else { return }
         isLoading = true
         defer { if collection === self.collection { isLoading = false } }
         do {
             _ = try await collection.loadPrevious()
-            guard collection === self.collection else { return }
-            syncMessages()
-        } catch {
-            // A disposed or replaced collection fails with `collectionDisposed`, which isn't worth showing.
-            guard collection === self.collection else { return }
-            self.error = error
-        }
-    }
-
-    public func loadNext() async {
-        guard let collection, collection.hasNext, isLoading == false else { return }
-        isLoading = true
-        defer { if collection === self.collection { isLoading = false } }
-        do {
-            _ = try await collection.loadNext()
             guard collection === self.collection else { return }
             syncMessages()
         } catch {
@@ -228,12 +226,17 @@ public final class GroupChannelModel {
         try? await channel.markAsRead()
     }
 
-    // MARK: Private
-
     /// Call after applying an event to a message in place, such as a reaction event.
-    public func refresh() {
-        syncMessages()
+    public func refresh(_ message: BaseMessage) {
+        messageVersions.increase([message.listID])
     }
+
+    /// Call after changing the channel in place, such as freezing it.
+    public func refreshChannel() {
+        channelVersion += 1
+    }
+
+    // MARK: Private
 
     private func send(_ start: (@escaping (BaseMessage?, SBError?) -> Void) -> BaseMessage?) async {
         let result = await withCheckedContinuation { (continuation: CheckedContinuation<UncheckedBox<(message: BaseMessage?, error: SBError?)>, Never>) in
@@ -254,7 +257,6 @@ public final class GroupChannelModel {
     }
 
     private func syncMessages() {
-        revision += 1
         guard let collection else { return }
         // Sent messages come ordered from the collection. Unsent ones belong after the latest message,
         // so they show only once the list reaches the end, ordered by when they were created on this device.
@@ -272,25 +274,26 @@ public final class GroupChannelModel {
 /// The SDK calls delegates on the main queue by default.
 @MainActor
 final class MessageCollectionEvents: NSObject, @preconcurrency MessageCollectionDelegate {
-    var onMessagesChange: () -> Void = { }
-    var onChannelUpdate: (GroupChannel, CollectionEventSource) -> Void = { _, _ in }
+    /// Receives the messages that changed in place.
+    var onMessagesChange: (_ updatedMessages: [BaseMessage]) -> Void = { _ in }
+    var onChannelUpdate: (GroupChannel) -> Void = { _ in }
     var onChannelDelete: () -> Void = { }
     var onHugeGap: () -> Void = { }
 
     func messageCollection(_ collection: MessageCollection, context: MessageContext, channel: GroupChannel, addedMessages: [BaseMessage]) {
-        onMessagesChange()
+        onMessagesChange([])
     }
 
     func messageCollection(_ collection: MessageCollection, context: MessageContext, channel: GroupChannel, updatedMessages: [BaseMessage]) {
-        onMessagesChange()
+        onMessagesChange(updatedMessages)
     }
 
     func messageCollection(_ collection: MessageCollection, context: MessageContext, channel: GroupChannel, deletedMessages: [BaseMessage]) {
-        onMessagesChange()
+        onMessagesChange([])
     }
 
     func messageCollection(_ collection: MessageCollection, channelContext: ChannelContext, updatedChannel: GroupChannel) {
-        onChannelUpdate(updatedChannel, channelContext.source)
+        onChannelUpdate(updatedChannel)
     }
 
     func messageCollection(_ collection: MessageCollection, channelContext: ChannelContext, deletedChannel channelURL: String) {

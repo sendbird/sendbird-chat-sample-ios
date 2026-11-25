@@ -11,6 +11,7 @@ import PhotosUI
 public struct SettingsView: View {
     @Environment(ChatSession.self) private var session
     @Environment(\.settingsSections) private var extraSections
+    @Environment(\.willDisconnect) private var willDisconnect
     @State private var isEditingProfile = false
 
     public init() { }
@@ -38,7 +39,7 @@ public struct SettingsView: View {
 
                 Section {
                     Button("Disconnect", role: .destructive) {
-                        Task { await session.disconnect() }
+                        Task { await session.disconnect(willDisconnect: willDisconnect) }
                     }
                     .accessibilityIdentifier("settings.disconnect")
                 }
@@ -57,9 +58,11 @@ struct ProfileEditView: View {
     @State private var nickname = ""
     @State private var photo: PhotosPickerItem?
     @State private var isPhotoPickerPresented = false
+    /// The picked photo, resized for upload.
     @State private var imageData: Data?
+    @State private var previewImage: Image?
     @State private var isSaving = false
-    @State private var error: Error?
+    @State private var error: (any Error)?
 
     init() { }
 
@@ -72,13 +75,15 @@ struct ProfileEditView: View {
                         Button {
                             isPhotoPickerPresented = true
                         } label: {
-                            if let imageData, let image = UIImage(data: imageData) {
-                                Image(uiImage: image).resizable().scaledToFill()
+                            if let previewImage {
+                                previewImage.resizable().scaledToFill()
                                     .frame(width: 96, height: 96).clipShape(.circle)
                             } else {
                                 AvatarView(url: session.profile?.profileURL, name: session.profile?.displayName ?? "", size: 96)
                             }
                         }
+                        .accessibilityLabel("Change Profile Image")
+                        .accessibilityValue(previewImage == nil ? "" : "New image selected")
                         .accessibilityIdentifier("profile.photo")
                         Spacer()
                     }
@@ -102,8 +107,16 @@ struct ProfileEditView: View {
             }
             .photosPicker(isPresented: $isPhotoPickerPresented, selection: $photo, matching: .images)
             .onAppear { nickname = session.profile?.nickname ?? "" }
-            .onChange(of: photo) { _, photo in
-                Task { imageData = try? await photo?.loadTransferable(type: Data.self) }
+            .task(id: photo) {
+                guard let photo else { return }
+                do {
+                    guard let data = try await photo.loadTransferable(type: Data.self) else { return }
+                    let resized = await Self.resizedForProfile(data)
+                    imageData = resized
+                    previewImage = resized.flatMap(UIImage.init(data:)).map(Image.init(uiImage:))
+                } catch {
+                    self.error = error
+                }
             }
             .errorAlert($error)
         }
@@ -113,11 +126,15 @@ struct ProfileEditView: View {
         isSaving = true
         defer { isSaving = false }
         do {
-            let jpeg = imageData.flatMap { UIImage(data: $0)?.jpegData(compressionQuality: 0.8) }
-            try await session.updateProfile(nickname: nickname, profileImage: jpeg)
+            try await session.updateProfile(nickname: nickname, profileImage: imageData)
             dismiss()
         } catch {
             self.error = error
         }
+    }
+
+    @concurrent
+    nonisolated private static func resizedForProfile(_ data: Data) async -> Data? {
+        UIImage(data: data)?.jpegDataForUpload(maxDimension: 512)
     }
 }

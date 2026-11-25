@@ -12,6 +12,7 @@ public struct GroupChannelView: View {
     @State private var editingMessage: UserMessage?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.messageMenuItems) private var messageMenuItems
+    @Environment(\.replacesDefaultMessageMenuItems) private var replacesDefaultMenuItems
     @Environment(\.groupChannelHeader) private var header
     @Environment(\.groupChannelInput) private var customInput
 
@@ -20,16 +21,18 @@ public struct GroupChannelView: View {
     }
 
     public var body: some View {
-        MessageListView(messages: model.messages, revision: model.revision, hasPrevious: model.hasPrevious, loadPrevious: model.loadPrevious) { message in
-            MessageRow(message: message)
+        MessageListView(items: model.items, hasPrevious: model.hasPrevious, loadPrevious: model.loadPrevious) { item in
+            MessageRow(item: item)
                 .contextMenu {
-                    DefaultMessageMenuItems(
-                        message: message,
-                        onEdit: { editingMessage = $0 },
-                        onResend: { message in Task { await model.resend(message) } },
-                        onDelete: { message in Task { await model.delete(message) } }
-                    )
-                    messageMenuItems?(message)
+                    if replacesDefaultMenuItems == false {
+                        DefaultMessageMenuItems(
+                            message: item.message,
+                            onEdit: { editingMessage = $0 },
+                            onResend: { message in Task { await model.resend(message) } },
+                            onDelete: { message in Task { await model.delete(message) } }
+                        )
+                    }
+                    messageMenuItems?(item)
                 }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -46,9 +49,7 @@ public struct GroupChannelView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                // The SDK updates the channel in place, so pass the revision to redraw the menu on changes.
-                // Unlike `.id(_:)`, this keeps the menu's sheets and dialogs open.
-                GroupChannelMenu(channel: model.channel, revision: model.channelRevision, onLeave: { dismiss() })
+                GroupChannelMenu(onLeave: { dismiss() })
             }
         }
         .textPrompt("Edit Message", isPresented: Binding(get: { editingMessage != nil }, set: { if $0 == false { editingMessage = nil } }), initialText: editingMessage?.message ?? "") { text in
@@ -56,13 +57,14 @@ public struct GroupChannelView: View {
             Task { await model.update(message, text: text) }
         }
         .environment(model)
+        // Runs again when the view reappears, such as after a pushed screen closes. The collection keeps receiving
+        // events in the meantime, and the model disposes it when the view goes away.
         .task {
-            await model.start()
+            await model.startIfNeeded()
             await model.markAsRead()
         }
-        .onDisappear { model.dispose() }
-        .onChange(of: model.messages.last?.messageId) { _, _ in
-            Task { await model.markAsRead() }
+        .task(id: model.messages.last?.messageId) {
+            await model.markAsRead()
         }
         .onChange(of: model.isChannelDeleted) { _, isDeleted in
             if isDeleted { dismiss() }
@@ -73,24 +75,22 @@ public struct GroupChannelView: View {
 
 /// Add items with `.groupChannelMenuItems { }`.
 struct GroupChannelMenu: View {
-    let channel: GroupChannel
-    let revision: Int
     let onLeave: () -> Void
+    @Environment(GroupChannelModel.self) private var model
     @Environment(\.groupChannelMenuItems) private var extraItems
     @State private var isShowingMembers = false
     @State private var isInviting = false
     @State private var isRenaming = false
     @State private var isConfirmingLeave = false
     @State private var isConfirmingDelete = false
-    @State private var error: Error?
+    @State private var error: (any Error)?
 
-    init(channel: GroupChannel, revision: Int = 0, onLeave: @escaping () -> Void) {
-        self.channel = channel
-        self.revision = revision
+    init(onLeave: @escaping () -> Void) {
         self.onLeave = onLeave
     }
 
     var body: some View {
+        let channel = model.channel
         Menu {
             Button("Members", systemImage: "person.2") { isShowingMembers = true }
             Button("Invite Members", systemImage: "person.badge.plus") { isInviting = true }
@@ -104,12 +104,12 @@ struct GroupChannelMenu: View {
                 Button("Delete Channel", systemImage: "trash", role: .destructive) { isConfirmingDelete = true }
             }
         } label: {
-            Image(systemName: "ellipsis.circle")
+            Label("More", systemImage: "ellipsis.circle")
         }
         .accessibilityIdentifier("channel.menu")
         .sheet(isPresented: $isShowingMembers) {
             NavigationStack {
-                MemberListView(channel: channel)
+                MemberListView(channel: model.channel)
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
                             Button("Done") { isShowingMembers = false }
@@ -119,17 +119,17 @@ struct GroupChannelMenu: View {
             }
         }
         .sheet(isPresented: $isInviting) {
-            InviteMembersView(channel: channel)
+            InviteMembersView(channel: model.channel)
         }
-        .textPrompt("Rename Channel", isPresented: $isRenaming, initialText: channel.name) { name in
+        .textPrompt("Rename Channel", isPresented: $isRenaming, initialText: model.channel.name) { name in
             let params = GroupChannelUpdateParams()
             params.name = name
-            run { try await channel.update(params: params) }
+            run { try await model.channel.update(params: params) }
         }
         .confirmationDialog("Leave this channel?", isPresented: $isConfirmingLeave, titleVisibility: .visible) {
             Button("Leave", role: .destructive) {
                 run {
-                    try await channel.leave()
+                    try await model.channel.leave()
                     onLeave()
                 }
             }
@@ -137,7 +137,7 @@ struct GroupChannelMenu: View {
         .confirmationDialog("Delete this channel?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
                 run {
-                    try await channel.delete()
+                    try await model.channel.delete()
                     onLeave()
                 }
             }
@@ -156,7 +156,7 @@ struct InviteMembersView: View {
     let channel: GroupChannel
     @Environment(\.dismiss) private var dismiss
     @State private var selectedUsers: [User] = []
-    @State private var error: Error?
+    @State private var error: (any Error)?
 
     init(channel: GroupChannel) {
         self.channel = channel
@@ -195,17 +195,21 @@ struct InviteMembersView: View {
 public struct MemberListView<Accessory: View>: View {
     let channel: GroupChannel
     let title: String
+    let reloadID: Int
     let accessory: (Member) -> Accessory
     @State private var members: PagedListModel<Member>
 
+    /// - Parameter reloadID: Change it to load the members again, for example after changing a member's role.
     public init(
         channel: GroupChannel,
         title: String = "Members",
+        reloadID: Int = 0,
         source: @escaping @MainActor () -> PageSource<Member>,
         @ViewBuilder accessory: @escaping (Member) -> Accessory
     ) {
         self.channel = channel
         self.title = title
+        self.reloadID = reloadID
         self.accessory = accessory
         _members = State(initialValue: PagedListModel(source))
     }
@@ -226,14 +230,15 @@ public struct MemberListView<Accessory: View>: View {
                 }
                 .accessibilityIdentifier("member.\(member.userId)")
             }
-            if members.hasNext {
+            if members.hasNext, members.items.isEmpty == false {
                 ProgressView()
                     .frame(maxWidth: .infinity)
-                    .task { await members.loadNextPage() }
+                    .task(id: members.items.count) { await members.loadNextPage() }
             }
         }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+        .task(id: reloadID) { await members.reload() }
         .refreshable { await members.reload() }
         .errorAlert($members.error)
     }

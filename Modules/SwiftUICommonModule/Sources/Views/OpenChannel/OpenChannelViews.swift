@@ -38,10 +38,19 @@ struct OpenChannelListView: View {
             if channels.hasNext, channels.items.isEmpty == false {
                 ProgressView()
                     .frame(maxWidth: .infinity)
-                    .task { await channels.loadNextPage() }
+                    .task(id: channels.items.count) { await channels.loadNextPage() }
             }
         }
         .listStyle(.plain)
+        .overlay {
+            if channels.hasLoaded, channels.items.isEmpty {
+                if searchText.isEmpty {
+                    ContentUnavailableView("No Channels", systemImage: "bubble.left.and.bubble.right", description: Text("Create a channel with the + button."))
+                } else {
+                    ContentUnavailableView.search(text: searchText)
+                }
+            }
+        }
         .navigationTitle("Open Channels")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -71,7 +80,7 @@ struct CreateOpenChannelView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var isCreating = false
-    @State private var error: Error?
+    @State private var error: (any Error)?
 
     init() { }
 
@@ -118,6 +127,7 @@ public struct OpenChannelView: View {
     @State private var editingMessage: UserMessage?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.messageMenuItems) private var messageMenuItems
+    @Environment(\.replacesDefaultMessageMenuItems) private var replacesDefaultMenuItems
     @Environment(\.openChannelHeader) private var header
     @Environment(\.openChannelInput) private var customInput
 
@@ -126,16 +136,18 @@ public struct OpenChannelView: View {
     }
 
     public var body: some View {
-        MessageListView(messages: model.messages, revision: model.revision, hasPrevious: model.hasPrevious, loadPrevious: model.loadPrevious) { message in
-            MessageRow(message: message)
+        MessageListView(items: model.items, hasPrevious: model.hasPrevious, loadPrevious: model.loadPrevious) { item in
+            MessageRow(item: item)
                 .contextMenu {
-                    DefaultMessageMenuItems(
-                        message: message,
-                        onEdit: { editingMessage = $0 },
-                        onResend: { message in Task { await model.resend(message) } },
-                        onDelete: { message in Task { await model.delete(message) } }
-                    )
-                    messageMenuItems?(message)
+                    if replacesDefaultMenuItems == false {
+                        DefaultMessageMenuItems(
+                            message: item.message,
+                            onEdit: { editingMessage = $0 },
+                            onResend: { message in Task { await model.resend(message) } },
+                            onDelete: { message in Task { await model.delete(message) } }
+                        )
+                    }
+                    messageMenuItems?(item)
                 }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -152,9 +164,7 @@ public struct OpenChannelView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                // The SDK updates the channel in place, so pass the revision to redraw the menu on changes.
-                // Unlike `.id(_:)`, this keeps the menu's sheets and dialogs open.
-                OpenChannelMenu(channel: model.channel, revision: model.revision, onExit: { dismiss() })
+                OpenChannelMenu(onExit: { dismiss() })
             }
         }
         .textPrompt("Edit Message", isPresented: Binding(get: { editingMessage != nil }, set: { if $0 == false { editingMessage = nil } }), initialText: editingMessage?.message ?? "") { text in
@@ -162,8 +172,9 @@ public struct OpenChannelView: View {
             Task { await model.update(message, text: text) }
         }
         .environment(model)
-        .task { await model.start() }
-        .onDisappear { Task { await model.stop() } }
+        // Runs again when the view reappears, such as after a pushed screen closes. The user stays in the channel
+        // in the meantime, and the model exits it when the view goes away.
+        .task { await model.startIfNeeded() }
         .onChange(of: model.isChannelDeleted) { _, isDeleted in
             if isDeleted { dismiss() }
         }
@@ -173,27 +184,21 @@ public struct OpenChannelView: View {
 
 /// Add items with `.openChannelMenuItems { }`.
 struct OpenChannelMenu: View {
-    let channel: OpenChannel
-    let revision: Int
     let onExit: () -> Void
+    @Environment(OpenChannelModel.self) private var model
     @Environment(\.openChannelMenuItems) private var extraItems
     @State private var isShowingParticipants = false
     @State private var isRenaming = false
     @State private var isConfirmingDelete = false
-    @State private var error: Error?
+    @State private var error: (any Error)?
 
-    init(channel: OpenChannel, revision: Int = 0, onExit: @escaping () -> Void) {
-        self.channel = channel
-        self.revision = revision
+    init(onExit: @escaping () -> Void) {
         self.onExit = onExit
     }
 
-    private var isOperator: Bool {
-        guard let currentUser = SendbirdChat.getCurrentUser() else { return false }
-        return channel.isOperator(user: currentUser)
-    }
-
     var body: some View {
+        let channel = model.channel
+        let isOperator = SendbirdChat.getCurrentUser().map { channel.isOperator(user: $0) } ?? false
         Menu {
             Button("Participants", systemImage: "person.2") { isShowingParticipants = true }
             if isOperator {
@@ -206,12 +211,12 @@ struct OpenChannelMenu: View {
                 Button("Delete Channel", systemImage: "trash", role: .destructive) { isConfirmingDelete = true }
             }
         } label: {
-            Image(systemName: "ellipsis.circle")
+            Label("More", systemImage: "ellipsis.circle")
         }
         .accessibilityIdentifier("channel.menu")
         .sheet(isPresented: $isShowingParticipants) {
             NavigationStack {
-                ParticipantListView(channel: channel)
+                ParticipantListView(channel: model.channel)
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
                             Button("Done") { isShowingParticipants = false }
@@ -220,26 +225,26 @@ struct OpenChannelMenu: View {
                     }
             }
         }
-        .textPrompt("Rename Channel", isPresented: $isRenaming, initialText: channel.name) { name in
+        .textPrompt("Rename Channel", isPresented: $isRenaming, initialText: model.channel.name) { name in
             let params = OpenChannelUpdateParams()
             params.name = name
-            Task {
-                do { try await channel.update(params: params) } catch { self.error = error }
-            }
+            run { try await model.channel.update(params: params) }
         }
         .confirmationDialog("Delete this channel?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
-                Task {
-                    do {
-                        try await channel.delete()
-                        onExit()
-                    } catch {
-                        self.error = error
-                    }
+                run {
+                    try await model.channel.delete()
+                    onExit()
                 }
             }
         }
         .errorAlert($error)
+    }
+
+    private func run(_ action: @escaping @MainActor () async throws -> Void) {
+        Task {
+            do { try await action() } catch { self.error = error }
+        }
     }
 }
 
@@ -270,14 +275,20 @@ public struct ParticipantListView<Accessory: View>: View {
                 }
                 .accessibilityIdentifier("participant.\(user.userId)")
             }
-            if participants.hasNext {
+            if participants.hasNext, participants.items.isEmpty == false {
                 ProgressView()
                     .frame(maxWidth: .infinity)
-                    .task { await participants.loadNextPage() }
+                    .task(id: participants.items.count) { await participants.loadNextPage() }
+            }
+        }
+        .overlay {
+            if participants.hasLoaded, participants.items.isEmpty {
+                ContentUnavailableView("No Participants", systemImage: "person.2")
             }
         }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+        .task { await participants.reload() }
         .refreshable { await participants.reload() }
         .errorAlert($participants.error)
     }

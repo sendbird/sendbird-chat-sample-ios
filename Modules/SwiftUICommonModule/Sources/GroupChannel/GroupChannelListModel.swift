@@ -12,12 +12,17 @@ import Observation
 public final class GroupChannelListModel {
 
     public private(set) var channels: [GroupChannel] = []
-    /// Increases on every change. The SDK updates channels and messages in place, and `@Observable`
-    /// skips notifying when an array holds the same objects, so views read `revision` to redraw.
-    public private(set) var revision = 0
     public private(set) var hasNext = false
     public private(set) var isLoading = false
-    public var error: Error?
+    /// `true` once the first page has loaded or failed to load.
+    public private(set) var hasLoaded = false
+    public var error: (any Error)?
+    private var versions = Versions()
+
+    /// The channels with their versions, for views that show what changes in a channel.
+    public var items: [ChannelItem] {
+        channels.map { ChannelItem(channel: $0, version: versions[$0.channelURL]) }
+    }
 
     @ObservationIgnored private var collection: GroupChannelCollection?
     @ObservationIgnored private let events = GroupChannelCollectionEvents()
@@ -28,7 +33,10 @@ public final class GroupChannelListModel {
 
     public init(makeQuery: @escaping () -> GroupChannelListQuery = GroupChannelListModel.defaultQuery) {
         self.makeQuery = makeQuery
-        events.onChange = { [weak self] in self?.syncChannels() }
+        events.onChange = { [weak self] updatedChannels in
+            self?.versions.increase(updatedChannels.map(\.channelURL))
+            self?.syncChannels()
+        }
         channelEvents.onJoin = { [weak self] channel in self?.addChannelFromEvent(channel) }
         channelEvents.onChange = { [weak self] channel in self?.updateChannelFromEvent(channel) }
         channelEvents.onRemove = { [weak self] channelURL in self?.removeChannelFromEvent(channelURL) }
@@ -57,6 +65,7 @@ public final class GroupChannelListModel {
         channelsFromEvents = [:]
         isLoading = false
         await loadNextPage()
+        hasLoaded = true
     }
 
     public func loadNextPage() async {
@@ -81,8 +90,8 @@ public final class GroupChannelListModel {
     }
 
     /// Call after changing a channel in place.
-    public func refresh() {
-        syncChannels()
+    public func refresh(_ channel: GroupChannel) {
+        versions.increase([channel.channelURL])
     }
 
     /// Both the invitation and the join arrive for a new channel, so adding the same channel again does nothing.
@@ -97,6 +106,7 @@ public final class GroupChannelListModel {
     private func updateChannelFromEvent(_ channel: GroupChannel) {
         guard let collection, channelsFromEvents[channel.channelURL] != nil else { return }
         channelsFromEvents[channel.channelURL] = collection.query.belongsTo(channel: channel) ? channel : nil
+        versions.increase([channel.channelURL])
         syncChannels()
     }
 
@@ -109,32 +119,31 @@ public final class GroupChannelListModel {
         guard let collection else {
             channels = []
             hasNext = false
-            revision += 1
             return
         }
         let listedURLs = Set(collection.channelList.map(\.channelURL))
         channelsFromEvents = channelsFromEvents.filter { listedURLs.contains($0.key) == false }
         channels = collection.sortedChannelList(adding: Array(channelsFromEvents.values))
         hasNext = collection.hasNext
-        revision += 1
     }
 }
 
 /// The SDK calls delegates on the main queue by default.
 @MainActor
 final class GroupChannelCollectionEvents: NSObject, @preconcurrency GroupChannelCollectionDelegate {
-    var onChange: () -> Void = { }
+    /// Receives the channels that changed in place.
+    var onChange: (_ updatedChannels: [GroupChannel]) -> Void = { _ in }
 
     func channelCollection(_ collection: GroupChannelCollection, context: ChannelContext, addedChannels channels: [GroupChannel]) {
-        onChange()
+        onChange([])
     }
 
     func channelCollection(_ collection: GroupChannelCollection, context: ChannelContext, updatedChannels channels: [GroupChannel]) {
-        onChange()
+        onChange(channels)
     }
 
     func channelCollection(_ collection: GroupChannelCollection, context: ChannelContext, deletedChannelURLs: [String]) {
-        onChange()
+        onChange([])
     }
 }
 
@@ -199,10 +208,6 @@ extension GroupChannelCollection {
     /// channels without messages last, and compares their creation time in seconds with the time of the
     /// last message of other channels in milliseconds. This sorts the list again by the latest activity,
     /// with both times in milliseconds.
-    var sortedChannelList: [GroupChannel] {
-        sortedChannelList(adding: [])
-    }
-
     func sortedChannelList(adding otherChannels: [GroupChannel]) -> [GroupChannel] {
         let listedURLs = Set(channelList.map(\.channelURL))
         let channels = channelList + otherChannels.filter { listedURLs.contains($0.channelURL) == false }

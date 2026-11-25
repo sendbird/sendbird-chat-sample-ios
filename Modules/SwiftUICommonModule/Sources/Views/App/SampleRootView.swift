@@ -12,7 +12,6 @@ public struct SampleRootView<Content: View>: View {
     let content: () -> Content
     @State private var session = ChatSession()
     @State private var didTryReconnect = false
-    @Environment(\.willDisconnect) private var willDisconnect
 
     public init(title: String, @ViewBuilder content: @escaping () -> Content) {
         self.title = title
@@ -21,18 +20,16 @@ public struct SampleRootView<Content: View>: View {
 
     public var body: some View {
         Group {
-            switch session.state {
-            case .connected:
+            if session.state == .connected {
                 content()
-            case .connecting where didTryReconnect == false:
+            } else if didTryReconnect == false, session.lastUserId != nil {
                 ProgressView("Connecting…")
-            case .disconnected, .connecting:
+            } else {
                 LoginView(title: title)
             }
         }
         .environment(session)
         .task {
-            session.willDisconnect = willDisconnect
             await session.reconnectIfPossible()
             didTryReconnect = true
         }
@@ -45,7 +42,7 @@ struct LoginView: View {
     @Environment(ChatSession.self) private var session
     @State private var userId = ""
     @State private var nickname = ""
-    @State private var error: Error?
+    @State private var error: (any Error)?
 
     init(title: String) {
         self.title = title
@@ -82,7 +79,13 @@ struct LoginView: View {
                 }
             }
             .navigationTitle(title)
-            .onAppear { userId = session.lastUserId ?? userId }
+            .onAppear {
+                userId = session.lastUserId ?? userId
+                if let reconnectError = session.reconnectError {
+                    error = reconnectError
+                    session.reconnectError = nil
+                }
+            }
             .errorAlert($error)
         }
     }

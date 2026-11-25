@@ -9,7 +9,7 @@ import SwiftUI
 // MARK: - Error alert
 
 public extension View {
-    func errorAlert(_ error: Binding<Error?>) -> some View {
+    func errorAlert(_ error: Binding<(any Error)?>) -> some View {
         alert(
             "Error",
             isPresented: Binding(get: { error.wrappedValue != nil }, set: { if $0 == false { error.wrappedValue = nil } }),
@@ -83,26 +83,6 @@ public extension GroupChannel {
         if name.isEmpty == false, name != "Group Channel" { return name }
         let others = members.filter { $0.userId != SendbirdChat.getCurrentUser()?.userId }.map(\.displayName)
         return others.isEmpty ? "Group Channel" : others.joined(separator: ", ")
-    }
-}
-
-public struct EmptyStateView: View {
-    let title: String
-    let systemImage: String
-    let description: String?
-
-    public init(_ title: String, systemImage: String, description: String? = nil) {
-        self.title = title
-        self.systemImage = systemImage
-        self.description = description
-    }
-
-    public var body: some View {
-        ContentUnavailableView {
-            Label(title, systemImage: systemImage)
-        } description: {
-            if let description { Text(description) }
-        }
     }
 }
 

@@ -11,53 +11,48 @@ import UniformTypeIdentifiers
 // MARK: - Message list
 
 public struct MessageListView<Row: View>: View {
-    let messages: [BaseMessage]
-    let revision: Int
+    let items: [MessageItem]
     let hasPrevious: Bool
     let loadPrevious: () async -> Void
-    let row: (BaseMessage) -> Row
+    let row: (MessageItem) -> Row
+    @State private var position = ScrollPosition(edge: .bottom)
 
-    /// - Parameters:
-    ///   - messages: The messages, oldest first.
-    ///   - revision: The `revision` of the model. The rows receive it as `messageRevision`.
+    /// - Parameter items: The messages, oldest first.
     public init(
-        messages: [BaseMessage],
-        revision: Int,
+        items: [MessageItem],
         hasPrevious: Bool,
         loadPrevious: @escaping () async -> Void,
-        @ViewBuilder row: @escaping (BaseMessage) -> Row
+        @ViewBuilder row: @escaping (MessageItem) -> Row
     ) {
-        self.messages = messages
-        self.revision = revision
+        self.items = items
         self.hasPrevious = hasPrevious
         self.loadPrevious = loadPrevious
         self.row = row
     }
 
     public var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(spacing: 8) {
-                    if hasPrevious {
-                        ProgressView()
-                            .frame(maxWidth: .infinity)
-                            .task { await loadPrevious() }
-                    }
-                    ForEach(messages, id: \.listID) { message in
-                        row(message).id(message.listID)
-                    }
+        ScrollView {
+            LazyVStack(spacing: 8) {
+                if hasPrevious {
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                        // Loads again while the spinner stays on screen after a page.
+                        .task(id: items.first?.id) { await loadPrevious() }
                 }
-                .environment(\.messageRevision, revision)
-                .padding(.horizontal)
-                .padding(.vertical, 8)
+                ForEach(items) { item in
+                    row(item)
+                }
             }
-            .defaultScrollAnchor(.bottom)
-            .scrollDismissesKeyboard(.interactively)
-            .accessibilityIdentifier("messageList")
-            .onChange(of: messages.last?.listID) { _, lastID in
-                guard let lastID else { return }
-                withAnimation { proxy.scrollTo(lastID, anchor: .bottom) }
-            }
+            .scrollTargetLayout()
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+        }
+        .scrollPosition($position)
+        .defaultScrollAnchor(.bottom)
+        .scrollDismissesKeyboard(.interactively)
+        .accessibilityIdentifier("messageList")
+        .onChange(of: items.last?.id) {
+            withAnimation { position.scrollTo(edge: .bottom) }
         }
     }
 }
@@ -65,18 +60,19 @@ public struct MessageListView<Row: View>: View {
 // MARK: - Message row
 
 public struct MessageRow: View {
-    let message: BaseMessage
+    let item: MessageItem
     @Environment(\.messageContent) private var customContent
     @Environment(\.messageAccessory) private var accessory
-    @Environment(\.messageRevision) private var revision
 
-    public init(message: BaseMessage) {
-        self.message = message
+    public init(item: MessageItem) {
+        self.item = item
     }
 
     public var body: some View {
-        if message is AdminMessage {
-            Text((message as? AdminMessage)?.message ?? "")
+        let message = item.message
+        let isMine = message.isMine
+        if let adminMessage = message as? AdminMessage {
+            Text(adminMessage.message)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -84,26 +80,26 @@ public struct MessageRow: View {
                 .padding(.vertical, 4)
         } else {
             HStack(alignment: .bottom, spacing: 8) {
-                if message.isMine {
+                if isMine {
                     Spacer(minLength: 48)
                 } else {
                     AvatarView(user: message.sender, size: 28)
                 }
-                VStack(alignment: message.isMine ? .trailing : .leading, spacing: 4) {
-                    if message.isMine == false {
+                VStack(alignment: isMine ? .trailing : .leading, spacing: 4) {
+                    if isMine == false {
                         Text(message.sender?.displayName ?? "")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     if let customContent {
-                        customContent(message)
+                        customContent(item)
                     } else {
-                        MessageBubble(message: message)
+                        MessageBubble(item: item)
                     }
-                    accessory?(message)
-                    MessageStatusView(message: message)
+                    accessory?(item)
+                    MessageStatusView(item: item)
                 }
-                if message.isMine == false {
+                if isMine == false {
                     Spacer(minLength: 48)
                 }
             }
@@ -112,17 +108,17 @@ public struct MessageRow: View {
 }
 
 public struct MessageBubble: View {
-    let message: BaseMessage
-    @Environment(\.messageRevision) private var revision
+    let item: MessageItem
 
-    public init(message: BaseMessage) {
-        self.message = message
+    public init(item: MessageItem) {
+        self.item = item
     }
 
     public var body: some View {
+        let message = item.message
         Group {
-            if let fileMessage = message as? FileMessage {
-                FileMessageContent(message: fileMessage)
+            if message is FileMessage {
+                FileMessageContent(item: item)
             } else {
                 Text(message.message)
                     .padding(.horizontal, 12)
@@ -137,14 +133,20 @@ public struct MessageBubble: View {
 }
 
 struct FileMessageContent: View {
-    let message: FileMessage
-    @Environment(\.messageRevision) private var revision
+    let item: MessageItem
 
-    init(message: FileMessage) {
-        self.message = message
+    init(item: MessageItem) {
+        self.item = item
     }
 
     var body: some View {
+        if let message = item.message as? FileMessage {
+            content(of: message)
+        }
+    }
+
+    @ViewBuilder
+    private func content(of message: FileMessage) -> some View {
         if message.type.hasPrefix("image") {
             let url = message.thumbnails?.first?.url ?? message.url
             AsyncImage(url: URL(string: url)) { image in
@@ -164,14 +166,14 @@ struct FileMessageContent: View {
 }
 
 struct MessageStatusView: View {
-    let message: BaseMessage
-    @Environment(\.messageRevision) private var revision
+    let item: MessageItem
 
-    init(message: BaseMessage) {
-        self.message = message
+    init(item: MessageItem) {
+        self.item = item
     }
 
     var body: some View {
+        let message = item.message
         switch message.sendingStatus {
         case .pending:
             ProgressView().controlSize(.mini)
@@ -194,24 +196,37 @@ struct MessageStatusView: View {
 
 // MARK: - Message input
 
-public struct MessageInputBar: View {
+public struct MessageInputBar<Accessory: View>: View {
     let placeholder: String
+    let externalText: Binding<String>?
     let onSendText: (String) async -> Void
     let onSendFile: ((SampleFile) async -> Void)?
-    @State private var text = ""
+    let accessory: Accessory
+    @State private var localText = ""
     @State private var photo: PhotosPickerItem?
     @State private var isPhotoPickerPresented = false
     @State private var isFileImporterPresented = false
+    @State private var error: (any Error)?
 
+    /// - Parameters:
+    ///   - text: The text being typed, for a sample that follows it, such as for typing indicators or mentions.
+    ///   - onSendFile: `nil` hides the attach button.
+    ///   - accessory: Shows before the send button, such as a button that sends the text another way.
     public init(
         placeholder: String = "Message",
+        text: Binding<String>? = nil,
         onSendText: @escaping (String) async -> Void,
-        onSendFile: ((SampleFile) async -> Void)? = nil
+        onSendFile: ((SampleFile) async -> Void)? = nil,
+        @ViewBuilder accessory: () -> Accessory
     ) {
         self.placeholder = placeholder
+        self.externalText = text
         self.onSendText = onSendText
         self.onSendFile = onSendFile
+        self.accessory = accessory()
     }
+
+    private var text: Binding<String> { externalText ?? $localText }
 
     public var body: some View {
         HStack(alignment: .bottom, spacing: 8) {
@@ -220,24 +235,30 @@ public struct MessageInputBar: View {
                     Button("Photo or Video", systemImage: "photo") { isPhotoPickerPresented = true }
                     Button("File", systemImage: "doc") { isFileImporterPresented = true }
                 } label: {
-                    Image(systemName: "plus.circle.fill").font(.title2)
+                    Label("Attach", systemImage: "plus.circle.fill")
+                        .labelStyle(.iconOnly)
+                        .font(.title2)
                 }
                 .accessibilityIdentifier("messageInput.attach")
             }
 
-            TextField(placeholder, text: $text, axis: .vertical)
+            TextField(placeholder, text: text, axis: .vertical)
                 .lineLimit(1...5)
                 .textFieldStyle(.roundedBorder)
                 .accessibilityIdentifier("messageInput.text")
 
+            accessory
+
             Button {
-                let message = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                text = ""
+                let message = text.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
+                text.wrappedValue = ""
                 Task { await onSendText(message) }
             } label: {
-                Image(systemName: "arrow.up.circle.fill").font(.title2)
+                Label("Send", systemImage: "arrow.up.circle.fill")
+                    .labelStyle(.iconOnly)
+                    .font(.title2)
             }
-            .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .disabled(text.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             .accessibilityIdentifier("messageInput.send")
         }
         .padding(.horizontal)
@@ -248,31 +269,64 @@ public struct MessageInputBar: View {
             guard case .success(let url) = result else { return }
             Task { await sendFile(at: url) }
         }
-        .onChange(of: photo) { _, photo in
+        .task(id: photo) {
             guard let photo else { return }
+            await send(photo)
             self.photo = nil
-            Task { await send(photo) }
         }
+        .errorAlert($error)
     }
 
     private func send(_ item: PhotosPickerItem) async {
-        guard let onSendFile, let data = try? await item.loadTransferable(type: Data.self) else { return }
-        let type = item.supportedContentTypes.first ?? .jpeg
-        if type.conforms(to: .image), let image = UIImage(data: data), let jpeg = image.jpegDataForUpload() {
-            await onSendFile(SampleFile(data: jpeg, name: "\(UUID().uuidString).jpg", mimeType: "image/jpeg"))
-            return
+        guard let onSendFile else { return }
+        do {
+            guard let data = try await item.loadTransferable(type: Data.self) else { return }
+            await onSendFile(await SampleFile.make(from: data, type: item.supportedContentTypes.first ?? .jpeg))
+        } catch {
+            self.error = error
         }
-        let name = "\(UUID().uuidString).\(type.preferredFilenameExtension ?? "dat")"
-        await onSendFile(SampleFile(data: data, name: name, mimeType: type.preferredMIMEType ?? "application/octet-stream"))
     }
 
     private func sendFile(at url: URL) async {
         guard let onSendFile else { return }
+        do {
+            await onSendFile(try await SampleFile.make(contentsOf: url))
+        } catch {
+            self.error = error
+        }
+    }
+}
+
+extension SampleFile {
+    /// Converts an image to a JPEG small enough to upload. Runs off the main actor.
+    @concurrent
+    nonisolated static func make(from data: Data, type: UTType) async -> SampleFile {
+        if type.conforms(to: .image), let jpeg = UIImage(data: data)?.jpegDataForUpload() {
+            return SampleFile(data: jpeg, name: "\(UUID().uuidString).jpg", mimeType: "image/jpeg")
+        }
+        let name = "\(UUID().uuidString).\(type.preferredFilenameExtension ?? "dat")"
+        return SampleFile(data: data, name: name, mimeType: type.preferredMIMEType ?? "application/octet-stream")
+    }
+
+    /// Reads a file picked with the file importer. Runs off the main actor.
+    @concurrent
+    nonisolated static func make(contentsOf url: URL) async throws -> SampleFile {
         let didAccess = url.startAccessingSecurityScopedResource()
         defer { if didAccess { url.stopAccessingSecurityScopedResource() } }
-        guard let data = try? Data(contentsOf: url) else { return }
+        let data = try Data(contentsOf: url)
         let mimeType = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
-        await onSendFile(SampleFile(data: data, name: url.lastPathComponent, mimeType: mimeType))
+        return SampleFile(data: data, name: url.lastPathComponent, mimeType: mimeType)
+    }
+}
+
+public extension MessageInputBar where Accessory == EmptyView {
+    init(
+        placeholder: String = "Message",
+        text: Binding<String>? = nil,
+        onSendText: @escaping (String) async -> Void,
+        onSendFile: ((SampleFile) async -> Void)? = nil
+    ) {
+        self.init(placeholder: placeholder, text: text, onSendText: onSendText, onSendFile: onSendFile) { EmptyView() }
     }
 }
 
@@ -283,7 +337,6 @@ struct DefaultMessageMenuItems: View {
     let onEdit: (UserMessage) -> Void
     let onResend: (BaseMessage) -> Void
     let onDelete: (BaseMessage) -> Void
-    @Environment(\.messageRevision) private var revision
 
     init(
         message: BaseMessage,
@@ -318,7 +371,7 @@ struct DefaultMessageMenuItems: View {
 // MARK: - Image upload
 
 public extension UIImage {
-    func jpegDataForUpload(maxDimension: CGFloat = 1600, compressionQuality: CGFloat = 0.8) -> Data? {
+    nonisolated func jpegDataForUpload(maxDimension: CGFloat = 1600, compressionQuality: CGFloat = 0.8) -> Data? {
         let longerSide = max(size.width, size.height)
         guard longerSide > maxDimension else { return jpegData(compressionQuality: compressionQuality) }
         let scale = maxDimension / longerSide

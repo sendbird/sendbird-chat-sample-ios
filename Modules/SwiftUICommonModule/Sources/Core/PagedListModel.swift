@@ -11,16 +11,13 @@ import Observation
 @Observable
 public final class PagedListModel<Item> {
 
-    public private(set) var items: [Item] = [] {
-        didSet { revision += 1 }
-    }
-    /// Increases on every change. The SDK updates channels, users and messages in place, and `@Observable`
-    /// skips notifying when an array holds the same objects, so views read `revision` to redraw.
-    public private(set) var revision = 0
+    public private(set) var items: [Item] = []
     public private(set) var isLoading = false
-    public var error: Error?
+    /// `true` once the first page has loaded or failed to load.
+    public private(set) var hasLoaded = false
+    public var error: (any Error)?
 
-    public var hasNext: Bool { source?.hasNext() ?? true }
+    public var hasNext: Bool { source?.hasNext() ?? false }
 
     @ObservationIgnored private var makeSource: @MainActor () -> PageSource<Item>
     @ObservationIgnored private var source: PageSource<Item>?
@@ -37,16 +34,31 @@ public final class PagedListModel<Item> {
         await reload()
     }
 
+    /// Loads the first page with a new query. The current items stay until the page arrives.
     public func reload() async {
         generation += 1
-        source = makeSource()
-        items = []
-        isLoading = false
-        await loadNextPage()
+        let generation = generation
+        let source = makeSource()
+        self.source = source
+        isLoading = true
+        defer {
+            if generation == self.generation {
+                isLoading = false
+                hasLoaded = true
+            }
+        }
+        do {
+            let page = try await source.loadNext()
+            guard generation == self.generation else { return }
+            items = page
+        } catch {
+            guard generation == self.generation else { return }
+            items = []
+            self.error = error
+        }
     }
 
     public func loadNextPage() async {
-        if source == nil { source = makeSource() }
         guard let source, source.hasNext(), isLoading == false else { return }
         let generation = generation
         isLoading = true
@@ -59,15 +71,6 @@ public final class PagedListModel<Item> {
             guard generation == self.generation else { return }
             self.error = error
         }
-    }
-
-    /// Call after changing an item in place.
-    public func refresh() {
-        revision += 1
-    }
-
-    public func removeAll(where predicate: (Item) -> Bool) {
-        items.removeAll(where: predicate)
     }
 }
 
