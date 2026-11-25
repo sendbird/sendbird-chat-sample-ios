@@ -19,8 +19,8 @@ struct MentionUsersInMessageOpenChannelApp: App {
     var body: some Scene {
         WindowGroup {
             OpenChannelSampleView(title: "Mention Users")
-                .openChannelInput { channel in
-                    MentionMessageInput(channel: channel)
+                .openChannelInput {
+                    MentionMessageInput()
                 }
                 .messageAccessory { item in
                     MentionsView(item: item)
@@ -30,7 +30,6 @@ struct MentionUsersInMessageOpenChannelApp: App {
 }
 
 struct MentionMessageInput: View {
-    let channel: OpenChannel
     @Environment(OpenChannelModel.self) private var model
     @State private var mentionedUsers: [User] = []
     @State private var isPickingUsers = false
@@ -60,7 +59,7 @@ struct MentionMessageInput: View {
         .background(.bar)
         .sheet(isPresented: $isPickingUsers) {
             NavigationStack {
-                MentionPickerView(channel: channel, selection: $mentionedUsers)
+                MentionPickerView(channel: model.channel, selection: $mentionedUsers)
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
                             Button("Done") { isPickingUsers = false }

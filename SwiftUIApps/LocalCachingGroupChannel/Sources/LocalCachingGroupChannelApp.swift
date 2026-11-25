@@ -26,8 +26,6 @@ import SwiftUICommonModule
 @main
 struct LocalCachingGroupChannelApp: App {
     init() {
-        SendbirdLogger.setLevel(.error)
-
         // `maxSize` is in megabytes (64 at least). These are the default values.
         // Over the limit at a `connect` (not a reconnection), the SDK clears cached users, then deletes
         // sent messages, starting with the channel whose message collection was used least recently.
@@ -35,13 +33,7 @@ struct LocalCachingGroupChannelApp: App {
         cacheConfig.maxSize = 256
         cacheConfig.clearOrder = .messageCollectionAccessedAt
 
-        let params = InitParams(
-            applicationId: SampleEnvironment.sampleApplicationId,
-            isLocalCachingEnabled: true,
-            localCacheConfig: cacheConfig,
-            appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        )
-        SendbirdChat.initialize(params: params)
+        SampleEnvironment.initializeSendbirdChat(isLocalCachingEnabled: true, localCacheConfig: cacheConfig)
     }
 
     var body: some Scene {
@@ -56,7 +48,7 @@ struct LocalCachingSampleView: View {
 
     var body: some View {
         GroupChannelSampleView(title: "Local Caching")
-            .groupChannelHeader { _ in
+            .groupChannelHeader {
                 OfflineBanner()
             }
             .groupChannelMenuItems { channel in

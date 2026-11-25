@@ -122,12 +122,6 @@ public final class GroupChannelModel {
         }
     }
 
-    public func dispose() {
-        collection?.dispose()
-        collection = nil
-        isLoading = false
-    }
-
     // MARK: Sending
 
     public func sendMessage(_ text: String) async {

@@ -32,7 +32,7 @@ struct MuteChannelView: View {
 
     var body: some View {
         GroupChannelView(channel: channel)
-            .groupChannelInput { _ in
+            .groupChannelInput {
                 MutedAwareMessageInput()
             }
             .groupChannelMenuItems { channel in

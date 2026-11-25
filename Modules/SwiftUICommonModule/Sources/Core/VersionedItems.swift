@@ -44,13 +44,15 @@ public struct ChannelItem: Identifiable, Equatable {
     }
 }
 
-/// The versions of the objects that changed in place, by list ID.
-struct Versions: Equatable {
+/// The versions of the objects that changed in place, by ID, for a model that makes `MessageItem`s or `ChannelItem`s.
+public struct Versions: Equatable {
     private var values: [String: Int] = [:]
 
-    subscript(id: String) -> Int { values[id, default: 0] }
+    public init() { }
 
-    mutating func increase(_ ids: some Sequence<String>) {
+    public subscript(id: String) -> Int { values[id, default: 0] }
+
+    public mutating func increase(_ ids: some Sequence<String>) {
         for id in ids { values[id, default: 0] += 1 }
     }
 }

@@ -22,7 +22,7 @@ struct PollsGroupChannelApp: App {
                 .messageContent { item in
                     PollMessageContent(item: item)
                 }
-                .groupChannelInput { _ in
+                .groupChannelInput {
                     PollMessageInputBar()
                 }
         }

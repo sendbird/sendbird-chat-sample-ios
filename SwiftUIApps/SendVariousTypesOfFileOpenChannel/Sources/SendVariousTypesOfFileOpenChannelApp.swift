@@ -21,7 +21,7 @@ struct SendVariousTypesOfFileOpenChannelApp: App {
     var body: some Scene {
         WindowGroup {
             OpenChannelSampleView(title: "Send Various Types of File")
-                .openChannelInput { _ in
+                .openChannelInput {
                     VariousFilesInput()
                 }
                 .messageAccessory { item in

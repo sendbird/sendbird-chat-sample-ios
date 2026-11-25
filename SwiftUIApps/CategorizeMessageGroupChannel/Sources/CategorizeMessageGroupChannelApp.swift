@@ -37,7 +37,7 @@ struct CategorizeMessageGroupChannelApp: App {
             .messageMenuItems { item in
                 CategoryMenuItems(item: item)
             }
-            .groupChannelInput { _ in
+            .groupChannelInput {
                 CategorizedMessageInput()
             }
         }

@@ -15,7 +15,8 @@ public enum SampleEnvironment {
     @MainActor
     public static func initializeSendbirdChat(
         applicationId: String = sampleApplicationId,
-        isLocalCachingEnabled: Bool = true
+        isLocalCachingEnabled: Bool = true,
+        localCacheConfig: LocalCacheConfig? = nil
     ) {
         // Covers every Sendbird SDK layer, including the auth SDK's connection layer.
         SendbirdLogger.setLevel(.error)
@@ -23,6 +24,7 @@ public enum SampleEnvironment {
         let params = InitParams(
             applicationId: applicationId,
             isLocalCachingEnabled: isLocalCachingEnabled,
+            localCacheConfig: localCacheConfig,
             appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
         )
         SendbirdChat.initialize(params: params)

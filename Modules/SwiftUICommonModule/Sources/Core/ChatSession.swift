@@ -46,7 +46,12 @@ public final class ChatSession {
             if let nickname, nickname.isEmpty == false, nickname != user.nickname {
                 let params = UserUpdateParams()
                 params.nickname = nickname
-                try await SendbirdChat.updateCurrentUserInfo(params: params)
+                do {
+                    try await SendbirdChat.updateCurrentUserInfo(params: params)
+                } catch {
+                    await SendbirdChat.disconnect()
+                    throw error
+                }
             }
             currentUser = SendbirdChat.getCurrentUser() ?? user
             lastUserId = userId

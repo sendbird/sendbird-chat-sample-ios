@@ -35,7 +35,7 @@ struct ChannelMetaChannelView: View {
 
     var body: some View {
         OpenChannelView(channel: meta.channel)
-            .openChannelHeader { _ in
+            .openChannelHeader {
                 ChannelMetaHeader()
             }
             .environment(meta)

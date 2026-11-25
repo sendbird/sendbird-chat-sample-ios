@@ -152,9 +152,9 @@ public struct OpenChannelView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
-                header?(model.channel)
+                header?()
                 if let customInput {
-                    customInput(model.channel)
+                    customInput()
                 } else {
                     MessageInputBar(onSendText: model.sendMessage, onSendFile: model.sendFile)
                 }
@@ -172,6 +172,15 @@ public struct OpenChannelView: View {
             Task { await model.update(message, text: text) }
         }
         .environment(model)
+        .overlay {
+            if model.messages.isEmpty {
+                if model.isLoading {
+                    ProgressView()
+                } else {
+                    ContentUnavailableView("No Messages", systemImage: "bubble.left.and.bubble.right")
+                }
+            }
+        }
         // Runs again when the view reappears, such as after a pushed screen closes. The user stays in the channel
         // in the meantime, and the model exits it when the view goes away.
         .task { await model.startIfNeeded() }

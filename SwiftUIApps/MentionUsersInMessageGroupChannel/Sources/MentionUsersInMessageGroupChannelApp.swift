@@ -19,7 +19,7 @@ struct MentionUsersInMessageGroupChannelApp: App {
     var body: some Scene {
         WindowGroup {
             GroupChannelSampleView(title: "Mention Users")
-                .groupChannelInput { _ in
+                .groupChannelInput {
                     MentionInputBar()
                 }
                 .messageContent { item in

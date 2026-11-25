@@ -21,21 +21,30 @@ public struct GroupChannelSampleView<ChannelScreen: View>: View {
         self.channelScreen = channelScreen
     }
 
-    @State private var path: [GroupChannel] = []
-
     public var body: some View {
         SampleRootView(title: title) {
-            TabView {
-                Tab("Channels", systemImage: "bubble.left.and.bubble.right") {
-                    NavigationStack(path: $path) {
-                        GroupChannelListView(makeQuery: makeQuery)
-                            .navigationDestination(for: GroupChannel.self, destination: channelScreen)
-                    }
-                    .environment(\.openGroupChannel) { path.append($0) }
+            GroupChannelTabs(makeQuery: makeQuery, channelScreen: channelScreen)
+        }
+    }
+}
+
+/// Inside `SampleRootView`, so the navigation path goes away with the connected user.
+private struct GroupChannelTabs<ChannelScreen: View>: View {
+    let makeQuery: () -> GroupChannelListQuery
+    let channelScreen: (GroupChannel) -> ChannelScreen
+    @State private var path: [GroupChannel] = []
+
+    var body: some View {
+        TabView {
+            Tab("Channels", systemImage: "bubble.left.and.bubble.right") {
+                NavigationStack(path: $path) {
+                    GroupChannelListView(makeQuery: makeQuery)
+                        .navigationDestination(for: GroupChannel.self, destination: channelScreen)
                 }
-                Tab("Settings", systemImage: "gearshape") {
-                    SettingsView()
-                }
+                .environment(\.openGroupChannel) { path.append($0) }
+            }
+            Tab("Settings", systemImage: "gearshape") {
+                SettingsView()
             }
         }
     }

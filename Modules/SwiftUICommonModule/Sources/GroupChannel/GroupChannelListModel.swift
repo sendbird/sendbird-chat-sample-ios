@@ -84,16 +84,6 @@ public final class GroupChannelListModel {
         }
     }
 
-    public func dispose() {
-        collection?.dispose()
-        collection = nil
-    }
-
-    /// Call after changing a channel in place.
-    public func refresh(_ channel: GroupChannel) {
-        versions.increase([channel.channelURL])
-    }
-
     /// Both the invitation and the join arrive for a new channel, so adding the same channel again does nothing.
     private func addChannelFromEvent(_ channel: GroupChannel) {
         guard let collection,

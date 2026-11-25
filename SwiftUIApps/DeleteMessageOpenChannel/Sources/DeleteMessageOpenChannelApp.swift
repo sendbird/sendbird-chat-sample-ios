@@ -50,7 +50,7 @@ struct DeleteMessageChannelView: View {
             .messageMenuItems(replacingDefaults: true) { item in
                 DeleteMessageMenuItems(item: item) { pendingDeletion = $0 }
             }
-            .openChannelHeader { [isNoticeVisible] _ in
+            .openChannelHeader { [isNoticeVisible] in
                 DeletionNotice(isVisible: isNoticeVisible)
             }
             .confirmationDialog(

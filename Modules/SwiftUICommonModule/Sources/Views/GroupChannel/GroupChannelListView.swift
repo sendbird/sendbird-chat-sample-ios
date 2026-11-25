@@ -60,7 +60,7 @@ public struct GroupChannelListView: View {
             CreateGroupChannelView()
         }
         .refreshable { await model.reload() }
-        .task { if model.channels.isEmpty { await model.reload() } }
+        .task { if model.hasLoaded == false { await model.reload() } }
         .errorAlert($model.error)
     }
 }
@@ -215,7 +215,7 @@ struct UserPickerView<Header: View>: View {
                 if users.hasNext, users.items.isEmpty == false {
                     ProgressView()
                         .frame(maxWidth: .infinity)
-                        .task { await users.loadNextPage() }
+                        .task(id: users.items.count) { await users.loadNextPage() }
                 }
             }
         }

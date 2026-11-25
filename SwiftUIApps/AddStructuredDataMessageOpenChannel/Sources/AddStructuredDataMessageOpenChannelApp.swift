@@ -19,7 +19,7 @@ struct AddStructuredDataMessageOpenChannelApp: App {
     var body: some Scene {
         WindowGroup {
             OpenChannelSampleView(title: "Add Structured Data to Message")
-                .openChannelInput { _ in
+                .openChannelInput {
                     StructuredDataMessageInput()
                 }
                 .messageAccessory { item in

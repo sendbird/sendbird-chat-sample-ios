@@ -32,7 +32,7 @@ struct OperatorsChannelView: View {
 
     var body: some View {
         GroupChannelView(channel: channel)
-            .groupChannelHeader { _ in
+            .groupChannelHeader {
                 MyRoleBanner()
             }
             .groupChannelMenuItems { _ in

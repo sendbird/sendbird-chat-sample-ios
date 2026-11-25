@@ -11,6 +11,7 @@ public struct GroupChannelView: View {
     @State private var model: GroupChannelModel
     @State private var editingMessage: UserMessage?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.messageMenuItems) private var messageMenuItems
     @Environment(\.replacesDefaultMessageMenuItems) private var replacesDefaultMenuItems
     @Environment(\.groupChannelHeader) private var header
@@ -37,9 +38,9 @@ public struct GroupChannelView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
-                header?(model.channel)
+                header?()
                 if let customInput {
-                    customInput(model.channel)
+                    customInput()
                 } else {
                     MessageInputBar(onSendText: model.sendMessage, onSendFile: model.sendFile)
                 }
@@ -57,13 +58,21 @@ public struct GroupChannelView: View {
             Task { await model.update(message, text: text) }
         }
         .environment(model)
+        .overlay {
+            if model.messages.isEmpty {
+                if model.isLoading {
+                    ProgressView()
+                } else {
+                    ContentUnavailableView("No Messages", systemImage: "bubble.left.and.bubble.right")
+                }
+            }
+        }
         // Runs again when the view reappears, such as after a pushed screen closes. The collection keeps receiving
         // events in the meantime, and the model disposes it when the view goes away.
-        .task {
-            await model.startIfNeeded()
-            await model.markAsRead()
-        }
-        .task(id: model.messages.last?.messageId) {
+        .task { await model.startIfNeeded() }
+        // Marks the messages read when they load, when a new one arrives, and when the app comes back to the foreground.
+        .task(id: MarkAsReadTrigger(lastMessageId: model.messages.last?.messageId, scenePhase: scenePhase)) {
+            guard scenePhase == .active, model.messages.isEmpty == false else { return }
             await model.markAsRead()
         }
         .onChange(of: model.isChannelDeleted) { _, isDeleted in
@@ -71,6 +80,11 @@ public struct GroupChannelView: View {
         }
         .errorAlert($model.error)
     }
+}
+
+private struct MarkAsReadTrigger: Equatable {
+    let lastMessageId: Int64?
+    let scenePhase: ScenePhase
 }
 
 /// Add items with `.groupChannelMenuItems { }`.

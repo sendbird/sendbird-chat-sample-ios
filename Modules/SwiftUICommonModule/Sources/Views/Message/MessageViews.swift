@@ -16,6 +16,7 @@ public struct MessageListView<Row: View>: View {
     let loadPrevious: () async -> Void
     let row: (MessageItem) -> Row
     @State private var position = ScrollPosition(edge: .bottom)
+    @State private var isNearBottom = true
 
     /// - Parameter items: The messages, oldest first.
     public init(
@@ -51,7 +52,14 @@ public struct MessageListView<Row: View>: View {
         .defaultScrollAnchor(.bottom)
         .scrollDismissesKeyboard(.interactively)
         .accessibilityIdentifier("messageList")
+        .onScrollGeometryChange(for: Bool.self) { geometry in
+            geometry.contentOffset.y + geometry.containerSize.height >= geometry.contentSize.height - 80
+        } action: { _, isNearBottom in
+            self.isNearBottom = isNearBottom
+        }
+        // Follows new messages, unless the user scrolled up to read older ones.
         .onChange(of: items.last?.id) {
+            guard isNearBottom || items.last?.message.isMine == true else { return }
             withAnimation { position.scrollTo(edge: .bottom) }
         }
     }

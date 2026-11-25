@@ -116,7 +116,7 @@ struct MarkAsReadChannelView: View {
 
     var body: some View {
         GroupChannelView(channel: channel)
-            .groupChannelHeader { _ in
+            .groupChannelHeader {
                 ReadReceiptBanner()
             }
             .environment(readReceipts)

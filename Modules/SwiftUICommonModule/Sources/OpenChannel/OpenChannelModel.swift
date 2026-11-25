@@ -102,13 +102,6 @@ public final class OpenChannelModel {
         await loadLatest()
     }
 
-    public func stop() async {
-        isStarted = false
-        SendbirdChat.removeChannelDelegate(forIdentifier: identifier)
-        SendbirdChat.removeConnectionDelegate(forIdentifier: identifier)
-        try? await channel.exit()
-    }
-
     func loadLatest() async {
         loadGeneration += 1
         let generation = loadGeneration
@@ -224,16 +217,6 @@ public final class OpenChannelModel {
         } catch {
             self.error = error
         }
-    }
-
-    /// Call after applying an event to a message in place, such as a reaction event.
-    public func refresh(_ message: BaseMessage) {
-        messageVersions.increase([message.listID])
-    }
-
-    /// Call after changing the channel in place.
-    public func refreshChannel() {
-        channelVersion += 1
     }
 
     // MARK: Private

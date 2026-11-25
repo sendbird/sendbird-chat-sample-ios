@@ -22,7 +22,7 @@ struct iOSTrueGroupChannelApp: App {
     var body: some Scene {
         WindowGroup {
             GroupChannelSampleView(title: "User Online Status")
-                .groupChannelHeader { _ in
+                .groupChannelHeader {
                     ConnectionStatusBanner()
                 }
                 .groupChannelMenuItems { channel in

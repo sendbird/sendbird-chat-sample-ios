@@ -68,7 +68,8 @@ public extension User {
 public extension BaseMessage {
     var isMine: Bool { sender?.userId == SendbirdChat.getCurrentUser()?.userId }
 
-    /// Unsent messages have no message ID yet, so they use the request ID.
+    /// The request ID when there is one, so a message keeps its identity from pending to sent.
+    /// Unsent messages have no message ID yet.
     var listID: String { requestId.isEmpty ? "message-\(messageId)" : requestId }
 
     var createdDate: Date { Date(timeIntervalSince1970: TimeInterval(createdAt) / 1000) }

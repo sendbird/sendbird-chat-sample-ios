@@ -22,10 +22,10 @@ struct TypingIndicatorGroupChannelApp: App {
     var body: some Scene {
         WindowGroup {
             GroupChannelSampleView(title: "Typing Indicator")
-                .groupChannelHeader { _ in
+                .groupChannelHeader {
                     TypingIndicatorView()
                 }
-                .groupChannelInput { _ in
+                .groupChannelInput {
                     TypingMessageInput()
                 }
         }

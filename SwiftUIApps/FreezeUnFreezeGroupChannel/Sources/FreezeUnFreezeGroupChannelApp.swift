@@ -22,8 +22,8 @@ struct FreezeUnFreezeGroupChannelApp: App {
             GroupChannelSampleView(title: "Freeze/Unfreeze Channel") { channel in
                 GroupChannelView(channel: channel)
                     .groupChannelMenuItems { _ in FreezeMenuItem() }
-                    .groupChannelHeader { _ in FrozenBanner() }
-                    .groupChannelInput { _ in FrozenAwareMessageInput() }
+                    .groupChannelHeader { FrozenBanner() }
+                    .groupChannelInput { FrozenAwareMessageInput() }
             }
         }
     }
