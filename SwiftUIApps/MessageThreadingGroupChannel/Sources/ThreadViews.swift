@@ -92,10 +92,12 @@ final class ThreadModel {
     var error: (any Error)?
 
     /// The SDK updates messages in place, so each message has a version that increases when it changes.
-    private var versions: [String: Int] = [:]
+    private var versions = Versions()
 
-    var parentItem: MessageItem { item(for: parent) }
-    var replyItems: [MessageItem] { replies.map(item(for:)) }
+    /// The parent message first, then the replies.
+    var items: [MessageItem] {
+        ([parent] + replies).map { MessageItem(message: $0, version: versions[$0.listID]) }
+    }
 
     @ObservationIgnored private let events = ThreadEvents()
     @ObservationIgnored private let identifier = UUID().uuidString
@@ -182,11 +184,7 @@ final class ThreadModel {
     }
 
     private func increaseVersion(of message: BaseMessage) {
-        versions[message.listID, default: 0] += 1
-    }
-
-    private func item(for message: BaseMessage) -> MessageItem {
-        MessageItem(message: message, version: versions[message.listID, default: 0])
+        versions.increase([message.listID])
     }
 }
 
@@ -234,26 +232,24 @@ struct ThreadView: View {
     }
 
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 8) {
-                MessageRow(item: model.parentItem)
-                Text(replyCountText)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.vertical, 4)
-                    .accessibilityIdentifier("thread.replyCount")
-                Divider()
-                ForEach(model.replyItems) { item in
+        MessageListView(items: model.items, hasPrevious: false, loadPrevious: { }) { item in
+            if item.id == model.parent.listID {
+                VStack(alignment: .leading, spacing: 8) {
                     MessageRow(item: item)
+                    Text(replyCountText)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .padding(.vertical, 4)
+                        .accessibilityIdentifier("thread.replyCount")
+                    Divider()
                 }
+            } else {
+                MessageRow(item: item)
             }
-            .padding()
         }
-        .defaultScrollAnchor(.bottom)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             MessageInputBar(placeholder: "Reply in thread", onSendText: model.sendReply)
         }
-        // The rows of the thread show no thread summary.
         .messageAccessory { _ in EmptyView() }
         .navigationTitle("Thread")
         .navigationBarTitleDisplayMode(.inline)
