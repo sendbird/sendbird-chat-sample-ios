@@ -101,7 +101,7 @@ final class ReportMessageUserUseCase {
                 let error = SBError(
                     domain: "ReportMessageUserUseCase",
                     code: 0,
-                    userInfo: [NSLocalizedDescriptionKey: "The application has no report category."]
+                    userInfo: [NSLocalizedDescriptionKey: "The application has no report category named \(name)."]
                 )
                 self.delegate?.reportMessageUserUseCase(self, didFailedReporting: error)
                 return
@@ -111,7 +111,7 @@ final class ReportMessageUserUseCase {
     }
     
     private func category(named name: String, in categories: [ReportCategoryInfo]) -> ReportCategoryInfo? {
-        categories.first { $0.name.caseInsensitiveCompare(name) == .orderedSame } ?? categories.first
+        categories.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }
     }
 
 }
