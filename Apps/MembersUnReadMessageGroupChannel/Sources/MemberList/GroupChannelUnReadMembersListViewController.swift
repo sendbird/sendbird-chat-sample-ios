@@ -56,7 +56,11 @@ class GroupChannelUnReadMembersListViewController: UITableViewController {
     override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
         // Supergroup channels don't keep read receipts, so the SDK returns no members for them.
         if channel.isSuper { return "Read receipts aren't available in Supergroup channels" }
-        return members.count == 0 ? "All members read the message" : "Unread By"
+        if members.isEmpty {
+            // The SDK also returns no members while it has no read status of the channel.
+            return channel.getReadStatus(with: true).isEmpty ? "Read status isn't available" : "All members read the message"
+        }
+        return "Unread By"
     }
     
 }
