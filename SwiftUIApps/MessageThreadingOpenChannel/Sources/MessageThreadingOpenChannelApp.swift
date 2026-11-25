@@ -21,48 +21,76 @@ struct MessageThreadingOpenChannelApp: App {
 
     var body: some Scene {
         WindowGroup {
-            MessageThreadingSampleView()
+            OpenChannelSampleView(title: "Message Threading") { channel in
+                ThreadingChannelView(channel: channel)
+            }
         }
     }
 }
 
+/// The views in the channel screen pass its model, which the thread screen uses to send replies.
 struct OpenThread: Identifiable {
     let parent: BaseMessage
     let channelModel: OpenChannelModel
     var id: Int64 { parent.messageId }
 }
 
-struct MessageThreadingSampleView: View {
+struct ThreadingChannelView: View {
+    @State private var replyCounts: ReplyCounts
     @State private var openThread: OpenThread?
-    @State private var replyCounts = ReplyCounts()
+
+    init(channel: OpenChannel) {
+        _replyCounts = State(initialValue: ReplyCounts(channel: channel))
+    }
 
     var body: some View {
-        OpenChannelSampleView(title: "Message Threading")
-            .messageMenuItems { message in
-                ReplyInThreadMenuItem(message: message) { openThread = $0 }
+        OpenChannelView(channel: replyCounts.channel)
+            .messageMenuItems { item in
+                ReplyInThreadMenuItem(message: item.message) { openThread = $0 }
             }
-            .messageAccessory { message in
-                ThreadSummaryView(message: message) { openThread = $0 }
-            }
-            .openChannelHeader { _ in
-                ReplyCountUpdater()
+            .messageAccessory { item in
+                ThreadSummaryView(item: item) { openThread = $0 }
             }
             .environment(replyCounts)
             .sheet(item: $openThread) { thread in
-                ThreadView(parent: thread.parent, channel: thread.channelModel.channel, onReplySent: thread.channelModel.add)
+                ThreadView(parent: thread.parent, channelModel: thread.channelModel)
                     // The SDK doesn't report replies sent from this device back to it.
                     .onDisappear {
-                        Task { await replyCounts.refresh(parentId: thread.parent.messageId, in: thread.channelModel) }
+                        Task { await replyCounts.refresh(parentId: thread.parent.messageId) }
                     }
             }
+            .task { replyCounts.start() }
+            .errorAlert($replyCounts.error)
     }
 }
 
 /// The reply counts fetched after the channel screen loaded its messages, by parent message ID.
+/// It fetches the parent message again when another participant replies.
 @MainActor
 @Observable
 final class ReplyCounts {
+    let channel: OpenChannel
+    var error: (any Error)?
     private var threadInfos: [Int64: ThreadInfo] = [:]
+
+    @ObservationIgnored private let events = ReplyEvents()
+    @ObservationIgnored private let identifier = UUID().uuidString
+
+    init(channel: OpenChannel) {
+        self.channel = channel
+        events.channelURL = channel.channelURL
+        events.onReply = { [weak self] parentId in
+            Task { await self?.refresh(parentId: parentId) }
+        }
+    }
+
+    isolated deinit {
+        SendbirdChat.removeChannelDelegate(forIdentifier: identifier)
+    }
+
+    func start() {
+        SendbirdChat.addChannelDelegate(events, identifier: identifier)
+    }
 
     /// The loaded message wins when it has a newer reply, for example after the channel screen reloads on reconnection.
     func replyCount(of message: BaseMessage) -> Int {
@@ -73,15 +101,27 @@ final class ReplyCounts {
         return fetched.replyCount
     }
 
-    func refresh(parentId: Int64, in model: OpenChannelModel) async {
-        let params = MessageRetrievalParams(channelURL: model.channel.channelURL, channelType: .open, messageId: parentId) {
+    func refresh(parentId: Int64) async {
+        let params = MessageRetrievalParams(channelURL: channel.channelURL, channelType: .open, messageId: parentId) {
             $0.includeThreadInfo = true
         }
         do {
             threadInfos[parentId] = try await BaseMessage.getMessage(params: params).threadInfo
         } catch {
-            model.error = error
+            self.error = error
         }
+    }
+}
+
+/// The SDK calls delegates on the main queue by default.
+@MainActor
+final class ReplyEvents: NSObject, @preconcurrency OpenChannelDelegate {
+    var channelURL = ""
+    var onReply: (_ parentId: Int64) -> Void = { _ in }
+
+    func channel(_ channel: BaseChannel, didReceive message: BaseMessage) {
+        guard channel.channelURL == channelURL, message.parentMessageId != 0 else { return }
+        onReply(message.parentMessageId)
     }
 }
 
@@ -89,7 +129,6 @@ final class ReplyCounts {
 struct ReplyInThreadMenuItem: View {
     let message: BaseMessage
     let onOpen: (OpenThread) -> Void
-    @Environment(\.messageRevision) private var revision
     @Environment(OpenChannelModel.self) private var model
 
     var body: some View {
@@ -102,13 +141,13 @@ struct ReplyInThreadMenuItem: View {
 }
 
 struct ThreadSummaryView: View {
-    let message: BaseMessage
+    let item: MessageItem
     let onOpen: (OpenThread) -> Void
-    @Environment(\.messageRevision) private var revision
     @Environment(OpenChannelModel.self) private var model
     @Environment(ReplyCounts.self) private var replyCounts
 
     var body: some View {
+        let message = item.message
         if message.parentMessageId != 0 {
             let parentText = message.parentMessage?.message ?? ""
             Label("Reply to: \(parentText)", systemImage: "arrow.turn.down.right")
@@ -127,64 +166,24 @@ struct ThreadSummaryView: View {
     }
 }
 
-/// Shows nothing; it lives in the channel screen's header to share its lifetime.
-struct ReplyCountUpdater: View {
-    @Environment(OpenChannelModel.self) private var model
-    @Environment(ReplyCounts.self) private var replyCounts
-    @State private var events = ReplyEvents()
-
-    var body: some View {
-        Color.clear
-            .frame(height: 0)
-            .onAppear {
-                events.onReply = { [model, replyCounts] parentId in
-                    Task { await replyCounts.refresh(parentId: parentId, in: model) }
-                }
-                events.start(channelURL: model.channel.channelURL)
-            }
-            .onDisappear { events.stop() }
-    }
-}
-
-@MainActor
-final class ReplyEvents: NSObject, @preconcurrency OpenChannelDelegate {
-    var onReply: (_ parentId: Int64) -> Void = { _ in }
-    private var channelURL = ""
-    private let identifier = UUID().uuidString
-
-    func start(channelURL: String) {
-        self.channelURL = channelURL
-        SendbirdChat.addChannelDelegate(self, identifier: identifier)
-    }
-
-    func stop() {
-        SendbirdChat.removeChannelDelegate(forIdentifier: identifier)
-    }
-
-    func channel(_ channel: BaseChannel, didReceive message: BaseMessage) {
-        guard channel.channelURL == channelURL, message.parentMessageId != 0 else { return }
-        onReply(message.parentMessageId)
-    }
-}
-
 // MARK: - Thread screen
 
 struct ThreadView: View {
     @State private var thread: ThreadModel
     @Environment(\.dismiss) private var dismiss
 
-    init(parent: BaseMessage, channel: OpenChannel, onReplySent: @escaping (BaseMessage) -> Void) {
-        _thread = State(initialValue: ThreadModel(parent: parent, channel: channel, onReplySent: onReplySent))
+    init(parent: BaseMessage, channelModel: OpenChannelModel) {
+        _thread = State(initialValue: ThreadModel(parent: parent, channelModel: channelModel))
     }
 
     var body: some View {
         NavigationStack {
-            MessageListView(messages: thread.replies, revision: thread.revision, hasPrevious: false, loadPrevious: { }) { reply in
-                MessageRow(message: reply)
+            MessageListView(items: thread.items, hasPrevious: false, loadPrevious: { }) { item in
+                MessageRow(item: item)
             }
             .safeAreaInset(edge: .top, spacing: 0) {
                 VStack(alignment: .leading, spacing: 8) {
-                    MessageRow(message: thread.parent)
+                    MessageRow(item: MessageItem(message: thread.parent))
                     Text(thread.replies.count == 1 ? "1 reply" : "\(thread.replies.count) replies")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -194,7 +193,7 @@ struct ThreadView: View {
                 .background(.bar)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                ReplyInputBar(onSend: thread.sendReply)
+                MessageInputBar(placeholder: "Reply", onSendText: thread.sendReply)
             }
             .navigationTitle("Thread")
             .navigationBarTitleDisplayMode(.inline)
@@ -205,66 +204,50 @@ struct ThreadView: View {
                 }
             }
             .task { await thread.start() }
-            .onDisappear { thread.stop() }
             .errorAlert($thread.error)
         }
     }
 }
 
-struct ReplyInputBar: View {
-    let onSend: (String) async -> Void
-    @State private var text = ""
-
-    var body: some View {
-        HStack(spacing: 8) {
-            TextField("Reply", text: $text, axis: .vertical)
-                .lineLimit(1...5)
-                .textFieldStyle(.roundedBorder)
-                .accessibilityIdentifier("thread.replyInput")
-            Button("Send Reply", systemImage: "arrow.up.circle.fill") {
-                let reply = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                text = ""
-                Task { await onSend(reply) }
-            }
-            .labelStyle(.iconOnly)
-            .font(.title2)
-            .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            .accessibilityIdentifier("thread.send")
-        }
-        .padding(.horizontal)
-        .padding(.vertical, 8)
-        .background(.bar)
-    }
-}
-
 @MainActor
 @Observable
-final class ThreadModel: NSObject, @preconcurrency OpenChannelDelegate, @preconcurrency ConnectionDelegate {
+final class ThreadModel {
     let parent: BaseMessage
-    let channel: OpenChannel
-    private(set) var replies: [BaseMessage] = [] {
-        didSet { revision += 1 }
-    }
-    private(set) var revision = 0
-    var error: Error?
-    @ObservationIgnored private let identifier = UUID().uuidString
-    @ObservationIgnored private let onReplySent: (BaseMessage) -> Void
+    private(set) var replies: [BaseMessage] = []
+    var error: (any Error)?
 
-    init(parent: BaseMessage, channel: OpenChannel, onReplySent: @escaping (BaseMessage) -> Void) {
+    /// Received replies replace their loaded copies, so each item's message object identifies its content.
+    var items: [MessageItem] {
+        replies.map { MessageItem(message: $0) }
+    }
+
+    @ObservationIgnored private let channelModel: OpenChannelModel
+    @ObservationIgnored private let events = ThreadEvents()
+    @ObservationIgnored private let identifier = UUID().uuidString
+
+    init(parent: BaseMessage, channelModel: OpenChannelModel) {
         self.parent = parent
-        self.channel = channel
-        self.onReplySent = onReplySent
+        self.channelModel = channelModel
+        events.channelURL = channelModel.channel.channelURL
+        events.parentMessageId = parent.messageId
+        events.onReceive = { [weak self] reply in self?.append(reply) }
+        events.onUpdate = { [weak self] reply in
+            guard let self, let index = replies.firstIndex(where: { $0.messageId == reply.messageId }) else { return }
+            replies[index] = reply
+        }
+        events.onDelete = { [weak self] messageId in self?.replies.removeAll { $0.messageId == messageId } }
+        events.onReconnect = { [weak self] in Task { await self?.load() } }
+    }
+
+    isolated deinit {
+        SendbirdChat.removeChannelDelegate(forIdentifier: identifier)
+        SendbirdChat.removeConnectionDelegate(forIdentifier: identifier)
     }
 
     func start() async {
-        SendbirdChat.addChannelDelegate(self, identifier: identifier)
-        SendbirdChat.addConnectionDelegate(self, identifier: identifier)
+        SendbirdChat.addChannelDelegate(events, identifier: identifier)
+        SendbirdChat.addConnectionDelegate(events, identifier: identifier)
         await load()
-    }
-
-    func stop() {
-        SendbirdChat.removeChannelDelegate(forIdentifier: identifier)
-        SendbirdChat.removeConnectionDelegate(forIdentifier: identifier)
     }
 
     /// Loads the latest 100. For longer threads, load older replies with the oldest reply's `createdAt` as the timestamp.
@@ -274,7 +257,7 @@ final class ThreadModel: NSObject, @preconcurrency OpenChannelDelegate, @preconc
         params.nextResultSize = 0
         params.isInclusive = true
         do {
-            let loaded = try await parent.getThreadedMessages(timestamp: .max, params: params)
+            let loaded = try await parent.getThreadedMessages(timestamp: .max, params: params).replies
             // Keeps the replies that arrived or were sent while loading.
             let newestLoaded = loaded.map(\.createdAt).max() ?? 0
             let newer = replies.filter { reply in
@@ -286,38 +269,16 @@ final class ThreadModel: NSObject, @preconcurrency OpenChannelDelegate, @preconc
         }
     }
 
-    /// No delegate event reports the replies sent while disconnected, so they are loaded again.
-    func didSucceedReconnection() {
-        Task { await load() }
-    }
-
+    /// Sends the reply with the channel screen's model, which shows it in the channel screen too.
     /// The SDK doesn't report it back through `channel(_:didReceive:)` on this device, so it is appended here.
     func sendReply(_ text: String) async {
         let params = UserMessageCreateParams(message: text)
         params.parentMessageId = parent.messageId
         do {
-            let reply = try await channel.sendUserMessage(params: params)
-            append(reply)
-            onReplySent(reply)
+            append(try await channelModel.sendUserMessage(params: params))
         } catch {
             self.error = error
         }
-    }
-
-    func channel(_ channel: BaseChannel, didReceive message: BaseMessage) {
-        guard channel.channelURL == self.channel.channelURL, message.parentMessageId == parent.messageId else { return }
-        append(message)
-    }
-
-    func channel(_ channel: BaseChannel, didUpdate message: BaseMessage) {
-        guard channel.channelURL == self.channel.channelURL,
-              let index = replies.firstIndex(where: { $0.messageId == message.messageId }) else { return }
-        replies[index] = message
-    }
-
-    func channel(_ channel: BaseChannel, messageWasDeleted messageId: Int64) {
-        guard channel.channelURL == self.channel.channelURL else { return }
-        replies.removeAll { $0.messageId == messageId }
     }
 
     private func append(_ reply: BaseMessage) {
@@ -326,36 +287,44 @@ final class ThreadModel: NSObject, @preconcurrency OpenChannelDelegate, @preconc
     }
 }
 
+/// The SDK calls delegates on the main queue by default.
+@MainActor
+final class ThreadEvents: NSObject, @preconcurrency OpenChannelDelegate, @preconcurrency ConnectionDelegate {
+    var channelURL = ""
+    var parentMessageId: Int64 = 0
+    var onReceive: (BaseMessage) -> Void = { _ in }
+    var onUpdate: (BaseMessage) -> Void = { _ in }
+    var onDelete: (Int64) -> Void = { _ in }
+    var onReconnect: () -> Void = { }
+
+    func channel(_ channel: BaseChannel, didReceive message: BaseMessage) {
+        guard channel.channelURL == channelURL, message.parentMessageId == parentMessageId else { return }
+        onReceive(message)
+    }
+
+    func channel(_ channel: BaseChannel, didUpdate message: BaseMessage) {
+        guard channel.channelURL == channelURL else { return }
+        onUpdate(message)
+    }
+
+    func channel(_ channel: BaseChannel, messageWasDeleted messageId: Int64) {
+        guard channel.channelURL == channelURL else { return }
+        onDelete(messageId)
+    }
+
+    /// No delegate event reports the replies sent while disconnected, so the thread loads them again.
+    func didSucceedReconnection() {
+        onReconnect()
+    }
+}
+
 // MARK: - Async wrappers
 
 @MainActor
 extension BaseMessage {
-    func getThreadedMessages(timestamp: Int64, params: ThreadedMessageListParams) async throws -> [BaseMessage] {
-        try await withCheckedThrowingContinuation { continuation in
-            getThreadedMessages(timestamp: timestamp, params: params) { _, replies, error in
-                if let error {
-                    continuation.resume(throwing: error)
-                } else {
-                    // The SDK calls back on the main queue, where the replies are used.
-                    nonisolated(unsafe) let replies = replies ?? []
-                    continuation.resume(returning: replies)
-                }
-            }
-        }
-    }
-
     static func getMessage(params: MessageRetrievalParams) async throws -> BaseMessage {
         try await withSendbirdResult { completion in
             getMessage(params: params, completionHandler: completion)
-        }
-    }
-}
-
-@MainActor
-extension BaseChannel {
-    func sendUserMessage(params: UserMessageCreateParams) async throws -> UserMessage {
-        try await withSendbirdResult { completion in
-            sendUserMessage(params: params, completionHandler: completion)
         }
     }
 }

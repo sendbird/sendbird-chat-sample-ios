@@ -37,11 +37,11 @@ final class ThreadRouter {
 }
 
 struct ThreadSummaryButton: View {
-    let message: BaseMessage
-    @Environment(\.messageRevision) private var revision
+    let item: MessageItem
     @Environment(ThreadRouter.self) private var router: ThreadRouter?
 
     var body: some View {
+        let message = item.message
         let threadInfo = message.threadInfo
         if threadInfo.replyCount > 0, let router {
             Button {
@@ -67,11 +67,11 @@ struct ThreadSummaryButton: View {
 }
 
 struct ReplyInThreadMenuItem: View {
-    let message: BaseMessage
-    @Environment(\.messageRevision) private var revision
+    let item: MessageItem
     @Environment(ThreadRouter.self) private var router: ThreadRouter?
 
     var body: some View {
+        let message = item.message
         if message.sendingStatus == .succeeded, message.parentMessageId == 0, let router {
             Button("Reply in Thread", systemImage: "bubble.left.and.bubble.right") {
                 router.parentMessage = message
@@ -89,9 +89,13 @@ final class ThreadModel {
     let channel: GroupChannel
     private(set) var parent: BaseMessage
     private(set) var replies: [BaseMessage] = []
-    /// Increases on every change. The rows receive it as `messageRevision`.
-    private(set) var revision = 0
-    var error: Error?
+    var error: (any Error)?
+
+    /// The SDK updates messages in place, so each message has a version that increases when it changes.
+    private var versions: [String: Int] = [:]
+
+    var parentItem: MessageItem { item(for: parent) }
+    var replyItems: [MessageItem] { replies.map(item(for:)) }
 
     @ObservationIgnored private let events = ThreadEvents()
     @ObservationIgnored private let identifier = UUID().uuidString
@@ -106,32 +110,32 @@ final class ThreadModel {
             guard let self else { return }
             if message.messageId == self.parent.messageId {
                 self.parent = message
-                self.revision += 1
+                self.increaseVersion(of: message)
             } else {
                 self.upsert(message)
             }
         }
         events.onDelete = { [weak self] messageId in
             self?.replies.removeAll { $0.messageId == messageId }
-            self?.revision += 1
         }
         events.onThreadInfoUpdate = { [weak self] event in
-            _ = self?.parent.apply(event)
-            self?.revision += 1
+            guard let self else { return }
+            _ = self.parent.apply(event)
+            self.increaseVersion(of: self.parent)
         }
         // No delegate event reports the replies sent while disconnected, so they are loaded again.
         events.onReconnect = { [weak self] in Task { await self?.load() } }
+    }
+
+    isolated deinit {
+        SendbirdChat.removeChannelDelegate(forIdentifier: identifier)
+        SendbirdChat.removeConnectionDelegate(forIdentifier: identifier)
     }
 
     func start() async {
         SendbirdChat.addChannelDelegate(events, identifier: identifier)
         SendbirdChat.addConnectionDelegate(events, identifier: identifier)
         await load()
-    }
-
-    func stop() {
-        SendbirdChat.removeChannelDelegate(forIdentifier: identifier)
-        SendbirdChat.removeConnectionDelegate(forIdentifier: identifier)
     }
 
     private func load() async {
@@ -141,6 +145,7 @@ final class ThreadModel {
         do {
             let (parent, loadedReplies) = try await parent.getThreadedMessages(timestamp: .max, params: params)
             self.parent = parent
+            increaseVersion(of: parent)
             // Keeps the unsent replies, and those that arrived or were sent while loading.
             let newestLoaded = loadedReplies.map(\.createdAt).max() ?? 0
             let kept = replies.filter { reply in
@@ -148,7 +153,6 @@ final class ThreadModel {
                     && loadedReplies.contains { $0.messageId == reply.messageId && reply.messageId > 0 } == false
             }
             replies = (loadedReplies + kept).sorted { $0.createdAt < $1.createdAt }
-            revision += 1
         } catch {
             self.error = error
         }
@@ -171,10 +175,18 @@ final class ThreadModel {
     private func upsert(_ reply: BaseMessage) {
         if let index = replies.firstIndex(where: { $0.requestId.isEmpty == false && $0.requestId == reply.requestId || $0.messageId == reply.messageId && reply.messageId > 0 }) {
             replies[index] = reply
+            increaseVersion(of: reply)
         } else {
             replies.append(reply)
         }
-        revision += 1
+    }
+
+    private func increaseVersion(of message: BaseMessage) {
+        versions[message.listID, default: 0] += 1
+    }
+
+    private func item(for message: BaseMessage) -> MessageItem {
+        MessageItem(message: message, version: versions[message.listID, default: 0])
     }
 }
 
@@ -224,18 +236,17 @@ struct ThreadView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 8) {
-                MessageRow(message: model.parent)
+                MessageRow(item: model.parentItem)
                 Text(replyCountText)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .padding(.vertical, 4)
                     .accessibilityIdentifier("thread.replyCount")
                 Divider()
-                ForEach(model.replies, id: \.listID) { reply in
-                    MessageRow(message: reply)
+                ForEach(model.replyItems) { item in
+                    MessageRow(item: item)
                 }
             }
-            .environment(\.messageRevision, model.revision)
             .padding()
         }
         .defaultScrollAnchor(.bottom)
@@ -247,7 +258,6 @@ struct ThreadView: View {
         .navigationTitle("Thread")
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.start() }
-        .onDisappear { model.stop() }
         .errorAlert($model.error)
     }
 
@@ -258,23 +268,6 @@ struct ThreadView: View {
 }
 
 // MARK: - Async wrappers
-
-@MainActor
-extension BaseMessage {
-    func getThreadedMessages(timestamp: Int64, params: ThreadedMessageListParams) async throws -> (parent: BaseMessage, replies: [BaseMessage]) {
-        try await withCheckedThrowingContinuation { continuation in
-            getThreadedMessages(timestamp: timestamp, params: params) { parent, replies, error in
-                if let error {
-                    continuation.resume(throwing: error)
-                } else {
-                    // The SDK calls back on the main queue, where the messages are used.
-                    nonisolated(unsafe) let result = (parent: parent ?? self, replies: replies ?? [])
-                    continuation.resume(returning: result)
-                }
-            }
-        }
-    }
-}
 
 @MainActor
 extension GroupChannel {

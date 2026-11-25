@@ -21,11 +21,11 @@ struct MessageThreadingGroupChannelApp: App {
             GroupChannelSampleView(title: "Message Threading") { channel in
                 ThreadedChannelView(channel: channel)
             }
-            .messageAccessory { message in
-                ThreadSummaryButton(message: message)
+            .messageAccessory { item in
+                ThreadSummaryButton(item: item)
             }
-            .messageMenuItems { message in
-                ReplyInThreadMenuItem(message: message)
+            .messageMenuItems { item in
+                ReplyInThreadMenuItem(item: item)
             }
         }
     }
