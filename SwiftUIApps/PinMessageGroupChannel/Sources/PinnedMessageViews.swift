@@ -18,6 +18,11 @@ final class PinnedMessagesModel {
     private(set) var pinnedMessageIds: [Int64] = []
     private(set) var lastPinnedMessage: BaseMessage?
     var error: (any Error)?
+    private var versions = Versions()
+
+    var lastPinnedItem: MessageItem? {
+        lastPinnedMessage.map { MessageItem(message: $0, version: versions[$0.listID]) }
+    }
 
     @ObservationIgnored private let events = PinnedMessageEvents()
     /// Unique per model: adding a delegate with the identifier of another one replaces it.
@@ -27,6 +32,7 @@ final class PinnedMessagesModel {
         self.channel = channel
         events.channelURL = channel.channelURL
         events.onUpdate = { [weak self] in self?.update() }
+        events.onMessageUpdate = { [weak self] message in self?.updateLastPinned(message) }
         update()
     }
 
@@ -64,6 +70,13 @@ final class PinnedMessagesModel {
         pinnedMessageIds = channel.pinnedMessageIds ?? []
         lastPinnedMessage = channel.lastPinnedMessage
     }
+
+    /// Shows the edits of the last pinned message in the banner.
+    private func updateLastPinned(_ message: BaseMessage) {
+        guard let lastPinnedMessage, message.messageId == lastPinnedMessage.messageId else { return }
+        self.lastPinnedMessage = message
+        versions.increase([message.listID])
+    }
 }
 
 /// The SDK calls delegates on the main queue by default.
@@ -71,10 +84,16 @@ final class PinnedMessagesModel {
 final class PinnedMessageEvents: NSObject, @preconcurrency GroupChannelDelegate {
     var channelURL = ""
     var onUpdate: () -> Void = { }
+    var onMessageUpdate: (BaseMessage) -> Void = { _ in }
 
     func channelDidUpdatePinnedMessages(_ channel: GroupChannel) {
         guard channel.channelURL == channelURL else { return }
         onUpdate()
+    }
+
+    func channel(_ channel: BaseChannel, didUpdate message: BaseMessage) {
+        guard channel.channelURL == channelURL else { return }
+        onMessageUpdate(message)
     }
 }
 
@@ -91,8 +110,8 @@ struct PinnedMessagesChannelView: View {
     var body: some View {
         GroupChannelView(channel: pins.channel)
             .safeAreaInset(edge: .top, spacing: 0) {
-                if let message = pins.lastPinnedMessage, pins.pinnedMessageIds.isEmpty == false {
-                    PinnedMessageBanner(message: message, count: pins.pinnedMessageIds.count) {
+                if let item = pins.lastPinnedItem, pins.pinnedMessageIds.isEmpty == false {
+                    PinnedMessageBanner(item: item, count: pins.pinnedMessageIds.count) {
                         isShowingPinnedMessages = true
                     }
                 }
@@ -107,7 +126,7 @@ struct PinnedMessagesChannelView: View {
 }
 
 struct PinnedMessageBanner: View {
-    let message: BaseMessage
+    let item: MessageItem
     let count: Int
     let onTap: () -> Void
 
@@ -120,7 +139,7 @@ struct PinnedMessageBanner: View {
                     Text(count > 1 ? "\(count) Pinned Messages" : "Pinned Message")
                         .font(.caption.bold())
                         .foregroundStyle(.secondary)
-                    Text(message.pinnedPreview)
+                    Text(item.message.pinnedPreview)
                         .font(.subheadline)
                         .lineLimit(1)
                 }

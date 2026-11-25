@@ -29,6 +29,8 @@ struct PollView: View {
     let poll: Poll
     @Environment(GroupChannelModel.self) private var model
     @State private var isAddingOption = false
+    /// Set again when `closeDate` passes, so the poll shows as closed without being loaded again.
+    @State private var now = Date.now
 
     /// `nil` when the message has no poll.
     init?(item: MessageItem) {
@@ -86,6 +88,15 @@ struct PollView: View {
         .textPrompt("Add Option", isPresented: $isAddingOption) { text in
             Task { await model.addOption(text, to: poll, in: message) }
         }
+        .task(id: closeDate) {
+            guard let closeDate, closeDate > now else { return }
+            do {
+                try await Task.sleep(for: .seconds(closeDate.timeIntervalSinceNow))
+                now = max(.now, closeDate)
+            } catch {
+                // The view disappeared or the close date changed.
+            }
+        }
     }
 
     private var isCreator: Bool {
@@ -99,7 +110,7 @@ struct PollView: View {
 
     /// The status can stay `.open` after `closeAt` until the poll is loaded again.
     private var isClosed: Bool {
-        poll.status != .open || closeDate.map { $0 <= .now } ?? false
+        poll.status != .open || closeDate.map { $0 <= now } ?? false
     }
 
     private var statusText: String {

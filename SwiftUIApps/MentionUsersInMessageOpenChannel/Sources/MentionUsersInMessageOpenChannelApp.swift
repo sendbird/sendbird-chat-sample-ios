@@ -90,7 +90,7 @@ struct MentionPickerView: View {
         ParticipantListView(title: "Mention", source: { .participants(of: channel) }) { user in
             let isSelected = selection.contains { $0.userId == user.userId }
             if user.userId != SendbirdChat.getCurrentUser()?.userId {
-                Button(isSelected ? "Selected" : "Not selected", systemImage: isSelected ? "checkmark.circle.fill" : "circle") {
+                Button(user.displayName, systemImage: isSelected ? "checkmark.circle.fill" : "circle") {
                     if isSelected {
                         selection.removeAll { $0.userId == user.userId }
                     } else {
@@ -99,6 +99,7 @@ struct MentionPickerView: View {
                 }
                 .labelStyle(.iconOnly)
                 .font(.title3)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
                 .accessibilityIdentifier("mention.select.\(user.userId)")
             }
         }

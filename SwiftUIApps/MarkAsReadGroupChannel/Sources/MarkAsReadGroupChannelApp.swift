@@ -6,8 +6,8 @@
 //  or every channel with `SendbirdChat.markAsReadAll`, and see in real time when other members
 //  read the channel with `GroupChannelDelegate.channel(_:userDidMarkAsRead:)`.
 //
-//  The shared channel screen marks the channel as read when it opens and when new messages arrive;
-//  this sample also does it when the app returns to the foreground.
+//  The shared channel screen marks the channel as read when messages load, when a new one arrives,
+//  and when the app returns to the foreground.
 //
 
 import SwiftUI
@@ -120,27 +120,7 @@ struct MarkAsReadChannelView: View {
                 ReadReceiptBanner()
             }
             .environment(readReceipts)
-            .markAsReadOnForeground(channel)
             .task { readReceipts.start() }
-    }
-}
-
-extension View {
-    func markAsReadOnForeground(_ channel: GroupChannel) -> some View {
-        modifier(MarkAsReadOnForeground(channel: channel))
-    }
-}
-
-struct MarkAsReadOnForeground: ViewModifier {
-    let channel: GroupChannel
-    @Environment(\.scenePhase) private var scenePhase
-
-    func body(content: Content) -> some View {
-        content
-            .task(id: scenePhase) {
-                guard scenePhase == .active else { return }
-                try? await channel.markAsRead()
-            }
     }
 }
 
