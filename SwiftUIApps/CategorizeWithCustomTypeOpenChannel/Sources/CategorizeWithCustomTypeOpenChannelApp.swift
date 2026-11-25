@@ -23,7 +23,7 @@ struct CategorizeWithCustomTypeOpenChannelApp: App {
                     Tab("Channels", systemImage: "bubble.left.and.bubble.right") {
                         NavigationStack {
                             CategorizedChannelListView()
-                                .navigationDestination(for: OpenChannel.self) { OpenChannelView(channel: $0) }
+                                .navigationDestination(for: ChannelRoute<OpenChannel>.self) { OpenChannelView(channel: $0.channel) }
                         }
                     }
                     Tab("Settings", systemImage: "gearshape") {
@@ -69,7 +69,7 @@ struct CategorizedChannelListView: View {
             .accessibilityIdentifier("channelList.category")
 
             ForEach(channels.items, id: \.channelURL) { channel in
-                NavigationLink(value: channel) {
+                NavigationLink(value: ChannelRoute(channel)) {
                     CategorizedChannelRow(channel: channel)
                 }
                 .accessibilityIdentifier("openChannel.\(channel.displayName)")

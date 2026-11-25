@@ -44,6 +44,24 @@ public struct ChannelItem: Identifiable, Equatable {
     }
 }
 
+/// A navigation value for a channel. The SDK's channel objects hash by identity but compare by content,
+/// which navigation can't rely on, so a route compares and hashes by channel URL.
+public struct ChannelRoute<Channel: BaseChannel>: Hashable {
+    public let channel: Channel
+
+    public init(_ channel: Channel) {
+        self.channel = channel
+    }
+
+    public static func == (lhs: ChannelRoute, rhs: ChannelRoute) -> Bool {
+        lhs.channel.channelURL == rhs.channel.channelURL
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(channel.channelURL)
+    }
+}
+
 /// The versions of the objects that changed in place, by ID, for a model that makes `MessageItem`s or `ChannelItem`s.
 public struct Versions: Equatable {
     private var values: [String: Int] = [:]

@@ -21,7 +21,7 @@ public struct GroupChannelListView: View {
         List {
             ForEach(model.items) { item in
                 let channel = item.channel
-                NavigationLink(value: channel) {
+                NavigationLink(value: ChannelRoute(channel)) {
                     GroupChannelRow(item: item) { rowAccessory?($0) }
                 }
                 .swipeActions {

@@ -32,16 +32,16 @@ public struct GroupChannelSampleView<ChannelScreen: View>: View {
 private struct GroupChannelTabs<ChannelScreen: View>: View {
     let makeQuery: () -> GroupChannelListQuery
     let channelScreen: (GroupChannel) -> ChannelScreen
-    @State private var path: [GroupChannel] = []
+    @State private var path: [ChannelRoute<GroupChannel>] = []
 
     var body: some View {
         TabView {
             Tab("Channels", systemImage: "bubble.left.and.bubble.right") {
                 NavigationStack(path: $path) {
                     GroupChannelListView(makeQuery: makeQuery)
-                        .navigationDestination(for: GroupChannel.self, destination: channelScreen)
+                        .navigationDestination(for: ChannelRoute<GroupChannel>.self) { channelScreen($0.channel) }
                 }
-                .environment(\.openGroupChannel) { path.append($0) }
+                .environment(\.openGroupChannel) { path.append(ChannelRoute($0)) }
             }
             Tab("Settings", systemImage: "gearshape") {
                 SettingsView()
@@ -77,7 +77,7 @@ public struct OpenChannelSampleView<ChannelScreen: View>: View {
                 Tab("Channels", systemImage: "bubble.left.and.bubble.right") {
                     NavigationStack {
                         OpenChannelListView(source: source)
-                            .navigationDestination(for: OpenChannel.self, destination: channelScreen)
+                            .navigationDestination(for: ChannelRoute<OpenChannel>.self) { channelScreen($0.channel) }
                     }
                 }
                 Tab("Settings", systemImage: "gearshape") {

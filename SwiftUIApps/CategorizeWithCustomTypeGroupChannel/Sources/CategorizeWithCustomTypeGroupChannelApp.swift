@@ -29,21 +29,28 @@ struct CategorizeWithCustomTypeGroupChannelApp: App {
 /// `GroupChannelSampleView` keeps the query it's created with, and this sample changes the query with the filter,
 /// so it builds the same tabs around its own channel list.
 struct CategorizedChannelSampleView: View {
-    @State private var path: [GroupChannel] = []
-
     var body: some View {
         SampleRootView(title: "Categorize Channels") {
-            TabView {
-                Tab("Channels", systemImage: "bubble.left.and.bubble.right") {
-                    NavigationStack(path: $path) {
-                        CategorizedChannelListView()
-                            .navigationDestination(for: GroupChannel.self) { GroupChannelView(channel: $0) }
-                    }
-                    .environment(\.openGroupChannel) { path.append($0) }
+            CategorizedChannelTabs()
+        }
+    }
+}
+
+/// Inside `SampleRootView`, so the navigation path goes away with the connected user.
+struct CategorizedChannelTabs: View {
+    @State private var path: [ChannelRoute<GroupChannel>] = []
+
+    var body: some View {
+        TabView {
+            Tab("Channels", systemImage: "bubble.left.and.bubble.right") {
+                NavigationStack(path: $path) {
+                    CategorizedChannelListView()
+                        .navigationDestination(for: ChannelRoute<GroupChannel>.self) { GroupChannelView(channel: $0.channel) }
                 }
-                Tab("Settings", systemImage: "gearshape") {
-                    SettingsView()
-                }
+                .environment(\.openGroupChannel) { path.append(ChannelRoute($0)) }
+            }
+            Tab("Settings", systemImage: "gearshape") {
+                SettingsView()
             }
         }
     }

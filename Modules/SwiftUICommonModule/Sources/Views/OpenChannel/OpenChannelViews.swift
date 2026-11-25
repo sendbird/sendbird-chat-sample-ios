@@ -21,7 +21,7 @@ struct OpenChannelListView: View {
     var body: some View {
         List {
             ForEach(channels.items, id: \.channelURL) { channel in
-                NavigationLink(value: channel) {
+                NavigationLink(value: ChannelRoute(channel)) {
                     HStack(spacing: 12) {
                         AvatarView(url: channel.coverURL, name: channel.displayName, size: 44)
                         VStack(alignment: .leading) {
