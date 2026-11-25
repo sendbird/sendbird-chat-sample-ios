@@ -136,8 +136,6 @@ extension GroupMemberListViewController: UITableViewDelegate {
 extension GroupMemberListViewController: GroupChannelMemberCellDelegate {
     func groupChannelMemberCell(cell: GroupChannelMemberCell, didUpdateUser: User) {
         useCase.resetAndLoad()
-        // `resetAndLoad()` empties the members, so the table must not show the old rows.
-        tableView.reloadData()
         loadBannedUsers()
         presentAlert(title: "User", message: "Ban/UnBan successful", closeHandler: nil)
     }

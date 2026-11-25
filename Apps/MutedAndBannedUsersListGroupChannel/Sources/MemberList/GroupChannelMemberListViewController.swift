@@ -106,8 +106,6 @@ extension GroupMemberListViewController: UITableViewDelegate {
         case .success:
             completion(true)
             useCase.resetAndLoad()
-            // `resetAndLoad()` empties the members, so the table must not show the old rows.
-            tableView.reloadData()
             presentAlert(title: "Success", message: successMessage)
         case .failure(let error):
             completion(false)

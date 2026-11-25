@@ -58,8 +58,6 @@ class GroupMemberListViewController: UIViewController {
     
     private func reloadMembers() {
         useCase.resetAndLoad()
-        // `resetAndLoad()` empties the members, so the table must not show the old rows.
-        tableView.reloadData()
     }
     
     private func setupNavigation() {

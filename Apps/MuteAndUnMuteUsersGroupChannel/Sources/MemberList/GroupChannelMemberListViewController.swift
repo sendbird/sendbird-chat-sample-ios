@@ -103,8 +103,6 @@ extension GroupMemberListViewController: UITableViewDelegate {
 extension GroupMemberListViewController: GroupChannelMemberCellDelegate {
     func groupChannelMemberCell(cell: GroupChannelMemberCell, didUpdateMember: Member) {
         useCase.resetAndLoad()
-        // `resetAndLoad()` empties the members, so the table must not show the old rows.
-        tableView.reloadData()
         presentAlert(title: "User", message: "Mute/UnMute successful", closeHandler: nil)
     }
     
