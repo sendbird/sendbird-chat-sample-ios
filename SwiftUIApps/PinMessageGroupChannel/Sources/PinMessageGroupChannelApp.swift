@@ -21,11 +21,11 @@ struct PinMessageGroupChannelApp: App {
             GroupChannelSampleView(title: "Pin Message") { channel in
                 PinnedMessagesChannelView(channel: channel)
             }
-            .messageMenuItems { message in
-                PinMenuItem(message: message)
+            .messageMenuItems { item in
+                PinMenuItem(item: item)
             }
-            .messageAccessory { message in
-                PinnedLabel(message: message)
+            .messageAccessory { item in
+                PinnedLabel(item: item)
             }
         }
     }

@@ -19,20 +19,33 @@ struct MetaDataCounterOpenChannelApp: App {
 
     var body: some Scene {
         WindowGroup {
-            OpenChannelSampleView(title: "Channel Meta Data and Counters")
-                .openChannelHeader { channel in
-                    ChannelMetaHeader(channel: channel)
-                }
+            OpenChannelSampleView(title: "Channel Meta Data and Counters") { channel in
+                ChannelMetaChannelView(channel: channel)
+            }
         }
     }
 }
 
-struct ChannelMetaHeader: View {
+struct ChannelMetaChannelView: View {
     @State private var meta: ChannelMetaModel
 
     init(channel: OpenChannel) {
         _meta = State(initialValue: ChannelMetaModel(channel: channel))
     }
+
+    var body: some View {
+        OpenChannelView(channel: meta.channel)
+            .openChannelHeader { _ in
+                ChannelMetaHeader()
+            }
+            .environment(meta)
+            .task { await meta.start() }
+            .errorAlert($meta.error)
+    }
+}
+
+struct ChannelMetaHeader: View {
+    @Environment(ChannelMetaModel.self) private var meta
 
     var body: some View {
         HStack(spacing: 12) {
@@ -45,13 +58,11 @@ struct ChannelMetaHeader: View {
             .accessibilityValue("\(meta.likes)")
             .accessibilityIdentifier("meta.like")
 
-            Button {
+            Button("Unlike", systemImage: "heart.slash") {
                 Task { await meta.unlike() }
-            } label: {
-                Image(systemName: "heart.slash")
             }
+            .labelStyle(.iconOnly)
             .disabled(meta.likes == 0)
-            .accessibilityLabel("Unlike")
             .accessibilityIdentifier("meta.unlike")
 
             Spacer()
@@ -67,15 +78,12 @@ struct ChannelMetaHeader: View {
         .padding(.horizontal)
         .padding(.vertical, 8)
         .background(meta.color.opacity(0.25))
-        .task { await meta.start() }
-        .onDisappear { meta.stop() }
-        .errorAlert($meta.error)
     }
 }
 
 @MainActor
 @Observable
-final class ChannelMetaModel: NSObject, @preconcurrency OpenChannelDelegate {
+final class ChannelMetaModel {
     static let likesKey = "likes"
     static let colorKey = "color"
     static let colors: [(name: String, hex: String)] = [("Blue", "#0000FF"), ("Gray", "#808080")]
@@ -83,11 +91,32 @@ final class ChannelMetaModel: NSObject, @preconcurrency OpenChannelDelegate {
     let channel: OpenChannel
     private(set) var likes = 0
     private(set) var colorHex: String?
-    var error: Error?
+    var error: (any Error)?
+
+    @ObservationIgnored private let events = ChannelMetaEvents()
     @ObservationIgnored private let identifier = UUID().uuidString
 
     init(channel: OpenChannel) {
         self.channel = channel
+        events.channelURL = channel.channelURL
+        events.onCountersChange = { [weak self] counters in
+            guard let value = counters[Self.likesKey] else { return }
+            self?.likes = value
+        }
+        events.onCountersDelete = { [weak self] keys in
+            if keys.contains(Self.likesKey) { self?.likes = 0 }
+        }
+        events.onMetaDataChange = { [weak self] metaData in
+            guard let value = metaData[Self.colorKey] else { return }
+            self?.colorHex = value
+        }
+        events.onMetaDataDelete = { [weak self] keys in
+            if keys.contains(Self.colorKey) { self?.colorHex = nil }
+        }
+    }
+
+    isolated deinit {
+        SendbirdChat.removeChannelDelegate(forIdentifier: identifier)
     }
 
     var colorName: String {
@@ -99,17 +128,13 @@ final class ChannelMetaModel: NSObject, @preconcurrency OpenChannelDelegate {
     }
 
     func start() async {
-        SendbirdChat.addChannelDelegate(self, identifier: identifier)
+        SendbirdChat.addChannelDelegate(events, identifier: identifier)
         do {
             likes = try await channel.getAllMetaCounters()[Self.likesKey] ?? 0
             colorHex = try await channel.getAllMetaData()[Self.colorKey]
         } catch {
             self.error = error
         }
-    }
-
-    func stop() {
-        SendbirdChat.removeChannelDelegate(forIdentifier: identifier)
     }
 
     /// Increases the like counter by one, atomically on the server. `increaseMetaCounters` doesn't create
@@ -157,43 +182,45 @@ final class ChannelMetaModel: NSObject, @preconcurrency OpenChannelDelegate {
             self.error = error
         }
     }
+}
 
-    // MARK: OpenChannelDelegate
+/// The SDK calls delegates on the main queue by default.
+@MainActor
+final class ChannelMetaEvents: NSObject, @preconcurrency OpenChannelDelegate {
+    var channelURL = ""
+    var onCountersChange: ([String: Int]) -> Void = { _ in }
+    var onCountersDelete: ([String]) -> Void = { _ in }
+    var onMetaDataChange: ([String: String]) -> Void = { _ in }
+    var onMetaDataDelete: ([String]) -> Void = { _ in }
 
     func channel(_ channel: BaseChannel, createdMetaCounters: [String: Int]?) {
-        apply(counters: createdMetaCounters, of: channel)
+        guard channel.channelURL == channelURL, let createdMetaCounters else { return }
+        onCountersChange(createdMetaCounters)
     }
 
     func channel(_ channel: BaseChannel, updatedMetaCounters: [String: Int]?) {
-        apply(counters: updatedMetaCounters, of: channel)
-    }
-
-    func channel(_ channel: BaseChannel, createdMetaData: [String: String]?) {
-        apply(metaData: createdMetaData, of: channel)
-    }
-
-    func channel(_ channel: BaseChannel, updatedMetaData: [String: String]?) {
-        apply(metaData: updatedMetaData, of: channel)
+        guard channel.channelURL == channelURL, let updatedMetaCounters else { return }
+        onCountersChange(updatedMetaCounters)
     }
 
     func channel(_ channel: BaseChannel, deletedMetaCountersKeys: [String]?) {
-        guard channel.channelURL == self.channel.channelURL, deletedMetaCountersKeys?.contains(Self.likesKey) == true else { return }
-        likes = 0
+        guard channel.channelURL == channelURL, let deletedMetaCountersKeys else { return }
+        onCountersDelete(deletedMetaCountersKeys)
+    }
+
+    func channel(_ channel: BaseChannel, createdMetaData: [String: String]?) {
+        guard channel.channelURL == channelURL, let createdMetaData else { return }
+        onMetaDataChange(createdMetaData)
+    }
+
+    func channel(_ channel: BaseChannel, updatedMetaData: [String: String]?) {
+        guard channel.channelURL == channelURL, let updatedMetaData else { return }
+        onMetaDataChange(updatedMetaData)
     }
 
     func channel(_ channel: BaseChannel, deletedMetaDataKeys: [String]?) {
-        guard channel.channelURL == self.channel.channelURL, deletedMetaDataKeys?.contains(Self.colorKey) == true else { return }
-        colorHex = nil
-    }
-
-    private func apply(counters: [String: Int]?, of channel: BaseChannel) {
-        guard channel.channelURL == self.channel.channelURL, let value = counters?[Self.likesKey] else { return }
-        likes = value
-    }
-
-    private func apply(metaData: [String: String]?, of channel: BaseChannel) {
-        guard channel.channelURL == self.channel.channelURL, let value = metaData?[Self.colorKey] else { return }
-        colorHex = value
+        guard channel.channelURL == channelURL, let deletedMetaDataKeys else { return }
+        onMetaDataDelete(deletedMetaDataKeys)
     }
 }
 

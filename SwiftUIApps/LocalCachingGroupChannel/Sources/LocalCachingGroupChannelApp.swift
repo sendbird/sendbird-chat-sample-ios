@@ -25,8 +25,6 @@ import SwiftUICommonModule
 
 @main
 struct LocalCachingGroupChannelApp: App {
-    @State private var connection: ConnectionMonitor
-
     init() {
         SendbirdLogger.setLevel(.error)
 
@@ -44,44 +42,56 @@ struct LocalCachingGroupChannelApp: App {
             appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
         )
         SendbirdChat.initialize(params: params)
-
-        // Delegates are registered on the initialized SDK, so the monitor is created after `initialize`.
-        _connection = State(initialValue: ConnectionMonitor())
     }
 
     var body: some Scene {
         WindowGroup {
-            GroupChannelSampleView(title: "Local Caching")
-                .groupChannelHeader { _ in
-                    OfflineBanner()
-                }
-                .groupChannelMenuItems { channel in
-                    ConnectionMenuItems()
-                    Button("Clear Cached Messages", systemImage: "externaldrive.badge.xmark") {
-                        // Removes the messages of this channel from the cache. The open collection keeps showing them.
-                        // Messages waiting for auto resend stay in the resend queue.
-                        SendbirdChat.clearCachedMessages(channelURL: channel.channelURL, completionHandler: nil)
-                    }
-                }
-                .settingsSections {
-                    LocalCacheSection()
-                }
-                .environment(connection)
+            LocalCachingSampleView()
         }
+    }
+}
+
+struct LocalCachingSampleView: View {
+    @State private var connection = ConnectionMonitor()
+
+    var body: some View {
+        GroupChannelSampleView(title: "Local Caching")
+            .groupChannelHeader { _ in
+                OfflineBanner()
+            }
+            .groupChannelMenuItems { channel in
+                ConnectionMenuItems()
+                ClearCachedMessagesButton(channel: channel)
+            }
+            .settingsSections {
+                LocalCacheSection()
+            }
+            .environment(connection)
+            .task { connection.start() }
     }
 }
 
 // MARK: - Connection
 
-/// The SDK calls delegates on the main queue by default. `setCompletionHandlerDelegateQueue(_:)` with another queue breaks `@MainActor`.
 @MainActor
 @Observable
-final class ConnectionMonitor: NSObject, @preconcurrency ConnectionDelegate {
+final class ConnectionMonitor {
     private(set) var isOnline = true
 
-    override init() {
-        super.init()
-        SendbirdChat.addConnectionDelegate(self, identifier: "LocalCachingGroupChannelApp.ConnectionMonitor")
+    @ObservationIgnored private let events = ConnectionEvents()
+    @ObservationIgnored private let identifier = "ConnectionMonitor.\(UUID().uuidString)"
+
+    init() {
+        events.onChange = { [weak self] in self?.update() }
+    }
+
+    isolated deinit {
+        SendbirdChat.removeConnectionDelegate(forIdentifier: identifier)
+    }
+
+    func start() {
+        SendbirdChat.addConnectionDelegate(events, identifier: identifier)
+        update()
     }
 
     /// `disconnectWebSocket` calls no `ConnectionDelegate` method, so the state is read in the completion handler.
@@ -99,12 +109,18 @@ final class ConnectionMonitor: NSObject, @preconcurrency ConnectionDelegate {
     private func update() {
         isOnline = SendbirdChat.getConnectState() == .open
     }
+}
 
-    func didConnect(userId: String) { update() }
-    func didDisconnect(userId: String) { update() }
-    func didStartReconnection() { update() }
-    func didSucceedReconnection() { update() }
-    func didFailReconnection() { update() }
+/// The SDK calls delegates on the main queue by default.
+@MainActor
+final class ConnectionEvents: NSObject, @preconcurrency ConnectionDelegate {
+    var onChange: () -> Void = { }
+
+    func didConnect(userId: String) { onChange() }
+    func didDisconnect(userId: String) { onChange() }
+    func didStartReconnection() { onChange() }
+    func didSucceedReconnection() { onChange() }
+    func didFailReconnection() { onChange() }
 }
 
 struct ConnectionMenuItems: View {
@@ -142,6 +158,25 @@ struct OfflineBanner: View {
 
 // MARK: - Cache management
 
+struct ClearCachedMessagesButton: View {
+    let channel: GroupChannel
+    @Environment(GroupChannelModel.self) private var model
+
+    var body: some View {
+        Button("Clear Cached Messages", systemImage: "externaldrive.badge.xmark") {
+            // Removes the messages of this channel from the cache. The open collection keeps showing them.
+            // Messages waiting for auto resend stay in the resend queue.
+            Task {
+                do {
+                    try await SendbirdChat.clearCachedMessages(channelURL: channel.channelURL)
+                } catch {
+                    model.error = error
+                }
+            }
+        }
+    }
+}
+
 struct LocalCacheSection: View {
     enum ClearState {
         case idle
@@ -151,6 +186,7 @@ struct LocalCacheSection: View {
 
     @State private var cachedDataSize = 0
     @State private var clearState = ClearState.idle
+    @State private var error: (any Error)?
 
     var body: some View {
         Section {
@@ -176,19 +212,41 @@ struct LocalCacheSection: View {
                     .accessibilityIdentifier("cache.cleared")
             }
         }
+        .errorAlert($error)
     }
 
     /// Also empties the auto resend queue.
     private func clearCachedData() async {
         clearState = .clearing
-        await withCheckedContinuation { continuation in
-            SendbirdChat.clearCachedData { _ in continuation.resume() }
+        do {
+            try await SendbirdChat.clearCachedData()
+            clearState = .cleared
+        } catch {
+            clearState = .idle
+            self.error = error
         }
         updateSize()
-        clearState = .cleared
     }
 
     private func updateSize() {
         cachedDataSize = SendbirdChat.getCachedDataSize()
+    }
+}
+
+// MARK: - Async wrappers
+
+@MainActor
+extension SendbirdChat {
+
+    static func clearCachedData() async throws {
+        try await withSendbirdCompletion { completion in
+            clearCachedData(completionHandler: completion)
+        }
+    }
+
+    static func clearCachedMessages(channelURL: String) async throws {
+        try await withSendbirdCompletion { completion in
+            clearCachedMessages(channelURL: channelURL, completionHandler: completion)
+        }
     }
 }

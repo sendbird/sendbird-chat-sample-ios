@@ -28,7 +28,7 @@ struct HideOrArchiveGroupChannelApp: App {
 
 struct HideOrArchiveSampleView: View {
     @State private var isShowingHiddenChannels = false
-    @State private var error: Error?
+    @State private var error: (any Error)?
 
     var body: some View {
         GroupChannelSampleView(title: "Hide or Archive Channels", makeQuery: Self.unhiddenChannelsQuery)
@@ -93,55 +93,51 @@ struct HiddenChannelListView: View {
 
     var body: some View {
         List {
-            ForEach(model.channels, id: \.channelURL) { channel in
-                GroupChannelRow(channel: channel) { channel in
-                    AnyView(HiddenStateLabel(channel: channel))
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("hiddenChannel.\(channel.title)")
-                .swipeActions {
-                    Button("Unhide", systemImage: "eye") {
-                        Task {
-                            do {
-                                try await channel.unhide()
-                                await model.reload()
-                            } catch {
-                                model.error = error
+            ForEach(model.items) { item in
+                let channel = item.channel
+                GroupChannelRow(item: item) { HiddenStateLabel(item: $0) }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("hiddenChannel.\(channel.title)")
+                    .swipeActions {
+                        // The list's collection removes the channel when the server's channel-changed event arrives.
+                        Button("Unhide", systemImage: "eye") {
+                            Task {
+                                do {
+                                    try await channel.unhide()
+                                } catch {
+                                    model.error = error
+                                }
                             }
                         }
+                        .tint(.blue)
                     }
-                    .tint(.blue)
-                }
             }
-            if model.hasNext {
+            if model.hasNext, model.channels.isEmpty == false {
                 ProgressView()
                     .frame(maxWidth: .infinity)
-                    .task { await model.loadNextPage() }
+                    .task(id: model.channels.count) { await model.loadNextPage() }
             }
         }
         .listStyle(.plain)
-        .environment(\.channelRevision, model.revision)
         .overlay {
-            if model.channels.isEmpty, model.isLoading == false {
-                EmptyStateView("No Hidden Channels", systemImage: "archivebox")
+            if model.hasLoaded, model.channels.isEmpty {
+                ContentUnavailableView("No Hidden Channels", systemImage: "archivebox")
             }
         }
         .navigationTitle("Hidden Channels")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await model.reload() }
         .task { await model.reload() }
-        .onDisappear { model.dispose() }
         .errorAlert($model.error)
     }
 }
 
 struct HiddenStateLabel: View {
-    let channel: GroupChannel
-    @Environment(\.channelRevision) private var revision
+    let item: ChannelItem
 
     var body: some View {
         // `hiddenPreventAutoUnhide` is an archived channel, `hiddenAllowAutoUnhide` a hidden one.
-        let isArchived = channel.hiddenState == .hiddenPreventAutoUnhide
+        let isArchived = item.channel.hiddenState == .hiddenPreventAutoUnhide
         Label(isArchived ? "Archived" : "Hidden", systemImage: isArchived ? "archivebox" : "eye.slash")
             .font(.caption)
             .foregroundStyle(.secondary)

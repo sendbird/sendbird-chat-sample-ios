@@ -45,11 +45,10 @@ struct ChannelSelection: Identifiable {
 // MARK: - The current user
 
 struct ConnectionStatusBanner: View {
-    @State private var state = ConnectionState.current
-    @State private var events: ConnectionEvents?
-    @State private var delegateIdentifier = UUID().uuidString
+    @State private var model = ConnectionStatusModel()
 
     var body: some View {
+        let state = model.state
         Label(state.title, systemImage: "circle.fill")
             .font(.footnote)
             .foregroundStyle(state.color)
@@ -57,23 +56,31 @@ struct ConnectionStatusBanner: View {
             .padding(.vertical, 4)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("connectionStatus")
-            .onAppear { startListening() }
-            .onDisappear { stopListening() }
+            .task { model.start() }
+    }
+}
+
+@MainActor
+@Observable
+final class ConnectionStatusModel {
+    private(set) var state = ConnectionState.current
+
+    /// The SDK keeps a weak reference to the delegate, so the model keeps it.
+    @ObservationIgnored private let events = ConnectionEvents()
+    @ObservationIgnored private let identifier = "ConnectionStatusModel.\(UUID().uuidString)"
+
+    init() {
+        events.onChange = { [weak self] in self?.state = $0 }
     }
 
-    private func startListening() {
-        let events = ConnectionEvents()
-        events.onChange = { state = $0 }
-        // The SDK keeps a weak reference to the delegate, so the view keeps it in its state.
-        self.events = events
-        SendbirdChat.addConnectionDelegate(events, identifier: delegateIdentifier)
-        // Reads the state again, in case it changed while the banner was not listening.
+    isolated deinit {
+        SendbirdChat.removeConnectionDelegate(forIdentifier: identifier)
+    }
+
+    func start() {
+        SendbirdChat.addConnectionDelegate(events, identifier: identifier)
+        // Reads the state again, in case it changed before the model started listening.
         state = .current
-    }
-
-    private func stopListening() {
-        SendbirdChat.removeConnectionDelegate(forIdentifier: delegateIdentifier)
-        events = nil
     }
 }
 

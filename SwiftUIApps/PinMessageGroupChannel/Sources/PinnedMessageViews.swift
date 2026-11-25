@@ -17,12 +17,11 @@ final class PinnedMessagesModel {
     let channel: GroupChannel
     private(set) var pinnedMessageIds: [Int64] = []
     private(set) var lastPinnedMessage: BaseMessage?
-    private(set) var revision = 0
-    var error: Error?
+    var error: (any Error)?
 
     @ObservationIgnored private let events = PinnedMessageEvents()
     /// Unique per model: adding a delegate with the identifier of another one replaces it.
-    @ObservationIgnored private let identifier = "PinnedMessagesModel.\(UUID().uuidString)"
+    @ObservationIgnored private let identifier = UUID().uuidString
 
     init(channel: GroupChannel) {
         self.channel = channel
@@ -31,13 +30,13 @@ final class PinnedMessagesModel {
         update()
     }
 
+    isolated deinit {
+        SendbirdChat.removeChannelDelegate(forIdentifier: identifier)
+    }
+
     func start() {
         SendbirdChat.addChannelDelegate(events, identifier: identifier)
         update()
-    }
-
-    func stop() {
-        SendbirdChat.removeChannelDelegate(forIdentifier: identifier)
     }
 
     func isPinned(_ message: BaseMessage) -> Bool {
@@ -64,7 +63,6 @@ final class PinnedMessagesModel {
     private func update() {
         pinnedMessageIds = channel.pinnedMessageIds ?? []
         lastPinnedMessage = channel.lastPinnedMessage
-        revision += 1
     }
 }
 
@@ -100,11 +98,10 @@ struct PinnedMessagesChannelView: View {
                 }
             }
             .sheet(isPresented: $isShowingPinnedMessages) {
-                PinnedMessageListView()
+                PinnedMessageListView(channel: pins.channel)
             }
             .environment(pins)
-            .onAppear { pins.start() }
-            .onDisappear { pins.stop() }
+            .task { pins.start() }
             .errorAlert($pins.error)
     }
 }
@@ -141,11 +138,11 @@ struct PinnedMessageBanner: View {
 }
 
 struct PinMenuItem: View {
-    let message: BaseMessage
-    @Environment(\.messageRevision) private var revision
+    let item: MessageItem
     @Environment(PinnedMessagesModel.self) private var pins
 
     var body: some View {
+        let message = item.message
         if message.sendingStatus == .succeeded {
             if pins.isPinned(message) {
                 Button("Unpin", systemImage: "pin.slash") { Task { await pins.unpin(message) } }
@@ -157,11 +154,11 @@ struct PinMenuItem: View {
 }
 
 struct PinnedLabel: View {
-    let message: BaseMessage
-    @Environment(\.messageRevision) private var revision
+    let item: MessageItem
     @Environment(PinnedMessagesModel.self) private var pins
 
     var body: some View {
+        let message = item.message
         if pins.isPinned(message) {
             Label("Pinned", systemImage: "pin.fill")
                 .font(.caption2)
@@ -173,16 +170,20 @@ struct PinnedLabel: View {
 
 // MARK: - Pinned message list
 
-/// Newest message first.
+/// Newest message first. Reloads when a member pins or unpins a message.
 struct PinnedMessageListView: View {
     @Environment(PinnedMessagesModel.self) private var pins
     @Environment(\.dismiss) private var dismiss
-    @State private var list: PagedListModel<PinnedMessage>?
+    @State private var list: PagedListModel<PinnedMessage>
+
+    init(channel: GroupChannel) {
+        _list = State(initialValue: PagedListModel { .pinnedMessages(of: channel) })
+    }
 
     var body: some View {
         NavigationStack {
             List {
-                ForEach((list?.items ?? []).compactMap(\.message), id: \.messageId) { message in
+                ForEach(list.items.compactMap(\.message), id: \.messageId) { message in
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(message.sender?.displayName ?? "")
@@ -201,15 +202,17 @@ struct PinnedMessageListView: View {
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("pinnedList.\(message.message)")
                 }
-                if list?.hasNext == true {
+                if list.hasNext, list.items.isEmpty == false {
                     ProgressView()
                         .frame(maxWidth: .infinity)
-                        .task { await list?.loadNextPage() }
+                        .task(id: list.items.count) { await list.loadNextPage() }
                 }
             }
             .overlay {
-                if list?.items.isEmpty == true, list?.isLoading == false {
-                    EmptyStateView("No Pinned Messages", systemImage: "pin.slash")
+                if list.hasLoaded == false {
+                    ProgressView()
+                } else if list.items.isEmpty {
+                    ContentUnavailableView("No Pinned Messages", systemImage: "pin.slash")
                 }
             }
             .navigationTitle("Pinned Messages")
@@ -220,12 +223,8 @@ struct PinnedMessageListView: View {
                         .accessibilityIdentifier("sheet.done")
                 }
             }
-            .task(id: pins.revision) {
-                let channel = pins.channel
-                let list = PagedListModel<PinnedMessage> { .pinnedMessages(of: channel) }
-                await list.reload()
-                self.list = list
-            }
+            .task(id: pins.pinnedMessageIds) { await list.reload() }
+            .errorAlert($list.error)
         }
     }
 }
