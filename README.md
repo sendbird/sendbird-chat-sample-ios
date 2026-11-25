@@ -62,6 +62,16 @@ The samples use a public sample application. To use your own application:
 - SwiftUI samples: pass your application ID in the app file, `SampleEnvironment.initializeSendbirdChat(applicationId: "<YOUR_APP_ID>")`.
 - UIKit samples: change the application ID in [`EnvironmentUseCase.swift`](Modules/CommonModule/Sources/UseCase/EnvironmentUseCase.swift).
 
+### 5. Receive push notifications (optional)
+
+`PushNotificationsGroupChannel`, `PushNotificationsTranslationGroupChannel` and `UserDoNotDisturbSnooze` receive push notifications through APNs. They need your own Apple team and Sendbird application, because APNs only delivers to apps signed by the team that owns the key.
+
+1. In [`Project+Templates.swift`](Tuist/ProjectDescriptionHelpers/Project+Templates.swift), change the team ID `RM4A5PXTUX` to yours and the bundle ID prefix `com.sendbird.chat` to one your team owns, then run `tuist generate` again.
+2. Create an APNs authentication key (.p8) in your Apple Developer account.
+3. In your Sendbird dashboard, go to Settings > Chat > Push notifications and add an APNs credential for each bundle ID with the .p8, its key ID and your team ID. Use Development for debug builds and simulators.
+4. Use your application ID, as described in [Run a sample](#4-run-a-sample).
+5. Run the sample, allow notifications and send a message to the user from another device while the app is in the background. By default, Sendbird sends push notifications only to users who aren't connected.
+
 ## 📚 Features
 
 ### Group channel
