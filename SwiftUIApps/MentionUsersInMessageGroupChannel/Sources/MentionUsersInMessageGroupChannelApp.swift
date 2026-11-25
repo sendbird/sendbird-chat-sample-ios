@@ -19,17 +19,17 @@ struct MentionUsersInMessageGroupChannelApp: App {
     var body: some Scene {
         WindowGroup {
             GroupChannelSampleView(title: "Mention Users")
-                .groupChannelInput { channel in
-                    MentionInputBar(channel: channel)
+                .groupChannelInput { _ in
+                    MentionInputBar()
                 }
-                .messageContent { message in
-                    MentionMessageBubble(message: message)
+                .messageContent { item in
+                    MentionMessageBubble(item: item)
                 }
-                .messageAccessory { message in
-                    MentionedUsersLabel(message: message)
+                .messageAccessory { item in
+                    MentionedUsersLabel(item: item)
                 }
-                .groupChannelRowAccessory { channel in
-                    UnreadMentionCountBadge(channel: channel)
+                .groupChannelRowAccessory { item in
+                    UnreadMentionCountBadge(item: item)
                 }
         }
     }

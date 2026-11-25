@@ -39,47 +39,28 @@ struct TypingMessageInput: View {
     @State private var text = ""
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 8) {
-            TextField("Message", text: $text, axis: .vertical)
-                .lineLimit(1...5)
-                .textFieldStyle(.roundedBorder)
-                .accessibilityIdentifier("messageInput.text")
-
-            Button {
-                let message = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                text = ""
-                Task { await model.sendMessage(message) }
-            } label: {
-                Image(systemName: "arrow.up.circle.fill").font(.title2)
+        MessageInputBar(text: $text, onSendText: model.sendMessage)
+            .onChange(of: text) { _, text in
+                // The SDK throttles these calls, so calling them on every change is fine.
+                if text.isEmpty {
+                    model.channel.endTyping()
+                } else {
+                    model.channel.startTyping()
+                }
             }
-            .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            .accessibilityIdentifier("messageInput.send")
-        }
-        .padding(.horizontal)
-        .padding(.vertical, 8)
-        .background(.bar)
-        .onChange(of: text) { _, text in
-            // The SDK throttles these calls, so calling them on every change is fine.
-            if text.isEmpty {
-                model.channel.endTyping()
-            } else {
-                model.channel.startTyping()
+            .onDisappear {
+                if text.isEmpty == false { model.channel.endTyping() }
             }
-        }
-        .onDisappear {
-            if text.isEmpty == false { model.channel.endTyping() }
-        }
     }
 }
 
 // MARK: - Receiving the typing status
 
-/// `GroupChannelModel` increases `channelRevision` on typing status updates too, so reading it redraws this view.
+/// `GroupChannelModel.channel` changes on typing status updates too, so reading it redraws this view.
 struct TypingIndicatorView: View {
     @Environment(GroupChannelModel.self) private var model
 
     var body: some View {
-        let _ = model.channelRevision
         let typingUserNames = (model.channel.getTypingUsers() ?? []).map(\.displayName)
         Group {
             if let text = typingText(typingUserNames) {

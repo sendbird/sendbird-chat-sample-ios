@@ -13,7 +13,6 @@ import SwiftUICommonModule
 /// also send `UserMessageCreateParams.mentionedMessageTemplate` (for example "@{userId}") when the template feature
 /// is enabled for your application.
 struct MentionInputBar: View {
-    let channel: GroupChannel
     @Environment(GroupChannelModel.self) private var model
     @State private var text = ""
     @State private var mentionedUsers: [User] = []
@@ -24,23 +23,10 @@ struct MentionInputBar: View {
                 MentionSuggestionList(members: suggestions(for: query)) { member in
                     insertMention(of: member)
                 }
+                .background(.bar)
             }
-            HStack(alignment: .bottom, spacing: 8) {
-                TextField("Message, @ to mention", text: $text, axis: .vertical)
-                    .lineLimit(1...5)
-                    .textFieldStyle(.roundedBorder)
-                    .accessibilityIdentifier("messageInput.text")
-
-                Button("Send", systemImage: "arrow.up.circle.fill") { send() }
-                    .labelStyle(.iconOnly)
-                    .font(.title2)
-                    .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .accessibilityIdentifier("messageInput.send")
-            }
-            .padding(.horizontal)
-            .padding(.vertical, 8)
+            MessageInputBar(placeholder: "Message, @ to mention", text: $text, onSendText: send)
         }
-        .background(.bar)
     }
 
     /// By default, only the first ten mentioned users of a message are kept.
@@ -57,7 +43,7 @@ struct MentionInputBar: View {
     /// in a supergroup channel, search with `createMemberListQuery` and `nicknameStartsWithFilter` instead.
     private func suggestions(for query: String) -> [Member] {
         let currentUserId = SendbirdChat.getCurrentUser()?.userId
-        return channel.members
+        return model.channel.members
             .filter { member in
                 member.userId != currentUserId
                     && (query.isEmpty
@@ -75,8 +61,7 @@ struct MentionInputBar: View {
         }
     }
 
-    private func send() {
-        let message = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    private func send(_ message: String) async {
         let params = UserMessageCreateParams(message: message)
         let mentioned = mentionedUsers.filter { message.mentionRanges(of: $0.displayName).isEmpty == false }
         if mentioned.isEmpty == false {
@@ -84,9 +69,8 @@ struct MentionInputBar: View {
             // Setting the users, not only their IDs, lets the pending message show its mentions before the server accepts it.
             params.mentionedUsers = mentioned
         }
-        text = ""
         mentionedUsers = []
-        Task { await model.sendMessage(params: params) }
+        await model.sendMessage(params: params)
     }
 }
 
@@ -129,8 +113,9 @@ struct MentionSuggestionList: View {
 // MARK: - Showing mentions
 
 struct MentionMessageBubble: View {
-    let message: BaseMessage
-    @Environment(\.messageRevision) private var revision
+    let item: MessageItem
+
+    private var message: BaseMessage { item.message }
 
     var body: some View {
         if message is UserMessage, message.mentionedUsers.isEmpty == false {
@@ -147,7 +132,7 @@ struct MentionMessageBubble: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("message.\(message.message)")
         } else {
-            MessageBubble(message: message)
+            MessageBubble(item: item)
         }
     }
 
@@ -166,10 +151,10 @@ struct MentionMessageBubble: View {
 }
 
 struct MentionedUsersLabel: View {
-    let message: BaseMessage
-    @Environment(\.messageRevision) private var revision
+    let item: MessageItem
 
     var body: some View {
+        let message = item.message
         if message.mentionedUsers.isEmpty == false {
             Group {
                 if message.mentionsCurrentUser {
@@ -187,10 +172,10 @@ struct MentionedUsersLabel: View {
 }
 
 struct UnreadMentionCountBadge: View {
-    let channel: GroupChannel
-    @Environment(\.channelRevision) private var revision
+    let item: ChannelItem
 
     var body: some View {
+        let channel = item.channel
         if channel.unreadMentionCount > 0 {
             Label("\(channel.unreadMentionCount)", systemImage: "at")
                 .font(.caption.bold())

@@ -15,68 +15,62 @@ import SwiftUICommonModule
 @Observable
 final class ScheduledMessagesModel {
     let channel: GroupChannel
-    private(set) var messages: [BaseMessage] = []
-    private(set) var isLoading = false
-    var error: Error?
-    @ObservationIgnored private var reloadGeneration = 0
+    /// The pending scheduled messages of the channel, earliest first.
+    let list: PagedListModel<BaseMessage>
+
+    var items: [ScheduledMessageItem] {
+        list.items.compactMap(ScheduledMessageItem.init)
+    }
 
     init(channel: GroupChannel) {
         self.channel = channel
-    }
-
-    /// Only the latest call applies its result, because an earlier one can finish later with an older list.
-    func reload() async {
-        reloadGeneration += 1
-        let generation = reloadGeneration
-        isLoading = true
-        defer { if generation == reloadGeneration { isLoading = false } }
-        let query = SendbirdChat.createScheduledMessageListQuery(channelURL: channel.channelURL) {
-            $0.scheduledStatusOptions = .pending
-            $0.order = .scheduledAt
-            $0.limit = 50
-        }
-        do {
-            let messages = try await query.loadNextPage()
-            guard generation == reloadGeneration else { return }
-            self.messages = messages
-        } catch {
-            guard generation == reloadGeneration else { return }
-            self.error = error
+        list = PagedListModel {
+            let query = SendbirdChat.createScheduledMessageListQuery(channelURL: channel.channelURL) {
+                $0.scheduledStatusOptions = .pending
+                $0.order = .scheduledAt
+                $0.limit = 50
+            }
+            return PageSource(hasNext: { query.hasNext }, loadNext: { try await query.loadNextPage() })
         }
     }
 
-    func schedule(_ text: String, at date: Date) async -> Bool {
+    func schedule(_ text: String, at date: Date) async throws {
         let params = ScheduledUserMessageCreateParams(scheduledAt: date.millisecondsSince1970, message: text)
-        return await run { _ = try await self.channel.createScheduledUserMessage(params: params) }
+        _ = try await channel.createScheduledUserMessage(params: params)
+        await list.reload()
     }
 
-    func update(_ message: BaseMessage, text: String, at date: Date) async -> Bool {
-        guard let scheduledMessageId = message.scheduledInfo?.scheduledMessageId else { return false }
+    func update(_ item: ScheduledMessageItem, text: String, at date: Date) async throws {
         let params = ScheduledUserMessageUpdateParams()
         params.message = text
         params.scheduledAt = date.millisecondsSince1970
-        return await run { _ = try await self.channel.updateScheduledUserMessage(scheduledMessageId: scheduledMessageId, params: params) }
+        _ = try await channel.updateScheduledUserMessage(scheduledMessageId: item.id, params: params)
+        await list.reload()
     }
 
-    func sendNow(_ message: BaseMessage) async {
-        guard let scheduledMessageId = message.scheduledInfo?.scheduledMessageId else { return }
-        _ = await run { try await self.channel.sendScheduledMessageNow(scheduledMessageId: scheduledMessageId) }
+    func sendNow(_ item: ScheduledMessageItem) async throws {
+        try await channel.sendScheduledMessageNow(scheduledMessageId: item.id)
+        await list.reload()
     }
 
-    func cancel(_ message: BaseMessage) async {
-        guard let scheduledMessageId = message.scheduledInfo?.scheduledMessageId else { return }
-        _ = await run { try await self.channel.cancelScheduledMessage(scheduledMessageId: scheduledMessageId) }
+    func cancel(_ item: ScheduledMessageItem) async throws {
+        try await channel.cancelScheduledMessage(scheduledMessageId: item.id)
+        await list.reload()
     }
+}
 
-    private func run(_ action: () async throws -> Void) async -> Bool {
-        do {
-            try await action()
-            await reload()
-            return true
-        } catch {
-            self.error = error
-            return false
-        }
+/// A message of the scheduled message list, identified by its scheduled message ID.
+struct ScheduledMessageItem: Identifiable {
+    let message: BaseMessage
+    let id: Int64
+    let scheduledDate: Date
+
+    /// `nil` for a message without `scheduledInfo`.
+    init?(message: BaseMessage) {
+        guard let scheduledInfo = message.scheduledInfo else { return nil }
+        self.message = message
+        id = scheduledInfo.scheduledMessageId
+        scheduledDate = Date(millisecondsSince1970: scheduledInfo.scheduledAt)
     }
 }
 
@@ -92,8 +86,7 @@ struct ScheduledMessagesChannelView: View {
     var body: some View {
         GroupChannelView(channel: scheduled.channel)
             .environment(scheduled)
-            .task { await scheduled.reload() }
-            .errorAlert($scheduled.error)
+            .errorAlert(Bindable(scheduled.list).error)
     }
 }
 
@@ -103,34 +96,36 @@ struct ScheduledMessagesBar: View {
     @State private var isShowingList = false
 
     var body: some View {
+        let count = scheduled.items.count
         // The sheet stays open when the last scheduled message leaves the list, so it is outside the `if`.
         VStack(spacing: 0) {
-            if scheduled.messages.isEmpty == false {
+            if count > 0 {
                 Button {
                     isShowingList = true
                 } label: {
-                    Label(
-                        scheduled.messages.count == 1 ? "1 scheduled message" : "\(scheduled.messages.count) scheduled messages",
-                        systemImage: "clock"
-                    )
-                    .font(.footnote)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal)
-                    .padding(.vertical, 6)
-                    .background(.bar)
+                    Label(count == 1 ? "1 scheduled message" : "\(count) scheduled messages", systemImage: "clock")
+                        .font(.footnote)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal)
+                        .padding(.vertical, 6)
+                        .background(.bar)
                 }
                 .accessibilityIdentifier("scheduled.bar")
             }
         }
         .sheet(isPresented: $isShowingList) {
             ScheduledMessageListView()
-                .environment(scheduled)
         }
         // A scheduled message leaves the pending list when the server sends it as a message of the current user,
         // so reload when one arrives. No channel event reports changes of scheduled messages.
-        .onChange(of: model.messages.last(where: { $0.sender?.userId == SendbirdChat.getCurrentUser()?.userId })?.messageId) { _, _ in
-            Task { await scheduled.reload() }
+        .task(id: lastMessageIdOfCurrentUser) {
+            await scheduled.list.reload()
         }
+    }
+
+    private var lastMessageIdOfCurrentUser: Int64? {
+        let currentUserId = SendbirdChat.getCurrentUser()?.userId
+        return model.messages.last { $0.sender?.userId == currentUserId }?.messageId
     }
 }
 
@@ -141,38 +136,18 @@ struct ScheduledMessageInputBar: View {
     @State private var isScheduling = false
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 8) {
-            TextField("Message", text: $text, axis: .vertical)
-                .lineLimit(1...5)
-                .textFieldStyle(.roundedBorder)
-                .accessibilityIdentifier("messageInput.text")
-
+        MessageInputBar(text: $text, onSendText: model.sendMessage) {
             Button("Schedule", systemImage: "clock") { isScheduling = true }
                 .labelStyle(.iconOnly)
                 .font(.title2)
                 .disabled(trimmedText.isEmpty)
                 .accessibilityIdentifier("messageInput.schedule")
-
-            Button("Send", systemImage: "arrow.up.circle.fill") {
-                let message = trimmedText
-                text = ""
-                Task { await model.sendMessage(message) }
-            }
-            .labelStyle(.iconOnly)
-            .font(.title2)
-            .disabled(trimmedText.isEmpty)
-            .accessibilityIdentifier("messageInput.send")
         }
-        .padding(.horizontal)
-        .padding(.vertical, 8)
-        .background(.bar)
         .sheet(isPresented: $isScheduling) {
             ScheduleMessageView(initialText: trimmedText) { text, date in
-                let didSchedule = await scheduled.schedule(text, at: date)
-                if didSchedule { self.text = "" }
-                return didSchedule
+                try await scheduled.schedule(text, at: date)
+                self.text = ""
             }
-            .environment(scheduled)
         }
     }
 
@@ -186,13 +161,12 @@ struct ScheduledMessageInputBar: View {
 struct ScheduleMessageView: View {
     let title: String
     let confirmTitle: String
-    let onConfirm: (String, Date) async -> Bool
+    let onConfirm: (String, Date) async throws -> Void
     @Environment(\.dismiss) private var dismiss
-    @Environment(ScheduledMessagesModel.self) private var scheduled
     @State private var text: String
     @State private var date: Date
     @State private var isSaving = false
-    @State private var validationError: Error?
+    @State private var error: (any Error)?
 
     /// The server accepts a time from 5 minutes to 30 days later, with the default settings of the application.
     /// The picker starts at 6 minutes, so the time is still valid a minute later when the user confirms.
@@ -204,7 +178,7 @@ struct ScheduleMessageView: View {
         confirmTitle: String = "Schedule",
         initialText: String,
         initialDate: Date = .now.addingTimeInterval(60 * 60),
-        onConfirm: @escaping (String, Date) async -> Bool
+        onConfirm: @escaping (String, Date) async throws -> Void
     ) {
         self.title = title
         self.confirmTitle = confirmTitle
@@ -238,25 +212,28 @@ struct ScheduleMessageView: View {
                     Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(confirmTitle) {
-                        guard date.timeIntervalSinceNow >= 5 * 60 else {
-                            validationError = TooSoonError()
-                            return
-                        }
-                        Task {
-                            isSaving = true
-                            if await onConfirm(text.trimmingCharacters(in: .whitespacesAndNewlines), date) { dismiss() }
-                            isSaving = false
-                        }
-                    }
-                    .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSaving)
-                    .accessibilityIdentifier("schedule.confirm")
+                    Button(confirmTitle) { Task { await confirm() } }
+                        .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSaving)
+                        .accessibilityIdentifier("schedule.confirm")
                 }
             }
-            .errorAlert($validationError)
+            .errorAlert($error)
         }
-        // Errors show here while the sheet covers the channel screen.
-        .errorAlert(Bindable(scheduled).error)
+    }
+
+    private func confirm() async {
+        guard date.timeIntervalSinceNow >= 5 * 60 else {
+            error = TooSoonError()
+            return
+        }
+        isSaving = true
+        defer { isSaving = false }
+        do {
+            try await onConfirm(text.trimmingCharacters(in: .whitespacesAndNewlines), date)
+            dismiss()
+        } catch {
+            self.error = error
+        }
     }
 
     private struct TooSoonError: LocalizedError {
@@ -271,43 +248,47 @@ struct ScheduleMessageView: View {
 struct ScheduledMessageListView: View {
     @Environment(ScheduledMessagesModel.self) private var scheduled
     @Environment(\.dismiss) private var dismiss
-    @State private var editingMessage: ScheduledMessageItem?
+    @State private var editingItem: ScheduledMessageItem?
+    @State private var error: (any Error)?
 
     var body: some View {
+        let list = scheduled.list
         NavigationStack {
-            List(scheduled.messages, id: \.scheduledInfo?.scheduledMessageId) { message in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text((message as? FileMessage)?.name ?? message.message)
-                    if let scheduledAt = message.scheduledInfo?.scheduledAt {
-                        Label(Date(millisecondsSince1970: scheduledAt).formatted(date: .abbreviated, time: .shortened), systemImage: "clock")
+            List {
+                ForEach(scheduled.items) { item in
+                    let message = item.message
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text((message as? FileMessage)?.name ?? message.message)
+                        Label(item.scheduledDate.formatted(date: .abbreviated, time: .shortened), systemImage: "clock")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("scheduled.\(message.message)")
-                .contextMenu {
-                    let isChangeable = isChangeable(message)
-                    if message is UserMessage {
-                        Button("Edit", systemImage: "pencil") { editingMessage = ScheduledMessageItem(message: message) }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("scheduled.\(message.message)")
+                    .contextMenu {
+                        let isChangeable = isChangeable(item)
+                        if message is UserMessage {
+                            Button("Edit", systemImage: "pencil") { editingItem = item }
+                                .disabled(isChangeable == false)
+                        }
+                        Button("Send Now", systemImage: "paperplane") { run { try await scheduled.sendNow(item) } }
+                            .disabled(isChangeable == false)
+                        Button("Cancel Message", systemImage: "trash", role: .destructive) { run { try await scheduled.cancel(item) } }
                             .disabled(isChangeable == false)
                     }
-                    Button("Send Now", systemImage: "paperplane") { Task { await scheduled.sendNow(message) } }
-                        .disabled(isChangeable == false)
-                    Button("Cancel Message", systemImage: "trash", role: .destructive) { Task { await scheduled.cancel(message) } }
-                        .disabled(isChangeable == false)
+                }
+                if list.hasNext, list.items.isEmpty == false {
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                        .task(id: list.items.count) { await list.loadNextPage() }
                 }
             }
             .overlay {
-                if scheduled.messages.isEmpty, scheduled.isLoading == false {
-                    EmptyStateView("No Scheduled Messages", systemImage: "clock")
+                if list.hasLoaded, list.items.isEmpty {
+                    ContentUnavailableView("No Scheduled Messages", systemImage: "clock")
                 }
             }
-            .refreshable { await scheduled.reload() }
-            // The server may have sent some messages since the last load.
-            .task { await scheduled.reload() }
-            // Errors show here while the list covers the channel screen.
-            .errorAlert(Bindable(scheduled).error)
+            .refreshable { await list.reload() }
             .navigationTitle("Scheduled Messages")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -316,30 +297,28 @@ struct ScheduledMessageListView: View {
                         .accessibilityIdentifier("sheet.done")
                 }
             }
-            .sheet(item: $editingMessage) { item in
+            .sheet(item: $editingItem) { item in
                 ScheduleMessageView(
                     title: "Edit Scheduled Message",
                     confirmTitle: "Save",
                     initialText: item.message.message,
                     initialDate: item.scheduledDate
                 ) { text, date in
-                    await scheduled.update(item.message, text: text, at: date)
+                    try await scheduled.update(item, text: text, at: date)
                 }
             }
+            .errorAlert($error)
         }
     }
 
-    private func isChangeable(_ message: BaseMessage) -> Bool {
-        guard let scheduledAt = message.scheduledInfo?.scheduledAt else { return false }
-        return Date(millisecondsSince1970: scheduledAt).timeIntervalSinceNow >= 5 * 60
+    private func isChangeable(_ item: ScheduledMessageItem) -> Bool {
+        item.scheduledDate.timeIntervalSinceNow >= 5 * 60
     }
-}
 
-struct ScheduledMessageItem: Identifiable {
-    let message: BaseMessage
-    var id: Int64 { message.scheduledInfo?.scheduledMessageId ?? 0 }
-    var scheduledDate: Date {
-        message.scheduledInfo.map { Date(millisecondsSince1970: $0.scheduledAt) } ?? .now.addingTimeInterval(60 * 60)
+    private func run(_ action: @escaping @MainActor () async throws -> Void) {
+        Task {
+            do { try await action() } catch { self.error = error }
+        }
     }
 }
 
