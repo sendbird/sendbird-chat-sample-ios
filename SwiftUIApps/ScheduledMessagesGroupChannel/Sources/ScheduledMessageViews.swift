@@ -126,9 +126,9 @@ struct ScheduledMessagesBar: View {
             ScheduledMessageListView()
                 .environment(scheduled)
         }
-        // A scheduled message leaves the pending list when the server sends it, so reload when a new message arrives.
-        // No channel event reports changes of scheduled messages.
-        .onChange(of: model.messages.last?.messageId) { _, _ in
+        // A scheduled message leaves the pending list when the server sends it as a message of the current user,
+        // so reload when one arrives. No channel event reports changes of scheduled messages.
+        .onChange(of: model.messages.last(where: { $0.sender?.userId == SendbirdChat.getCurrentUser()?.userId })?.messageId) { _, _ in
             Task { await scheduled.reload() }
         }
     }
