@@ -28,37 +28,29 @@ class HideArchiveChannelListUsecase: NSObject {
         super.init()
     }
     
+    deinit {
+        channelListCollection?.dispose()
+    }
+    
     func reloadChannels() {
         channelListCollection?.dispose()
         channelListCollection = createGroupChannelListCollection()
-        channelListCollection?.loadMore { [weak self] channels, error in
-            guard let self = self else { return }
-            
-            if let error = error {
-                self.delegate?.groupChannelListUseCase(self, didReceiveError: error)
-                return
-            }
-            
-            guard let channels = channels else { return }
-            self.channels = channels
-            self.delegate?.groupChannelListUseCase(self, didUpdateChannels: self.channels)
-        }
+        loadNextPage()
     }
     
     func loadNextPage() {
         guard let channelListCollection = channelListCollection,
               channelListCollection.hasNext else { return }
         
-        channelListCollection.loadMore { [weak self] channels, error in
-            guard let self = self else { return }
+        channelListCollection.loadMore { [weak self] _, error in
+            guard let self = self, channelListCollection === self.channelListCollection else { return }
             
             if let error = error {
                 self.delegate?.groupChannelListUseCase(self, didReceiveError: error)
                 return
             }
 
-            guard let channels = channels else { return }
-            self.channels.append(contentsOf: channels)
+            self.channels = channelListCollection.channelList
             self.delegate?.groupChannelListUseCase(self, didUpdateChannels: self.channels)
         }
     }
