@@ -34,7 +34,8 @@ struct OpenChannelListView: View {
                 }
                 .accessibilityIdentifier("openChannel.\(channel.displayName)")
             }
-            if channels.hasNext {
+            // The first page comes from `.task(id: searchText)`.
+            if channels.hasNext, channels.items.isEmpty == false {
                 ProgressView()
                     .frame(maxWidth: .infinity)
                     .task { await channels.loadNextPage() }

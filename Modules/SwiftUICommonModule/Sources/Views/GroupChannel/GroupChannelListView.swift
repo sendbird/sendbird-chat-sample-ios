@@ -204,7 +204,8 @@ struct UserPickerView<Header: View>: View {
                     }
                     .accessibilityIdentifier("userPicker.\(user.userId)")
                 }
-                if users.hasNext {
+                // The first page comes from `.task(id: searchText)`.
+                if users.hasNext, users.items.isEmpty == false {
                     ProgressView()
                         .frame(maxWidth: .infinity)
                         .task { await users.loadNextPage() }
@@ -212,7 +213,7 @@ struct UserPickerView<Header: View>: View {
             }
         }
         .task(id: searchText) {
-            try? await Task.sleep(for: .milliseconds(300))
+            if searchText.isEmpty == false { try? await Task.sleep(for: .milliseconds(300)) }
             guard Task.isCancelled == false else { return }
             let prefix = searchText
             await users.reload { .applicationUsers(nicknamePrefix: prefix) }
