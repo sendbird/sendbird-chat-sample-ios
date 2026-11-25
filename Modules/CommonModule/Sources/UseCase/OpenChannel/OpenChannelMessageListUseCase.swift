@@ -169,6 +169,11 @@ open class OpenChannelMessageListUseCase: NSObject {
         guard let message = message else { return }
         replaceMessages([message])
     }
+    
+    open func didStartResendMessage(_ message: BaseMessage?) {
+        guard let message = message else { return }
+        replaceMessages([message])
+    }
 
 }
 

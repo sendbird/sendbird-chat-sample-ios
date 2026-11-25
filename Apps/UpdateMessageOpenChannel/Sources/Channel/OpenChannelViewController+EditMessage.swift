@@ -94,25 +94,29 @@ extension OpenChannelViewController {
     }
     
     private func resend(_ message: UserMessage) {
-        userMessageUseCase.resendMessage(message) { [weak self] result in
+        let pendingMessage = userMessageUseCase.resendMessage(message) { [weak self] result in
             switch result {
-            case .success:
-                break
-            case .failure(let error):
-                self?.presentAlert(error: error)
+            case .success(let message):
+                self?.messageListUseCase.didSuccessSendMessage(message)
+            case .failure(let failure):
+                self?.messageListUseCase.didFailSendMessage(failure.failedMessage)
+                self?.presentAlert(error: failure.error)
             }
         }
+        messageListUseCase.didStartResendMessage(pendingMessage)
     }
     
     private func resend(_ message: FileMessage) {
-        fileMessageUseCase.resendMessage(message) { [weak self] result in
+        let pendingMessage = fileMessageUseCase.resendMessage(message) { [weak self] result in
             switch result {
-            case .success:
-                break
-            case .failure(let error):
-                self?.presentAlert(error: error)
+            case .success(let message):
+                self?.messageListUseCase.didSuccessSendMessage(message)
+            case .failure(let failure):
+                self?.messageListUseCase.didFailSendMessage(failure.failedMessage)
+                self?.presentAlert(error: failure.error)
             }
         }
+        messageListUseCase.didStartResendMessage(pendingMessage)
     }
     
 }

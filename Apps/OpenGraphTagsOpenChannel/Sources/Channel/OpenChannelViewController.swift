@@ -229,10 +229,10 @@ extension OpenChannelViewController: MessageInputViewDelegate {
             case .success(let message):
                 self?.targetMessageForScrolling = message
                 self?.messageListUseCase.didSuccessSendMessage(message)
-            case .failure(let error):
+            case .failure(let failure):
                 self?.targetMessageForScrolling = nil
-                self?.messageListUseCase.didFailSendMessage(sendingMessage)
-                self?.presentAlert(error: error)
+                self?.messageListUseCase.didFailSendMessage(failure.failedMessage)
+                self?.presentAlert(error: failure.error)
             }
         }
         

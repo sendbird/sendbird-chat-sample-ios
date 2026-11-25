@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import CommonModule
 import SendbirdChatSDK
 
 class ReplyToMessageUseCase {
@@ -16,13 +17,13 @@ class ReplyToMessageUseCase {
         self.channel = channel
     }
     
-    func replyToMessage(_ message: BaseMessage, reply: String, completion: @escaping (Result<UserMessage, SBError>) -> Void) -> UserMessage? {
+    func replyToMessage(_ message: BaseMessage, reply: String, completion: @escaping (Result<UserMessage, SendMessageFailure>) -> Void) -> UserMessage? {
         let params = UserMessageCreateParams(message: reply)
         params.parentMessageId = message.messageId
         
         return channel.sendUserMessage(params: params) { message, error in
             if let error = error {
-                completion(.failure(error))
+                completion(.failure(SendMessageFailure(error: error, failedMessage: message)))
                 return
             }
             
