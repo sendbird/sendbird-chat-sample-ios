@@ -55,11 +55,10 @@ struct MainView: View {
 
 struct ProfileView: View {
     @Environment(ChatSession.self) private var session
-    /// `User` changes in place, so the view keeps a value copy.
-    @State private var profile = SendbirdChat.getCurrentUser().map(UserProfile.init)
     @State private var isEditing = false
 
     var body: some View {
+        let profile = session.profile
         NavigationStack {
             List {
                 Section("Profile") {
@@ -85,19 +84,15 @@ struct ProfileView: View {
                 }
             }
             .navigationTitle("Settings")
-            .sheet(isPresented: $isEditing, onDismiss: reloadProfile) {
+            .sheet(isPresented: $isEditing) {
                 ProfileEditor()
             }
-            .onAppear(perform: reloadProfile)
         }
-    }
-
-    private func reloadProfile() {
-        profile = SendbirdChat.getCurrentUser().map(UserProfile.init)
     }
 }
 
 struct ProfileEditor: View {
+    @Environment(ChatSession.self) private var session
     @Environment(\.dismiss) private var dismiss
     @State private var nickname = SendbirdChat.getCurrentUser()?.nickname ?? ""
     @State private var photo: PhotosPickerItem?
@@ -105,7 +100,7 @@ struct ProfileEditor: View {
     @State private var imageData: Data?
     @State private var uploadProgress: Double?
     @State private var isSaving = false
-    @State private var error: Error?
+    @State private var error: (any Error)?
 
     var body: some View {
         NavigationStack {
@@ -147,11 +142,13 @@ struct ProfileEditor: View {
                 }
             }
             .photosPicker(isPresented: $isPhotoPickerPresented, selection: $photo, matching: .images)
-            .onChange(of: photo) { _, photo in
-                Task {
-                    // Sends a JPEG of avatar size, which every client can show. The picker can return HEIC.
-                    let data = try? await photo?.loadTransferable(type: Data.self)
-                    imageData = data.flatMap { UIImage(data: $0)?.resizedForProfile().jpegData(compressionQuality: 0.8) }
+            .task(id: photo) {
+                guard let photo else { return }
+                do {
+                    guard let data = try await photo.loadTransferable(type: Data.self) else { return }
+                    imageData = await Self.resizedForProfile(data)
+                } catch {
+                    self.error = error
                 }
             }
             .errorAlert($error)
@@ -174,10 +171,17 @@ struct ProfileEditor: View {
                 // Progress updates hop to the main actor and may arrive after the save finished.
                 if isSaving { uploadProgress = progress }
             })
+            session.reloadProfile()
             dismiss()
         } catch {
             self.error = error
         }
+    }
+
+    /// A JPEG of avatar size, which every client can show. The picker can return HEIC.
+    @concurrent
+    nonisolated private static func resizedForProfile(_ data: Data) async -> Data? {
+        UIImage(data: data)?.jpegDataForUpload(maxDimension: 512)
     }
 }
 
@@ -188,14 +192,8 @@ extension SendbirdChat {
     /// Reports the upload progress of the image, from 0 to 1.
     static func updateCurrentUserInfo(params: UserUpdateParams, progress: @escaping @Sendable @MainActor (Double) -> Void) async throws {
         let progressHandler = makeProgressHandler(progress)
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            updateCurrentUserInfo(
-                params: params,
-                progressHandler: progressHandler,
-                completionHandler: { error in
-                    if let error { continuation.resume(throwing: error) } else { continuation.resume() }
-                }
-            )
+        try await withSendbirdCompletion { completion in
+            updateCurrentUserInfo(params: params, progressHandler: progressHandler, completionHandler: completion)
         }
     }
 
@@ -207,14 +205,5 @@ extension SendbirdChat {
             let fraction = Double(totalBytesSent) / Double(totalBytesExpectedToSend)
             Task { @MainActor in progress(fraction) }
         }
-    }
-}
-
-private extension UIImage {
-    func resizedForProfile(maxLength: CGFloat = 512) -> UIImage {
-        let scale = min(1, maxLength / max(size.width, size.height))
-        guard scale < 1 else { return self }
-        let newSize = CGSize(width: size.width * scale, height: size.height * scale)
-        return UIGraphicsImageRenderer(size: newSize).image { _ in draw(in: CGRect(origin: .zero, size: newSize)) }
     }
 }

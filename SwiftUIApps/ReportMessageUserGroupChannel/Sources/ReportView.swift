@@ -46,11 +46,12 @@ extension View {
             }
             .alert(
                 "Reported",
-                isPresented: Binding(get: { reporting.confirmation != nil }, set: { if $0 == false { reporting.confirmation = nil } })
-            ) {
+                isPresented: Binding(get: { reporting.confirmation != nil }, set: { if $0 == false { reporting.confirmation = nil } }),
+                presenting: reporting.confirmation
+            ) { _ in
                 Button("OK") { }
-            } message: {
-                Text(reporting.confirmation ?? "")
+            } message: { confirmation in
+                Text(confirmation)
             }
             .environment(reporting)
     }
@@ -60,20 +61,25 @@ struct ReportView: View {
     let target: ReportTarget
     let onReported: (String) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var categories: [ReportCategoryInfo] = []
+    /// `nil` until the categories load.
+    @State private var categories: [ReportCategoryInfo]?
     @State private var selectedCategory: String?
     @State private var reportDescription = ""
     @State private var isSending = false
-    @State private var error: Error?
+    @State private var error: (any Error)?
 
     var body: some View {
         NavigationStack {
             Form {
                 Section("Category") {
-                    if categories.isEmpty {
+                    if let categories {
+                        if categories.isEmpty {
+                            Text("No report categories").foregroundStyle(.secondary)
+                        }
+                    } else {
                         ProgressView().frame(maxWidth: .infinity)
                     }
-                    ForEach(categories, id: \.name) { category in
+                    ForEach(categories ?? [], id: \.name) { category in
                         Button {
                             selectedCategory = category.name
                         } label: {
@@ -114,12 +120,13 @@ struct ReportView: View {
         do {
             categories = try await SendbirdChat.reportCategories()
         } catch {
+            categories = []
             self.error = error
         }
     }
 
     private func send() async {
-        guard isSending == false, let category = categories.first(where: { $0.name == selectedCategory }) else { return }
+        guard isSending == false, let category = categories?.first(where: { $0.name == selectedCategory }) else { return }
         isSending = true
         defer { isSending = false }
         let description = reportDescription.isEmpty ? nil : reportDescription

@@ -26,8 +26,8 @@ struct ReportMessageUserOpenChannelApp: App {
     var body: some Scene {
         WindowGroup {
             OpenChannelSampleView(title: "Report Messages and Users")
-                .messageMenuItems { message in
-                    ReportMessageMenuItems(message: message)
+                .messageMenuItems { item in
+                    ReportMessageMenuItems(message: item.message)
                 }
                 .openChannelMenuItems { channel in
                     Button("Report Channel", systemImage: "exclamationmark.bubble") {
@@ -41,7 +41,6 @@ struct ReportMessageUserOpenChannelApp: App {
 
 struct ReportMessageMenuItems: View {
     let message: BaseMessage
-    @Environment(\.messageRevision) private var revision
     @Environment(OpenChannelModel.self) private var model
     @Environment(ReportingModel.self) private var reporting
 

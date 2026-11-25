@@ -21,17 +21,28 @@ struct CategorizeWithCustomTypeGroupChannelApp: App {
 
     var body: some Scene {
         WindowGroup {
-            SampleRootView(title: "Categorize Channels") {
-                TabView {
-                    Tab("Channels", systemImage: "bubble.left.and.bubble.right") {
-                        NavigationStack {
-                            CategorizedChannelListView()
-                                .navigationDestination(for: GroupChannel.self) { GroupChannelView(channel: $0) }
-                        }
+            CategorizedChannelSampleView()
+        }
+    }
+}
+
+/// `GroupChannelSampleView` keeps the query it's created with, and this sample changes the query with the filter,
+/// so it builds the same tabs around its own channel list.
+struct CategorizedChannelSampleView: View {
+    @State private var path: [GroupChannel] = []
+
+    var body: some View {
+        SampleRootView(title: "Categorize Channels") {
+            TabView {
+                Tab("Channels", systemImage: "bubble.left.and.bubble.right") {
+                    NavigationStack(path: $path) {
+                        CategorizedChannelListView()
+                            .navigationDestination(for: GroupChannel.self) { GroupChannelView(channel: $0) }
                     }
-                    Tab("Settings", systemImage: "gearshape") {
-                        SettingsView()
-                    }
+                    .environment(\.openGroupChannel) { path.append($0) }
+                }
+                Tab("Settings", systemImage: "gearshape") {
+                    SettingsView()
                 }
             }
         }
@@ -73,8 +84,8 @@ struct CategorizedChannelListView: View {
         }
         // A new identity creates a new channel collection with the new query.
         .id(filter)
-        .groupChannelRowAccessory { channel in
-            if let customType = channel.customType, customType.isEmpty == false {
+        .groupChannelRowAccessory { item in
+            if let customType = item.channel.customType, customType.isEmpty == false {
                 Label(customType, systemImage: ChannelCategory(rawValue: customType)?.systemImage ?? "tag")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -93,9 +104,8 @@ struct CategorizedChannelListView: View {
                         }
                     }
                 } label: {
-                    Image(systemName: filter == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+                    Label("Filter", systemImage: filter == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
                 }
-                .accessibilityLabel("Filter")
                 .accessibilityIdentifier("channelFilter")
 
                 Menu {

@@ -26,8 +26,8 @@ struct ReportMessageUserGroupChannelApp: App {
     var body: some Scene {
         WindowGroup {
             GroupChannelSampleView(title: "Report Messages and Users")
-                .messageMenuItems { message in
-                    ReportMessageMenuItems(message: message)
+                .messageMenuItems { item in
+                    ReportMessageMenuItems(message: item.message)
                 }
                 .groupChannelMenuItems { channel in
                     Button("Report Channel", systemImage: "exclamationmark.bubble") {
@@ -41,7 +41,6 @@ struct ReportMessageUserGroupChannelApp: App {
 
 struct ReportMessageMenuItems: View {
     let message: BaseMessage
-    @Environment(\.messageRevision) private var revision
     @Environment(GroupChannelModel.self) private var model
     @Environment(ReportingModel.self) private var reporting
 

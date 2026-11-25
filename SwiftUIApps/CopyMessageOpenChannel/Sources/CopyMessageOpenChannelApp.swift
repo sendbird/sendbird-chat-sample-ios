@@ -34,8 +34,8 @@ struct CopyMessageSampleView: View {
 
     var body: some View {
         OpenChannelSampleView(title: "Copy Message")
-            .messageMenuItems { message in
-                CopyMenuItem(message: message) { copyRequest = $0 }
+            .messageMenuItems { item in
+                CopyMenuItem(message: item.message) { copyRequest = $0 }
             }
             .sheet(item: $copyRequest) { request in
                 CopyMessageView(request: request)
@@ -46,7 +46,6 @@ struct CopyMessageSampleView: View {
 struct CopyMenuItem: View {
     let message: BaseMessage
     let onCopy: (CopyRequest) -> Void
-    @Environment(\.messageRevision) private var revision
     @Environment(OpenChannelModel.self) private var model
 
     var body: some View {
@@ -63,18 +62,17 @@ struct CopyMessageView: View {
     let request: CopyRequest
     @Environment(\.dismiss) private var dismiss
     @State private var searchText = ""
-    /// Created in `.task(id:)`: an initial model would load the first page from the progress row, then again when the task replaces it.
-    @State private var channels: PagedListModel<OpenChannel>?
+    @State private var channels = PagedListModel<OpenChannel> { .openChannels() }
     @State private var isCopying = false
     @State private var copiedTo: OpenChannel?
-    @State private var error: Error?
+    @State private var error: (any Error)?
 
     var body: some View {
         NavigationStack {
             List {
                 // The SDK doesn't report the user's own new messages back to the device that sent them,
                 // so a copy into the current channel would not show up there: the picker leaves it out.
-                ForEach((channels?.items ?? []).filter { $0.channelURL != request.sourceChannel.channelURL }, id: \.channelURL) { channel in
+                ForEach(channels.items.filter { $0.channelURL != request.sourceChannel.channelURL }, id: \.channelURL) { channel in
                     Button {
                         Task { await copy(to: channel) }
                     } label: {
@@ -86,10 +84,11 @@ struct CopyMessageView: View {
                     .disabled(isCopying)
                     .accessibilityIdentifier("copyTarget.\(channel.displayName)")
                 }
-                if channels?.hasNext ?? true {
+                // The first page comes from `.task(id: searchText)`.
+                if channels.hasNext, channels.items.isEmpty == false {
                     ProgressView()
                         .frame(maxWidth: .infinity)
-                        .task { await channels?.loadNextPage() }
+                        .task(id: channels.items.count) { await channels.loadNextPage() }
                 }
             }
             .listStyle(.plain)
@@ -100,19 +99,21 @@ struct CopyMessageView: View {
                 if searchText.isEmpty == false { try? await Task.sleep(for: .milliseconds(300)) }
                 guard Task.isCancelled == false else { return }
                 let name = searchText
-                let model = PagedListModel<OpenChannel> { .openChannels(named: name) }
-                channels = model
-                await model.reload()
+                await channels.reload { .openChannels(named: name) }
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                 }
             }
-            .alert("Message Copied", isPresented: Binding(get: { copiedTo != nil }, set: { if $0 == false { dismiss() } })) {
+            .alert(
+                "Message Copied",
+                isPresented: Binding(get: { copiedTo != nil }, set: { if $0 == false { copiedTo = nil } }),
+                presenting: copiedTo
+            ) { _ in
                 Button("OK") { dismiss() }
-            } message: {
-                Text("The message was copied to \(copiedTo?.displayName ?? "the channel").")
+            } message: { channel in
+                Text("The message was copied to \(channel.displayName).")
             }
             .errorAlert($error)
         }

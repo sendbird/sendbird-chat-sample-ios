@@ -44,16 +44,21 @@ enum ChannelCategory: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+/// `OpenChannelSampleView` has no way to filter by category, show the category in the rows or create a channel
+/// in a category, so this sample has its own channel list.
 struct CategorizedChannelListView: View {
-    @State private var category: ChannelCategory?
-    @State private var searchText = ""
-    /// Created in `.task(id:)`: an initial model would load the first page from the progress row, then again when the task replaces it.
-    @State private var channels: PagedListModel<OpenChannel>?
+    struct Filter: Hashable {
+        var category: ChannelCategory?
+        var searchText = ""
+    }
+
+    @State private var filter = Filter()
+    @State private var channels = PagedListModel<OpenChannel> { .channels(in: nil, named: "") }
     @State private var isCreatingChannel = false
 
     var body: some View {
         List {
-            Picker("Category", selection: $category) {
+            Picker("Category", selection: $filter.category) {
                 Text("All").tag(ChannelCategory?.none)
                 ForEach(ChannelCategory.allCases) { category in
                     Text(category.rawValue).tag(Optional(category))
@@ -63,22 +68,29 @@ struct CategorizedChannelListView: View {
             .listRowSeparator(.hidden)
             .accessibilityIdentifier("channelList.category")
 
-            if let channels {
-                ForEach(channels.items, id: \.channelURL) { channel in
-                    NavigationLink(value: channel) {
-                        CategorizedChannelRow(channel: channel)
-                    }
-                    .accessibilityIdentifier("openChannel.\(channel.displayName)")
+            ForEach(channels.items, id: \.channelURL) { channel in
+                NavigationLink(value: channel) {
+                    CategorizedChannelRow(channel: channel)
                 }
-                .environment(\.channelRevision, channels.revision)
+                .accessibilityIdentifier("openChannel.\(channel.displayName)")
             }
-            if channels?.hasNext ?? true {
+            // The first page comes from `.task(id: filter)`.
+            if channels.hasNext, channels.items.isEmpty == false {
                 ProgressView()
                     .frame(maxWidth: .infinity)
-                    .task { await channels?.loadNextPage() }
+                    .task(id: channels.items.count) { await channels.loadNextPage() }
             }
         }
         .listStyle(.plain)
+        .overlay {
+            if channels.hasLoaded, channels.items.isEmpty {
+                if filter.searchText.isEmpty {
+                    ContentUnavailableView("No Channels", systemImage: "bubble.left.and.bubble.right", description: Text("Create a channel with the + button."))
+                } else {
+                    ContentUnavailableView.search(text: filter.searchText)
+                }
+            }
+        }
         .navigationTitle("Open Channels")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -86,20 +98,18 @@ struct CategorizedChannelListView: View {
                     .accessibilityIdentifier("openChannelList.create")
             }
         }
-        .searchable(text: $searchText, prompt: "Search by channel name")
-        .task(id: "\(category?.rawValue ?? "all")/\(searchText)") {
-            if searchText.isEmpty == false { try? await Task.sleep(for: .milliseconds(300)) }
+        .searchable(text: $filter.searchText, prompt: "Search by channel name")
+        .task(id: filter) {
+            if filter.searchText.isEmpty == false { try? await Task.sleep(for: .milliseconds(300)) }
             guard Task.isCancelled == false else { return }
-            let (category, name) = (category, searchText)
-            let model = PagedListModel<OpenChannel> { .channels(in: category, named: name) }
-            channels = model
-            await model.reload()
+            let filter = filter
+            await channels.reload { .channels(in: filter.category, named: filter.searchText) }
         }
-        .refreshable { await channels?.reload() }
-        .sheet(isPresented: $isCreatingChannel, onDismiss: { Task { await channels?.reload() } }) {
+        .refreshable { await channels.reload() }
+        .sheet(isPresented: $isCreatingChannel, onDismiss: { Task { await channels.reload() } }) {
             CreateCategorizedChannelView()
         }
-        .errorAlert(Binding(get: { channels?.error }, set: { channels?.error = $0 }))
+        .errorAlert($channels.error)
     }
 }
 
@@ -117,7 +127,6 @@ extension PageSource where Item == OpenChannel {
 
 struct CategorizedChannelRow: View {
     let channel: OpenChannel
-    @Environment(\.channelRevision) private var revision
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -144,7 +153,7 @@ struct CreateCategorizedChannelView: View {
     @State private var name = ""
     @State private var category = ChannelCategory.school
     @State private var isCreating = false
-    @State private var error: Error?
+    @State private var error: (any Error)?
 
     var body: some View {
         NavigationStack {
