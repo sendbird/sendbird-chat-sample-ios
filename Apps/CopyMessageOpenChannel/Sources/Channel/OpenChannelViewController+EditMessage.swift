@@ -31,26 +31,26 @@ extension OpenChannelViewController {
             )
         }
         
-        // Only sent messages can be copied.
+        // Only sent messages can be copied, updated or deleted.
         if message.sendingStatus == .succeeded {
             alert.addAction(
                 UIAlertAction(title: "Copy", style: .default) { [weak self] _ in
                     self?.presentCopyMessageViewController(message: message)
                 }
             )
-        }
 
-        alert.addAction(
-            UIAlertAction(title: "Update", style: .default) { [weak self] _ in
-                self?.presentUpdateUserMessageAlert(for: message)
-            }
-        )
+            alert.addAction(
+                UIAlertAction(title: "Update", style: .default) { [weak self] _ in
+                    self?.presentUpdateUserMessageAlert(for: message)
+                }
+            )
         
-        alert.addAction(
-            UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
-                self?.deleteMessage(message)
-            }
-        )
+            alert.addAction(
+                UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
+                    self?.deleteMessage(message)
+                }
+            )
+        }
         
         alert.addAction(
             UIAlertAction(title: "Cancel", style: .cancel)
@@ -92,20 +92,20 @@ extension OpenChannelViewController {
     private func presentEditFileMessageAlert(for message: FileMessage) {
         let alert = UIAlertController(title: "Choose action for message", message: message.name, preferredStyle: .actionSheet)
         
-        // Only sent messages can be copied.
+        // Only sent messages can be copied or deleted.
         if message.sendingStatus == .succeeded {
             alert.addAction(
                 UIAlertAction(title: "Copy", style: .default) { [weak self] _ in
                     self?.presentCopyMessageViewController(message: message)
                 }
             )
-        }
 
-        alert.addAction(
-            UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
-                self?.deleteMessage(message)
-            }
-        )
+            alert.addAction(
+                UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
+                    self?.deleteMessage(message)
+                }
+            )
+        }
         
         alert.addAction(
             UIAlertAction(title: "Cancel", style: .cancel)

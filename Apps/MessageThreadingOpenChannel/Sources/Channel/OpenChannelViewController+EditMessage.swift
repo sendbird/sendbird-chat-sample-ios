@@ -80,11 +80,14 @@ extension OpenChannelViewController {
     private func presentEditFileMessageAlert(for message: FileMessage) {
         let alert = UIAlertController(title: "Choose action for message", message: message.name, preferredStyle: .actionSheet)
         
-        alert.addAction(
-            UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
-                self?.deleteMessage(message)
-            }
-        )
+        // Only sent messages have a message ID to delete.
+        if message.sendingStatus == .succeeded {
+            alert.addAction(
+                UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
+                    self?.deleteMessage(message)
+                }
+            )
+        }
         
         alert.addAction(
             UIAlertAction(title: "Cancel", style: .cancel)
