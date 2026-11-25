@@ -105,6 +105,15 @@ class OpenChannelViewController: UIViewController {
 
         messageListUseCase.removeEventObserver()
     }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+
+        // A user can be in up to 10 open channels at a time.
+        if isMovingFromParent {
+            channel.exit(completionHandler: nil)
+        }
+    }
     
     private func setupNavigation() {
         title = channel.name
