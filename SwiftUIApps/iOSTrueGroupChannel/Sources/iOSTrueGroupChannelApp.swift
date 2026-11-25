@@ -13,33 +13,35 @@ import SwiftUICommonModule
 
 @main
 struct iOSTrueGroupChannelApp: App {
-    @State private var onlineStatusChannel: ChannelSelection?
-
     init() {
         SampleEnvironment.initializeSendbirdChat()
     }
 
     var body: some Scene {
         WindowGroup {
-            GroupChannelSampleView(title: "User Online Status")
-                .groupChannelHeader {
-                    ConnectionStatusBanner()
-                }
-                .groupChannelMenuItems { channel in
-                    Button("Online Status", systemImage: "circle.fill") {
-                        onlineStatusChannel = ChannelSelection(channel: channel)
-                    }
-                }
-                .sheet(item: $onlineStatusChannel) { selection in
-                    OnlineStatusView(channel: selection.channel)
-                }
+            GroupChannelSampleView(title: "User Online Status") { channel in
+                OnlineStatusChannelView(channel: channel)
+            }
         }
     }
 }
 
-struct ChannelSelection: Identifiable {
+struct OnlineStatusChannelView: View {
     let channel: GroupChannel
-    var id: String { channel.channelURL }
+    @State private var isShowingOnlineStatus = false
+
+    var body: some View {
+        GroupChannelView(channel: channel)
+            .groupChannelHeader {
+                ConnectionStatusBanner()
+            }
+            .groupChannelMenuItems { _ in
+                Button("Online Status", systemImage: "circle.fill") { isShowingOnlineStatus = true }
+            }
+            .sheet(isPresented: $isShowingOnlineStatus) {
+                OnlineStatusView(channel: channel)
+            }
+    }
 }
 
 // MARK: - The current user

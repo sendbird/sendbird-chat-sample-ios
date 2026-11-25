@@ -13,22 +13,32 @@ import SwiftUICommonModule
 
 @main
 struct MembersReadMessageGroupChannelApp: App {
-    @State private var shownMessage: ChannelMessage?
-
     init() {
         SampleEnvironment.initializeSendbirdChat()
     }
 
     var body: some Scene {
         WindowGroup {
-            GroupChannelSampleView(title: "Members Read Message")
-                .messageAccessory { item in
-                    ReadMembersButton(item: item) { shownMessage = $0 }
-                }
-                .sheet(item: $shownMessage) { shown in
-                    ReadMembersView(channel: shown.channel, message: shown.message)
-                }
+            GroupChannelSampleView(title: "Members Read Message") { channel in
+                ReadMembersChannelView(channel: channel)
+            }
         }
+    }
+}
+
+struct ReadMembersChannelView: View {
+    let channel: GroupChannel
+    @State private var shownMessage: ShownMessage?
+
+    var body: some View {
+        GroupChannelView(channel: channel)
+            .messageAccessory { item in
+                ReadMembersButton(item: item) { shownMessage = $0 }
+            }
+            .sheet(item: $shownMessage) { shown in
+                ReadMembersView(message: shown.message)
+                    .environment(shown.channelModel)
+            }
     }
 }
 
@@ -36,7 +46,7 @@ struct MembersReadMessageGroupChannelApp: App {
 /// channel update, which redraws the views that read `model.channel`. Supergroup channels don't keep read receipts.
 struct ReadMembersButton: View {
     let item: MessageItem
-    let showMembers: (ChannelMessage) -> Void
+    let showMembers: (ShownMessage) -> Void
     @Environment(GroupChannelModel.self) private var model
 
     var body: some View {
@@ -45,7 +55,7 @@ struct ReadMembersButton: View {
             // `includeAllMembers: false` leaves out the current user and the sender.
             let readMembers = model.channel.getReadMembers(message: message, includeAllMembers: false)
             Button {
-                showMembers(ChannelMessage(channel: model.channel, message: message))
+                showMembers(ShownMessage(message: message, channelModel: model))
             } label: {
                 Label(readMembers.isEmpty ? "Not read yet" : "Read by \(readMembers.count)", systemImage: readMembers.isEmpty ? "eye.slash" : "eye")
                     .font(.caption)
@@ -56,20 +66,22 @@ struct ReadMembersButton: View {
     }
 }
 
-struct ChannelMessage: Identifiable {
-    let channel: GroupChannel
+/// The sheet is presented outside the channel screen, so it gets the screen's model to follow the read status.
+struct ShownMessage: Identifiable {
     let message: BaseMessage
+    let channelModel: GroupChannelModel
     var id: String { message.listID }
 }
 
+/// Reads `model.channel`, so the list updates while it is open.
 struct ReadMembersView: View {
-    let channel: GroupChannel
     let message: BaseMessage
+    @Environment(GroupChannelModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            let members = channel.getReadMembers(message: message, includeAllMembers: false)
+            let members = model.channel.getReadMembers(message: message, includeAllMembers: false)
             List(members, id: \.userId) { member in
                 HStack {
                     AvatarView(user: member, size: 32)

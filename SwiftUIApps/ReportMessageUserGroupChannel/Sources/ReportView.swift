@@ -27,33 +27,34 @@ struct ReportTarget: Identifiable {
     }
 }
 
-@MainActor
-@Observable
-final class ReportingModel {
-    var target: ReportTarget?
-    var confirmation: String?
+extension View {
+    /// Presents the report form while `target` is set, then confirms the report.
+    func reportSheet(target: Binding<ReportTarget?>) -> some View {
+        modifier(ReportSheet(target: target))
+    }
 }
 
-extension View {
-    func reportSheet(_ reporting: ReportingModel) -> some View {
-        @Bindable var reporting = reporting
-        return self
-            .sheet(item: $reporting.target) { target in
+struct ReportSheet: ViewModifier {
+    @Binding var target: ReportTarget?
+    @State private var confirmation: String?
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: $target) { target in
                 ReportView(target: target) { confirmation in
-                    reporting.target = nil
-                    reporting.confirmation = confirmation
+                    self.target = nil
+                    self.confirmation = confirmation
                 }
             }
             .alert(
                 "Reported",
-                isPresented: Binding(get: { reporting.confirmation != nil }, set: { if $0 == false { reporting.confirmation = nil } }),
-                presenting: reporting.confirmation
+                isPresented: Binding(get: { confirmation != nil }, set: { if $0 == false { confirmation = nil } }),
+                presenting: confirmation
             ) { _ in
                 Button("OK") { }
             } message: { confirmation in
                 Text(confirmation)
             }
-            .environment(reporting)
     }
 }
 

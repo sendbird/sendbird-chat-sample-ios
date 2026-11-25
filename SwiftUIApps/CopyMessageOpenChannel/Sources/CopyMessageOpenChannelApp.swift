@@ -23,43 +23,45 @@ struct CopyMessageOpenChannelApp: App {
     }
 }
 
-struct CopyRequest: Identifiable {
-    let id = UUID()
-    let message: BaseMessage
-    let sourceChannel: BaseChannel
+struct CopyMessageSampleView: View {
+    var body: some View {
+        OpenChannelSampleView(title: "Copy Message") { channel in
+            CopyMessageChannelView(channel: channel)
+        }
+    }
 }
 
-struct CopyMessageSampleView: View {
-    @State private var copyRequest: CopyRequest?
+struct CopyMessageChannelView: View {
+    let channel: OpenChannel
+    @State private var copyingMessage: MessageItem?
 
     var body: some View {
-        OpenChannelSampleView(title: "Copy Message")
+        OpenChannelView(channel: channel)
             .messageMenuItems { item in
-                CopyMenuItem(message: item.message) { copyRequest = $0 }
+                CopyMenuItem(item: item) { copyingMessage = $0 }
             }
-            .sheet(item: $copyRequest) { request in
-                CopyMessageView(request: request)
+            .sheet(item: $copyingMessage) { item in
+                CopyMessageView(message: item.message, sourceChannel: channel)
             }
     }
 }
 
 struct CopyMenuItem: View {
-    let message: BaseMessage
-    let onCopy: (CopyRequest) -> Void
-    @Environment(OpenChannelModel.self) private var model
+    let item: MessageItem
+    let onCopy: (MessageItem) -> Void
 
     var body: some View {
+        let message = item.message
         // The Sendbird docs describe copying the user's own messages.
         if message.isMine, message.sendingStatus == .succeeded, message is UserMessage || message is FileMessage {
-            Button("Copy to Channel", systemImage: "arrowshape.turn.up.right") {
-                onCopy(CopyRequest(message: message, sourceChannel: model.channel))
-            }
+            Button("Copy to Channel", systemImage: "arrowshape.turn.up.right") { onCopy(item) }
         }
     }
 }
 
 struct CopyMessageView: View {
-    let request: CopyRequest
+    let message: BaseMessage
+    let sourceChannel: OpenChannel
     @Environment(\.dismiss) private var dismiss
     @State private var searchText = ""
     @State private var channels = PagedListModel<OpenChannel> { .openChannels() }
@@ -72,7 +74,7 @@ struct CopyMessageView: View {
             List {
                 // The SDK doesn't report the user's own new messages back to the device that sent them,
                 // so a copy into the current channel would not show up there: the picker leaves it out.
-                ForEach(channels.items.filter { $0.channelURL != request.sourceChannel.channelURL }, id: \.channelURL) { channel in
+                ForEach(channels.items.filter { $0.channelURL != sourceChannel.channelURL }, id: \.channelURL) { channel in
                     Button {
                         Task { await copy(to: channel) }
                     } label: {
@@ -127,10 +129,10 @@ struct CopyMessageView: View {
         defer { isCopying = false }
         do {
             try await target.enter()
-            if let userMessage = request.message as? UserMessage {
-                _ = try await request.sourceChannel.copyUserMessage(userMessage, to: target)
-            } else if let fileMessage = request.message as? FileMessage {
-                _ = try await request.sourceChannel.copyFileMessage(fileMessage, to: target)
+            if let userMessage = message as? UserMessage {
+                _ = try await sourceChannel.copyUserMessage(userMessage, to: target)
+            } else if let fileMessage = message as? FileMessage {
+                _ = try await sourceChannel.copyFileMessage(fileMessage, to: target)
             }
             copiedTo = target
         } catch {

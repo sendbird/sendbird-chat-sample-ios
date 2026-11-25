@@ -17,41 +17,50 @@ import SwiftUICommonModule
 
 @main
 struct ReportMessageUserOpenChannelApp: App {
-    @State private var reporting = ReportingModel()
-
     init() {
         SampleEnvironment.initializeSendbirdChat()
     }
 
     var body: some Scene {
         WindowGroup {
-            OpenChannelSampleView(title: "Report Messages and Users")
-                .messageMenuItems { item in
-                    ReportMessageMenuItems(message: item.message)
-                }
-                .openChannelMenuItems { channel in
-                    Button("Report Channel", systemImage: "exclamationmark.bubble") {
-                        reporting.target = ReportTarget(kind: .channel, channel: channel)
-                    }
-                }
-                .reportSheet(reporting)
+            OpenChannelSampleView(title: "Report Messages and Users") { channel in
+                ReportOpenChannelView(channel: channel)
+            }
         }
+    }
+}
+
+struct ReportOpenChannelView: View {
+    let channel: OpenChannel
+    @State private var reportTarget: ReportTarget?
+
+    var body: some View {
+        OpenChannelView(channel: channel)
+            .messageMenuItems { item in
+                ReportMessageMenuItems(message: item.message, channel: channel) { reportTarget = $0 }
+            }
+            .openChannelMenuItems { channel in
+                Button("Report Channel", systemImage: "exclamationmark.bubble") {
+                    reportTarget = ReportTarget(kind: .channel, channel: channel)
+                }
+            }
+            .reportSheet(target: $reportTarget)
     }
 }
 
 struct ReportMessageMenuItems: View {
     let message: BaseMessage
-    @Environment(OpenChannelModel.self) private var model
-    @Environment(ReportingModel.self) private var reporting
+    let channel: OpenChannel
+    let onReport: (ReportTarget) -> Void
 
     var body: some View {
         if message.isMine == false, message is AdminMessage == false {
             Button("Report Message", systemImage: "exclamationmark.bubble") {
-                reporting.target = ReportTarget(kind: .message(message), channel: model.channel)
+                onReport(ReportTarget(kind: .message(message), channel: channel))
             }
             if let sender = message.sender {
                 Button("Report \(sender.displayName)", systemImage: "person.crop.circle.badge.exclamationmark") {
-                    reporting.target = ReportTarget(kind: .user(sender), channel: model.channel)
+                    onReport(ReportTarget(kind: .user(sender), channel: channel))
                 }
             }
         }

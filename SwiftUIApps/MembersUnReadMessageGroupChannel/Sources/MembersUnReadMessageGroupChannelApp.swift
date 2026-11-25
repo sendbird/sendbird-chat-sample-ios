@@ -13,22 +13,32 @@ import SwiftUICommonModule
 
 @main
 struct MembersUnReadMessageGroupChannelApp: App {
-    @State private var shownMessage: ChannelMessage?
-
     init() {
         SampleEnvironment.initializeSendbirdChat()
     }
 
     var body: some Scene {
         WindowGroup {
-            GroupChannelSampleView(title: "Members Unread Message")
-                .messageAccessory { item in
-                    UnreadMembersButton(item: item) { shownMessage = $0 }
-                }
-                .sheet(item: $shownMessage) { shown in
-                    UnreadMembersView(channel: shown.channel, message: shown.message)
-                }
+            GroupChannelSampleView(title: "Members Unread Message") { channel in
+                UnreadMembersChannelView(channel: channel)
+            }
         }
+    }
+}
+
+struct UnreadMembersChannelView: View {
+    let channel: GroupChannel
+    @State private var shownMessage: ShownMessage?
+
+    var body: some View {
+        GroupChannelView(channel: channel)
+            .messageAccessory { item in
+                UnreadMembersButton(item: item) { shownMessage = $0 }
+            }
+            .sheet(item: $shownMessage) { shown in
+                UnreadMembersView(message: shown.message)
+                    .environment(shown.channelModel)
+            }
     }
 }
 
@@ -36,7 +46,7 @@ struct MembersUnReadMessageGroupChannelApp: App {
 /// channel update, which redraws the views that read `model.channel`. Supergroup channels don't keep read receipts.
 struct UnreadMembersButton: View {
     let item: MessageItem
-    let showMembers: (ChannelMessage) -> Void
+    let showMembers: (ShownMessage) -> Void
     @Environment(GroupChannelModel.self) private var model
 
     var body: some View {
@@ -46,7 +56,7 @@ struct UnreadMembersButton: View {
             // while this list also includes invited members.
             let unreadMembers = model.channel.getUnreadMembers(message: message, includeAllMembers: false)
             Button {
-                showMembers(ChannelMessage(channel: model.channel, message: message))
+                showMembers(ShownMessage(message: message, channelModel: model))
             } label: {
                 Label(unreadMembers.isEmpty ? "Read by everyone" : "Unread by \(unreadMembers.count)", systemImage: unreadMembers.isEmpty ? "checkmark.circle" : "envelope.badge")
                     .font(.caption)
@@ -57,21 +67,23 @@ struct UnreadMembersButton: View {
     }
 }
 
-struct ChannelMessage: Identifiable {
-    let channel: GroupChannel
+/// The sheet is presented outside the channel screen, so it gets the screen's model to follow the read status.
+struct ShownMessage: Identifiable {
     let message: BaseMessage
+    let channelModel: GroupChannelModel
     var id: String { message.listID }
 }
 
+/// Reads `model.channel`, so the list updates while it is open.
 struct UnreadMembersView: View {
-    let channel: GroupChannel
     let message: BaseMessage
+    @Environment(GroupChannelModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             // `includeAllMembers: false` leaves out the current user and the sender.
-            let members = channel.getUnreadMembers(message: message, includeAllMembers: false)
+            let members = model.channel.getUnreadMembers(message: message, includeAllMembers: false)
             List(members, id: \.userId) { member in
                 HStack {
                     AvatarView(user: member, size: 32)
