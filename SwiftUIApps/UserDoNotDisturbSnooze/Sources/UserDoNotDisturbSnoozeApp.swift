@@ -36,6 +36,9 @@ struct UserDoNotDisturbSnoozeApp: App {
                     DoNotDisturbSection()
                     SnoozeSection()
                 }
+                .onWillDisconnect { [registration = appDelegate.registration] in
+                    try? await registration.unregister()
+                }
         }
     }
 }
@@ -202,7 +205,7 @@ struct SnoozeSection: View {
 
 final class PushAppDelegate: NSObject, UIApplicationDelegate {
     /// Registers the device token now and again after every login.
-    private let registration: PushTokenRegistration = {
+    let registration: PushTokenRegistration = {
         let registration = PushTokenRegistration()
         registration.onRegister = { _, error in
             if let error { print("Registering the device token failed:", error) }
