@@ -48,22 +48,15 @@ struct OperatorListChannelView: View {
     }
 }
 
-/// Any member can list them. The list reloads on `channelDidUpdateOperators`, which tells that the operators changed
-/// but not who they are.
 struct OperatorListView: View {
-    let channel: GroupChannel
-    @State private var operators: PagedListModel<User>
-    @State private var events = OperatorEvents()
+    @State private var model: OperatorListModel
 
     init(channel: GroupChannel) {
-        self.channel = channel
-        _operators = State(initialValue: PagedListModel {
-            let query = channel.createOperatorListQuery { $0.limit = 20 }
-            return PageSource(hasNext: { query?.hasNext ?? false }, loadNext: { try await query?.loadNextPage() ?? [] })
-        })
+        _model = State(initialValue: OperatorListModel(channel: channel))
     }
 
     var body: some View {
+        let operators = model.operators
         List {
             ForEach(operators.items, id: \.userId) { user in
                 HStack {
@@ -73,36 +66,59 @@ struct OperatorListView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("operator.\(user.userId)")
             }
-            if operators.hasNext {
+            if operators.hasNext, operators.items.isEmpty == false {
                 ProgressView()
                     .frame(maxWidth: .infinity)
-                    .task { await operators.loadNextPage() }
+                    .task(id: operators.items.count) { await operators.loadNextPage() }
             }
         }
         .overlay {
-            if operators.items.isEmpty, operators.hasNext == false {
-                EmptyStateView("No Operators", systemImage: "person.badge.key")
+            if operators.hasLoaded, operators.items.isEmpty {
+                ContentUnavailableView("No Operators", systemImage: "person.badge.key")
             }
         }
         .navigationTitle("Operators")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await operators.reload() }
-        .onAppear {
-            events.channelURL = channel.channelURL
-            events.onOperatorsUpdate = { Task { await operators.reload() } }
-            SendbirdChat.addChannelDelegate(events, identifier: events.identifier)
+        .task { await model.start() }
+        .errorAlert(Bindable(operators).error)
+    }
+}
+
+/// Any member can list them. The list reloads on `channelDidUpdateOperators`, which tells that the operators changed
+/// but not who they are.
+@MainActor
+@Observable
+final class OperatorListModel {
+    let operators: PagedListModel<User>
+
+    @ObservationIgnored private let events = OperatorEvents()
+    @ObservationIgnored private let identifier = UUID().uuidString
+
+    init(channel: GroupChannel) {
+        operators = PagedListModel {
+            let query = channel.createOperatorListQuery { $0.limit = 20 }
+            return PageSource(hasNext: { query?.hasNext ?? false }, loadNext: { try await query?.loadNextPage() ?? [] })
         }
-        .onDisappear {
-            SendbirdChat.removeChannelDelegate(forIdentifier: events.identifier)
+        events.channelURL = channel.channelURL
+        events.onOperatorsUpdate = { [weak self] in
+            Task { await self?.operators.reload() }
         }
-        .errorAlert($operators.error)
+    }
+
+    isolated deinit {
+        SendbirdChat.removeChannelDelegate(forIdentifier: identifier)
+    }
+
+    func start() async {
+        SendbirdChat.addChannelDelegate(events, identifier: identifier)
+        await operators.reload()
     }
 }
 
 /// The SDK calls delegates on the main queue by default.
 @MainActor
 final class OperatorEvents: NSObject, @preconcurrency GroupChannelDelegate {
-    let identifier = "OperatorsListGroupChannel.OperatorEvents.\(UUID().uuidString)"
     var channelURL = ""
     var onOperatorsUpdate: () -> Void = { }
 

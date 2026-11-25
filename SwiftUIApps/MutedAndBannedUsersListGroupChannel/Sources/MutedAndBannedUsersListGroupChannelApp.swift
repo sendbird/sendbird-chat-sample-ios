@@ -66,9 +66,9 @@ struct RestrictedUsersView: View {
 
     let channel: GroupChannel
     @State private var page = Page.muted
-    /// Changing it recreates the lists, which reload the new state from the server.
-    @State private var listID = UUID()
-    @State private var error: Error?
+    /// Changing it reloads the lists, which shows the new state from the server.
+    @State private var reloadID = 0
+    @State private var error: (any Error)?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -78,27 +78,24 @@ struct RestrictedUsersView: View {
             .pickerStyle(.segmented)
             .padding()
 
-            Group {
-                switch page {
-                case .members:
-                    MemberListView(channel: channel, title: "Members", source: { .members(of: channel) }) { member in
-                        if member.userId != SendbirdChat.getCurrentUser()?.userId {
-                            memberActions(member)
-                        }
-                    }
-                case .muted:
-                    RestrictedUserListView(title: "Muted Users", emptyTitle: "No Muted Users", source: { .mutedUsers(of: channel) }) { user in
-                        Button("Unmute") { run { try await channel.unmuteUser(userId: user.userId) } }
-                            .buttonStyle(.bordered)
-                    }
-                case .banned:
-                    RestrictedUserListView(title: "Banned Users", emptyTitle: "No Banned Users", source: { .bannedUsers(of: channel) }) { user in
-                        Button("Unban") { run { try await channel.unbanUser(userId: user.userId) } }
-                            .buttonStyle(.bordered)
+            switch page {
+            case .members:
+                MemberListView(channel: channel, title: "Members", reloadID: reloadID, source: { .members(of: channel) }) { member in
+                    if member.userId != SendbirdChat.getCurrentUser()?.userId {
+                        memberActions(member)
                     }
                 }
+            case .muted:
+                RestrictedUserListView(title: "Muted Users", emptyTitle: "No Muted Users", reloadID: reloadID, source: { .mutedUsers(of: channel) }) { user in
+                    Button("Unmute") { run { try await channel.unmuteUser(userId: user.userId) } }
+                        .buttonStyle(.bordered)
+                }
+            case .banned:
+                RestrictedUserListView(title: "Banned Users", emptyTitle: "No Banned Users", reloadID: reloadID, source: { .bannedUsers(of: channel) }) { user in
+                    Button("Unban") { run { try await channel.unbanUser(userId: user.userId) } }
+                        .buttonStyle(.bordered)
+                }
             }
-            .id(listID)
         }
         .errorAlert($error)
     }
@@ -122,7 +119,7 @@ struct RestrictedUsersView: View {
         Task {
             do {
                 try await action()
-                listID = UUID()
+                reloadID += 1
             } catch {
                 self.error = error
             }
@@ -133,17 +130,21 @@ struct RestrictedUsersView: View {
 struct RestrictedUserListView<Accessory: View>: View {
     let title: String
     let emptyTitle: String
+    let reloadID: Int
     let accessory: (RestrictedUser) -> Accessory
     @State private var users: PagedListModel<RestrictedUser>
 
+    /// - Parameter reloadID: Change it to load the users again, for example after lifting a restriction.
     init(
         title: String,
         emptyTitle: String,
+        reloadID: Int,
         source: @escaping @MainActor () -> PageSource<RestrictedUser>,
         @ViewBuilder accessory: @escaping (RestrictedUser) -> Accessory
     ) {
         self.title = title
         self.emptyTitle = emptyTitle
+        self.reloadID = reloadID
         self.accessory = accessory
         _users = State(initialValue: PagedListModel(source))
     }
@@ -166,19 +167,20 @@ struct RestrictedUserListView<Accessory: View>: View {
                 }
                 .accessibilityIdentifier("restricted.\(user.userId)")
             }
-            if users.hasNext {
+            if users.hasNext, users.items.isEmpty == false {
                 ProgressView()
                     .frame(maxWidth: .infinity)
-                    .task { await users.loadNextPage() }
+                    .task(id: users.items.count) { await users.loadNextPage() }
             }
         }
         .overlay {
-            if users.items.isEmpty, users.hasNext == false {
-                EmptyStateView(emptyTitle, systemImage: "person.crop.circle.badge.checkmark")
+            if users.hasLoaded, users.items.isEmpty {
+                ContentUnavailableView(emptyTitle, systemImage: "person.crop.circle.badge.checkmark")
             }
         }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+        .task(id: reloadID) { await users.reload() }
         .refreshable { await users.reload() }
         .errorAlert($users.error)
     }

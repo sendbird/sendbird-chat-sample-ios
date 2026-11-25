@@ -53,12 +53,11 @@ struct OperatorsChannelView: View {
 }
 
 /// The SDK updates `myRole` when an operator adds or removes the current user, and the message collection
-/// reports the channel update. The banner reads `revision` to redraw, because the channel is updated in place.
+/// reports the channel update.
 struct MyRoleBanner: View {
     @Environment(GroupChannelModel.self) private var model
 
     var body: some View {
-        let _ = model.revision
         let isOperator = model.channel.myRole == .operator
         Label(
             isOperator ? "You are an operator" : "You are a member",
@@ -74,42 +73,35 @@ struct MyRoleBanner: View {
 }
 
 /// `addOperators` and `removeOperators` only report success: the SDK updates `myRole` and the members' roles
-/// when the operator update event arrives. The view listens to `channelDidUpdateOperators` to reload the list
+/// when the operator update event arrives. The model listens to `channelDidUpdateOperators` to reload the list
 /// after its own changes and after changes made by other operators.
-struct ManageOperatorsView: View {
+@MainActor
+@Observable
+final class OperatorsModel {
     let channel: GroupChannel
-    /// Recreates the member list so it reloads the roles from the server.
-    @State private var listID = UUID()
-    @State private var isUpdating = false
-    @State private var events = OperatorEvents()
-    @State private var error: Error?
+    /// Changes when the operators change, to reload the members with their new roles.
+    private(set) var reloadID = 0
+    private(set) var isUpdating = false
+    var error: (any Error)?
 
-    var body: some View {
-        MemberListView(channel: channel, title: "Operators", source: { .members(of: channel) }) { member in
-            if channel.myRole == .operator {
-                let isOperator = member.role == .operator
-                Button(isOperator ? "Remove Operator" : "Add Operator") {
-                    Task { await toggleOperator(member) }
-                }
-                .buttonStyle(.bordered)
-                .tint(isOperator ? .red : .accentColor)
-                .disabled(isUpdating)
-            }
-        }
-        .id(listID)
-        .onAppear {
-            events.channelURL = channel.channelURL
-            events.onOperatorsUpdate = { listID = UUID() }
-            SendbirdChat.addChannelDelegate(events, identifier: events.identifier)
-        }
-        .onDisappear {
-            SendbirdChat.removeChannelDelegate(forIdentifier: events.identifier)
-            events.onOperatorsUpdate = { }
-        }
-        .errorAlert($error)
+    @ObservationIgnored private let events = OperatorEvents()
+    @ObservationIgnored private let identifier = "OperatorsModel.\(UUID().uuidString)"
+
+    init(channel: GroupChannel) {
+        self.channel = channel
+        events.channelURL = channel.channelURL
+        events.onOperatorsUpdate = { [weak self] in self?.reloadID += 1 }
     }
 
-    private func toggleOperator(_ member: Member) async {
+    isolated deinit {
+        SendbirdChat.removeChannelDelegate(forIdentifier: identifier)
+    }
+
+    func start() {
+        SendbirdChat.addChannelDelegate(events, identifier: identifier)
+    }
+
+    func toggleOperator(_ member: Member) async {
         isUpdating = true
         defer { isUpdating = false }
         do {
@@ -124,16 +116,40 @@ struct ManageOperatorsView: View {
     }
 }
 
-/// `@MainActor`: the SDK calls delegates on the main queue by default.
+/// The SDK calls delegates on the main queue by default.
 @MainActor
 final class OperatorEvents: NSObject, @preconcurrency GroupChannelDelegate {
-    let identifier = "AddRemoveOperatorsGroupChannel.OperatorEvents.\(UUID().uuidString)"
     var channelURL = ""
     var onOperatorsUpdate: () -> Void = { }
 
     func channelDidUpdateOperators(_ channel: BaseChannel) {
         guard channel.channelURL == channelURL else { return }
         onOperatorsUpdate()
+    }
+}
+
+struct ManageOperatorsView: View {
+    @State private var model: OperatorsModel
+
+    init(channel: GroupChannel) {
+        _model = State(initialValue: OperatorsModel(channel: channel))
+    }
+
+    var body: some View {
+        let channel = model.channel
+        MemberListView(channel: channel, title: "Operators", reloadID: model.reloadID, source: { .members(of: channel) }) { member in
+            if channel.myRole == .operator {
+                let isOperator = member.role == .operator
+                Button(isOperator ? "Remove Operator" : "Add Operator") {
+                    Task { await model.toggleOperator(member) }
+                }
+                .buttonStyle(.bordered)
+                .tint(isOperator ? .red : .accentColor)
+                .disabled(model.isUpdating)
+            }
+        }
+        .task { model.start() }
+        .errorAlert($model.error)
     }
 }
 

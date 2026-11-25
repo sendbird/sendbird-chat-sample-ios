@@ -70,9 +70,9 @@ struct BanMembersView: View {
 
     let channel: GroupChannel
     @State private var page = Page.members
-    /// Recreates the lists so they reload from the server after a change.
-    @State private var listID = UUID()
-    @State private var error: Error?
+    /// Changes after a ban or unban, to reload the lists from the server.
+    @State private var reloadID = 0
+    @State private var error: (any Error)?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -85,7 +85,7 @@ struct BanMembersView: View {
 
             switch page {
             case .members:
-                MemberListView(channel: channel, title: "Ban Members", source: { .members(of: channel) }) { member in
+                MemberListView(channel: channel, title: "Ban Members", reloadID: reloadID, source: { .members(of: channel) }) { member in
                     if member.userId != SendbirdChat.getCurrentUser()?.userId {
                         Button("Ban", role: .destructive) {
                             run { try await channel.banUser(userId: member.userId, seconds: Self.banSeconds, description: "Banned in the sample") }
@@ -93,15 +93,13 @@ struct BanMembersView: View {
                         .buttonStyle(.bordered)
                     }
                 }
-                .id(listID)
             case .banned:
-                BannedUserListView(channel: channel) { user in
+                BannedUserListView(channel: channel, reloadID: reloadID) { user in
                     Button("Unban") {
                         run { try await channel.unbanUser(userId: user.userId) }
                     }
                     .buttonStyle(.bordered)
                 }
-                .id(listID)
             }
         }
         .errorAlert($error)
@@ -111,7 +109,7 @@ struct BanMembersView: View {
         Task {
             do {
                 try await action()
-                listID = UUID()
+                reloadID += 1
             } catch {
                 self.error = error
             }
@@ -121,10 +119,13 @@ struct BanMembersView: View {
 
 /// Only operators can list banned users.
 struct BannedUserListView<Accessory: View>: View {
+    let reloadID: Int
     let accessory: (RestrictedUser) -> Accessory
     @State private var users: PagedListModel<RestrictedUser>
 
-    init(channel: GroupChannel, @ViewBuilder accessory: @escaping (RestrictedUser) -> Accessory) {
+    /// - Parameter reloadID: Change it to load the banned users again.
+    init(channel: GroupChannel, reloadID: Int, @ViewBuilder accessory: @escaping (RestrictedUser) -> Accessory) {
+        self.reloadID = reloadID
         self.accessory = accessory
         _users = State(initialValue: PagedListModel {
             let query = channel.createBannedUserListQuery { $0.limit = 20 }
@@ -148,19 +149,21 @@ struct BannedUserListView<Accessory: View>: View {
                 }
                 .accessibilityIdentifier("banned.\(user.userId)")
             }
-            if users.hasNext {
+            if users.hasNext, users.items.isEmpty == false {
                 ProgressView()
                     .frame(maxWidth: .infinity)
-                    .task { await users.loadNextPage() }
+                    .task(id: users.items.count) { await users.loadNextPage() }
             }
         }
         .overlay {
-            if users.items.isEmpty, users.hasNext == false {
-                EmptyStateView("No Banned Users", systemImage: "nosign")
+            if users.hasLoaded, users.items.isEmpty {
+                ContentUnavailableView("No Banned Users", systemImage: "nosign")
             }
         }
         .navigationTitle("Banned Users")
         .navigationBarTitleDisplayMode(.inline)
+        .task(id: reloadID) { await users.reload() }
+        .refreshable { await users.reload() }
         .errorAlert($users.error)
     }
 }
@@ -194,12 +197,27 @@ final class BanNotice {
     }
 
     var bannedChannel: BannedChannel?
+
+    @ObservationIgnored private let events = BanEvents()
+    @ObservationIgnored private let identifier = "BanNotice.\(UUID().uuidString)"
+
+    init() {
+        events.onBanned = { [weak self] channel in
+            self?.bannedChannel = BannedChannel(url: channel.channelURL, name: channel.name)
+        }
+    }
+
+    isolated deinit {
+        SendbirdChat.removeChannelDelegate(forIdentifier: identifier)
+    }
+
+    func start() {
+        SendbirdChat.addChannelDelegate(events, identifier: identifier)
+    }
 }
 
 struct BannedAlertModifier: ViewModifier {
     @State private var notice = BanNotice()
-    @State private var events = BanEvents()
-    private let identifier = "BanUnBanUserGroupChannel.BanEvents"
 
     func body(content: Content) -> some View {
         content
@@ -213,19 +231,11 @@ struct BannedAlertModifier: ViewModifier {
             } message: { channel in
                 Text("An operator banned you from \(channel.name).")
             }
-            .onAppear {
-                events.onBanned = { [notice] channel in
-                    notice.bannedChannel = BanNotice.BannedChannel(url: channel.channelURL, name: channel.name)
-                }
-                SendbirdChat.addChannelDelegate(events, identifier: identifier)
-            }
-            .onDisappear {
-                SendbirdChat.removeChannelDelegate(forIdentifier: identifier)
-            }
+            .task { notice.start() }
     }
 }
 
-/// The SDK calls delegates on the main queue by default. `setCompletionHandlerDelegateQueue(_:)` with another queue breaks `@MainActor`.
+/// The SDK calls delegates on the main queue by default.
 @MainActor
 final class BanEvents: NSObject, @preconcurrency GroupChannelDelegate {
     var onBanned: (BaseChannel) -> Void = { _ in }

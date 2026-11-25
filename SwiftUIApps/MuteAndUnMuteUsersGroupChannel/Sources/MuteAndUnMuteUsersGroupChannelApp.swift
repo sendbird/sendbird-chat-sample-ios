@@ -55,12 +55,11 @@ struct MuteChannelView: View {
 }
 
 /// The SDK updates the channel's `myMutedState` in place and the message collection reports the channel update,
-/// so the view reads `revision` to redraw.
+/// which redraws the views that read `model.channel`.
 struct MutedAwareMessageInput: View {
     @Environment(GroupChannelModel.self) private var model
 
     var body: some View {
-        let _ = model.revision
         if model.channel.myMutedState == .muted {
             Label("You are muted in this channel", systemImage: "speaker.slash.fill")
                 .font(.subheadline)
@@ -80,12 +79,12 @@ struct MuteMembersView: View {
     static let muteSeconds = 600
 
     let channel: GroupChannel
-    /// Changing it recreates the member list, which reloads the muted states from the server.
-    @State private var listID = UUID()
-    @State private var error: Error?
+    /// Changing it reloads the members, with their muted states, from the server.
+    @State private var reloadID = 0
+    @State private var error: (any Error)?
 
     var body: some View {
-        MemberListView(channel: channel, title: "Mute Members", source: { .members(of: channel) }) { member in
+        MemberListView(channel: channel, title: "Mute Members", reloadID: reloadID, source: { .members(of: channel) }) { member in
             if member.userId != SendbirdChat.getCurrentUser()?.userId {
                 HStack {
                     if member.isMuted {
@@ -98,7 +97,6 @@ struct MuteMembersView: View {
                 }
             }
         }
-        .id(listID)
         .errorAlert($error)
     }
 
@@ -109,7 +107,7 @@ struct MuteMembersView: View {
             } else {
                 try await channel.muteUser(userId: member.userId, seconds: Self.muteSeconds, description: "Muted in the sample")
             }
-            listID = UUID()
+            reloadID += 1
         } catch {
             self.error = error
         }
