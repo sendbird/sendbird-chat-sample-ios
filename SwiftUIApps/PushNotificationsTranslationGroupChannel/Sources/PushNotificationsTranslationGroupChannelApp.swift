@@ -33,9 +33,10 @@ struct PushNotificationsTranslationGroupChannelApp: App {
                 .settingsSections {
                     PreferredLanguagesSection()
                 }
-                .onWillDisconnect { [registration = appDelegate.registration] in
-                    try? await registration.unregister()
+                .onWillDisconnect { [push = appDelegate.push] in
+                    await push.unregister()
                 }
+                .errorAlert(Bindable(appDelegate.push).error)
         }
     }
 }
@@ -47,7 +48,7 @@ struct PreferredLanguagesSection: View {
     @State private var selection: [String] = []
     @State private var savedLanguages: [String] = []
     @State private var isSaving = false
-    @State private var error: Error?
+    @State private var error: (any Error)?
 
     /// Sendbird accepts up to four preferred languages.
     private let maxLanguageCount = 4
@@ -99,16 +100,30 @@ struct PreferredLanguagesSection: View {
 
 // MARK: - Registering the device token
 
-final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
-    /// Registers the device token now and again after every login.
-    let registration: PushTokenRegistration = {
-        let registration = PushTokenRegistration()
-        registration.onRegister = { _, error in
-            if let error { print("Registering the device token failed:", error) }
-        }
-        return registration
-    }()
+/// Registers the device token now and again after every login, and keeps the error of the last attempt to show it.
+@MainActor
+@Observable
+final class PushRegistrationState {
+    var error: (any Error)?
+    @ObservationIgnored let registration = PushTokenRegistration()
 
+    init() {
+        registration.onRegister = { [weak self] _, error in
+            if let error { self?.error = error }
+        }
+    }
+
+    func unregister() async {
+        do {
+            try await registration.unregister()
+        } catch {
+            self.error = error
+        }
+    }
+}
+
+final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    let push = PushRegistrationState()
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
@@ -120,11 +135,11 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
     }
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
-        registration.setDeviceToken(deviceToken)
+        push.registration.setDeviceToken(deviceToken)
     }
 
-    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
-        print("No device token:", error)
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: any Error) {
+        push.error = error
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {

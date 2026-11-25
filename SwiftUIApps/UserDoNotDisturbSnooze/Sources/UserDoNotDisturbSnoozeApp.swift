@@ -36,9 +36,10 @@ struct UserDoNotDisturbSnoozeApp: App {
                     DoNotDisturbSection()
                     SnoozeSection()
                 }
-                .onWillDisconnect { [registration = appDelegate.registration] in
-                    try? await registration.unregister()
+                .onWillDisconnect { [push = appDelegate.push] in
+                    await push.unregister()
                 }
+                .errorAlert(Bindable(appDelegate.push).error)
         }
     }
 }
@@ -52,7 +53,7 @@ struct DoNotDisturbSection: View {
     @State private var start = DateComponents(hour: 22, minute: 0)
     @State private var end = DateComponents(hour: 23, minute: 59)
     @State private var isLoaded = false
-    @State private var error: Error?
+    @State private var error: (any Error)?
 
     var body: some View {
         Section {
@@ -141,7 +142,7 @@ struct SnoozeSection: View {
     @State private var snoozedUntil: Date?
     @State private var duration: Duration = .seconds(3600)
     @State private var isLoaded = false
-    @State private var error: Error?
+    @State private var error: (any Error)?
 
     var body: some View {
         Section {
@@ -202,16 +203,30 @@ struct SnoozeSection: View {
 
 // MARK: - Registering the device token
 
-final class PushAppDelegate: NSObject, UIApplicationDelegate {
-    /// Registers the device token now and again after every login.
-    let registration: PushTokenRegistration = {
-        let registration = PushTokenRegistration()
-        registration.onRegister = { _, error in
-            if let error { print("Registering the device token failed:", error) }
-        }
-        return registration
-    }()
+/// Registers the device token now and again after every login, and keeps the error of the last attempt to show it.
+@MainActor
+@Observable
+final class PushRegistrationState {
+    var error: (any Error)?
+    @ObservationIgnored let registration = PushTokenRegistration()
 
+    init() {
+        registration.onRegister = { [weak self] _, error in
+            if let error { self?.error = error }
+        }
+    }
+
+    func unregister() async {
+        do {
+            try await registration.unregister()
+        } catch {
+            self.error = error
+        }
+    }
+}
+
+final class PushAppDelegate: NSObject, UIApplicationDelegate {
+    let push = PushRegistrationState()
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         Task {
@@ -222,11 +237,11 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate {
     }
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
-        registration.setDeviceToken(deviceToken)
+        push.registration.setDeviceToken(deviceToken)
     }
 
-    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
-        print("No device token:", error)
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: any Error) {
+        push.error = error
     }
 }
 
@@ -245,17 +260,12 @@ struct SnoozePeriod {
     let endTimestamp: Int64
 }
 
-// The SDK calls completion handlers on the main queue by default, so these wrappers are main actor isolated.
 @MainActor
 extension SendbirdChat {
     static func weeklyDoNotDisturb() async throws -> WeeklyDoNotDisturb {
-        try await withCheckedThrowingContinuation { continuation in
+        try await withSendbirdResult { completion in
             getWeeklyDoNotDisturb { schedules, timeZone, error in
-                if let error {
-                    continuation.resume(throwing: error)
-                } else {
-                    continuation.resume(returning: WeeklyDoNotDisturb(schedules: schedules, timeZone: timeZone))
-                }
+                completion(error == nil ? WeeklyDoNotDisturb(schedules: schedules, timeZone: timeZone) : nil, error)
             }
         }
     }
@@ -275,13 +285,9 @@ extension SendbirdChat {
     }
 
     static func snoozePeriod() async throws -> SnoozePeriod {
-        try await withCheckedThrowingContinuation { continuation in
+        try await withSendbirdResult { completion in
             getSnoozePeriod { isEnabled, startTimestamp, endTimestamp, error in
-                if let error {
-                    continuation.resume(throwing: error)
-                } else {
-                    continuation.resume(returning: SnoozePeriod(isEnabled: isEnabled, startTimestamp: startTimestamp, endTimestamp: endTimestamp))
-                }
+                completion(error == nil ? SnoozePeriod(isEnabled: isEnabled, startTimestamp: startTimestamp, endTimestamp: endTimestamp) : nil, error)
             }
         }
     }

@@ -32,8 +32,8 @@ struct PushNotificationsGroupChannelApp: App {
                 .settingsSections {
                     PushSettingsSection(push: appDelegate.push)
                 }
-                .groupChannelMenuItems { channel in
-                    ChannelPushTriggerMenu(channel: channel)
+                .groupChannelMenuItems { _ in
+                    ChannelPushTriggerMenu()
                 }
                 .modifier(OpenTappedNotification(push: appDelegate.push))
                 .onWillDisconnect { [push = appDelegate.push] in
@@ -111,7 +111,7 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
         }
     }
 
-    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: any Error) {
         push.tokenStatus = "No device token: \(error.localizedDescription)"
     }
 
@@ -136,7 +136,7 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
 struct OpenTappedNotification: ViewModifier {
     let push: PushNotificationState
     @State private var channel: ChannelSelection?
-    @State private var error: Error?
+    @State private var error: (any Error)?
 
     func body(content: Content) -> some View {
         content
@@ -215,7 +215,7 @@ struct ChannelSelection: Identifiable {
 struct PushSettingsSection: View {
     let push: PushNotificationState
     @State private var triggerOption: PushTriggerOption?
-    @State private var error: Error?
+    @State private var error: (any Error)?
 
     var body: some View {
         Section {
@@ -250,15 +250,17 @@ struct PushSettingsSection: View {
 
     private func setRegistered(_ isRegistered: Bool) async {
         guard let deviceToken = push.deviceToken else { return }
+        if isRegistered {
+            push.wantsPush = true
+            // `PushTokenRegistration.onRegister` reports the result.
+            push.registration.setDeviceToken(deviceToken)
+            return
+        }
         do {
-            if isRegistered {
-                try await SendbirdChat.registerDevicePushToken(deviceToken)
-            } else {
-                try await push.registration.unregister()
-            }
-            push.isRegistered = isRegistered
-            push.wantsPush = isRegistered
-            push.tokenStatus = isRegistered ? "Registered" : "Turned off on this device"
+            try await push.registration.unregister()
+            push.isRegistered = false
+            push.wantsPush = false
+            push.tokenStatus = "Turned off on this device"
         } catch {
             self.error = error
         }
@@ -274,31 +276,28 @@ struct PushSettingsSection: View {
     }
 }
 
-/// `.default` follows the option of all channels.
+/// `.default` follows the option of all channels. The channel screen shows the errors, because the menu closes
+/// when an option is chosen.
 struct ChannelPushTriggerMenu: View {
-    let channel: GroupChannel
-    /// The SDK updates the channel's `myPushTriggerOption` in place, which SwiftUI does not observe,
-    /// so the view keeps its own copy.
-    @State private var option: GroupChannelPushTriggerOption?
-    @State private var error: Error?
+    @Environment(GroupChannelModel.self) private var model
 
     var body: some View {
-        Menu("Notifications: \(title(of: option ?? channel.myPushTriggerOption))", systemImage: "bell") {
+        let channel = model.channel
+        Menu("Notifications: \(title(of: channel.myPushTriggerOption))", systemImage: "bell") {
             ForEach([GroupChannelPushTriggerOption.default, .all, .mentionOnly, .off], id: \.self) { option in
                 Button(title(of: option)) {
                     Task {
                         do {
-                            // The SDK updates `myPushTriggerOption` of the channel once the server saves it.
+                            // The SDK updates `myPushTriggerOption` of the channel in place once the server saves it.
                             try await channel.setMyPushTriggerOption(option)
-                            self.option = option
+                            model.refreshChannel()
                         } catch {
-                            self.error = error
+                            model.error = error
                         }
                     }
                 }
             }
         }
-        .errorAlert($error)
     }
 
     private func title(of option: GroupChannelPushTriggerOption) -> String {
@@ -325,16 +324,6 @@ extension SendbirdChat {
     static func setPushTriggerOption(_ option: PushTriggerOption) async throws {
         try await withSendbirdCompletion { completion in
             setPushTriggerOption(option, completionHandler: completion)
-        }
-    }
-}
-
-@MainActor
-extension SendbirdChat {
-    /// Keeps the tokens of the user's other devices.
-    static func registerDevicePushToken(_ deviceToken: Data) async throws {
-        try await withSendbirdCompletion { completion in
-            registerDevicePushTokenForMultiDevicePush(deviceToken) { _, error in completion(error) }
         }
     }
 }
