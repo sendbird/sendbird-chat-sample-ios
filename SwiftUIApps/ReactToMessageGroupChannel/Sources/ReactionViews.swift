@@ -20,11 +20,11 @@ enum Reactions {
 }
 
 struct ReactionBar: View {
-    let message: BaseMessage
-    @Environment(\.messageRevision) private var revision
+    let item: MessageItem
     @Environment(GroupChannelModel.self) private var model
 
     var body: some View {
+        let message = item.message
         if message.reactions.isEmpty == false {
             HStack(spacing: 4) {
                 ForEach(message.reactions, id: \.key) { reaction in
@@ -49,11 +49,11 @@ struct ReactionBar: View {
 }
 
 struct ReactionPicker: View {
-    let message: BaseMessage
-    @Environment(\.messageRevision) private var revision
+    let item: MessageItem
     @Environment(GroupChannelModel.self) private var model
 
     var body: some View {
+        let message = item.message
         if message.sendingStatus == .succeeded {
             Menu("React", systemImage: "face.smiling") {
                 ForEach(Reactions.emojis, id: \.self) { emoji in
@@ -89,10 +89,10 @@ extension GroupChannelModel {
                 try await channel.addReaction(to: message, key: key)
             }
             // Before calling this completion, the SDK passes the event to the message collection,
-            // which applies it to the message in place and redraws the list.
+            // which applies it to the message in place.
             // Applying it again is harmless, and the message stays right even without a collection.
             _ = message.apply(event)
-            refresh()
+            refresh(message)
         } catch {
             self.error = error
         }

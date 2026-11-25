@@ -19,8 +19,8 @@ struct PollsGroupChannelApp: App {
     var body: some Scene {
         WindowGroup {
             GroupChannelSampleView(title: "Polls")
-                .messageContent { message in
-                    PollMessageContent(message: message)
+                .messageContent { item in
+                    PollMessageContent(item: item)
                 }
                 .groupChannelInput { _ in
                     PollMessageInputBar()

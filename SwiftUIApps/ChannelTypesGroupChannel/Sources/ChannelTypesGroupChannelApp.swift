@@ -48,8 +48,8 @@ struct ChannelTypesSampleView: View {
             .configureGroupChannelCreateParams { params in
                 newChannelType.apply(to: params)
             }
-            .groupChannelRowAccessory { channel in
-                let type = GroupChannelType(channel)
+            .groupChannelRowAccessory { item in
+                let type = GroupChannelType(item.channel)
                 Label(type.title, systemImage: type.systemImage)
                     .font(.caption)
                     .foregroundStyle(.secondary)

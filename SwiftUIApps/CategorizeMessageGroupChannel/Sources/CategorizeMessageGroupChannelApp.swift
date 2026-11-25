@@ -26,15 +26,16 @@ struct CategorizeMessageGroupChannelApp: App {
             GroupChannelSampleView(title: "Categorize Messages") { channel in
                 CategorizedChannelView(channel: channel)
             }
-            .messageAccessory { message in
+            .messageAccessory { item in
+                let message = item.message
                 if let category = MessageCategory(customType: message.customType) {
                     CategoryLabel(category: category)
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("category.\(message.message)")
                 }
             }
-            .messageMenuItems { message in
-                CategoryMenuItems(message: message)
+            .messageMenuItems { item in
+                CategoryMenuItems(item: item)
             }
             .groupChannelInput { _ in
                 CategorizedMessageInput()
@@ -90,9 +91,8 @@ struct CategorizedChannelView: View {
                         }
                     }
                 } label: {
-                    Image(systemName: filter == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+                    Label("Filter", systemImage: filter == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
                 }
-                .accessibilityLabel("Filter")
                 .accessibilityIdentifier("category.filter")
             }
         }
@@ -134,11 +134,11 @@ struct CategorizedMessageInput: View {
 // MARK: - Changing the category
 
 struct CategoryMenuItems: View {
-    let message: BaseMessage
-    @Environment(\.messageRevision) private var revision
+    let item: MessageItem
     @Environment(GroupChannelModel.self) private var model
 
     var body: some View {
+        let message = item.message
         if let userMessage = message as? UserMessage, message.isMine, message.sendingStatus == .succeeded {
             Menu("Category", systemImage: "tag") {
                 ForEach(MessageCategory.allCases) { category in

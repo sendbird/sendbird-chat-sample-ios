@@ -22,10 +22,8 @@ struct GenerateThumbnailForFileOpenChannelApp: App {
                 .openChannelInput { _ in
                     ThumbnailMessageInput()
                 }
-                .messageAccessory { message in
-                    if let fileMessage = message as? FileMessage {
-                        ThumbnailsView(message: fileMessage)
-                    }
+                .messageAccessory { item in
+                    ThumbnailsView(item: item)
                 }
         }
     }
@@ -53,13 +51,12 @@ struct ThumbnailMessageInput: View {
 }
 
 struct ThumbnailsView: View {
-    let message: FileMessage
-    @Environment(\.messageRevision) private var revision
+    let item: MessageItem
 
     var body: some View {
-        if let thumbnails = message.thumbnails, thumbnails.isEmpty == false {
+        if let message = item.message as? FileMessage, let thumbnails = message.thumbnails, thumbnails.isEmpty == false {
             HStack(alignment: .bottom, spacing: 8) {
-                ForEach(thumbnails, id: \.self) { thumbnail in
+                ForEach(thumbnails, id: \.url) { thumbnail in
                     let maxSize = "\(Int(thumbnail.maxSize.width))x\(Int(thumbnail.maxSize.height))"
                     VStack(spacing: 2) {
                         AsyncImage(url: URL(string: thumbnail.url)) { image in

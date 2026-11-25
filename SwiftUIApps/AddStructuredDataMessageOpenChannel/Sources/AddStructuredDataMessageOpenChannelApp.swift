@@ -22,8 +22,8 @@ struct AddStructuredDataMessageOpenChannelApp: App {
                 .openChannelInput { _ in
                     StructuredDataMessageInput()
                 }
-                .messageAccessory { message in
-                    StructuredDataView(message: message)
+                .messageAccessory { item in
+                    StructuredDataView(item: item)
                 }
         }
     }
@@ -72,11 +72,10 @@ struct StructuredDataMessageInput: View {
 }
 
 struct StructuredDataView: View {
-    let message: BaseMessage
-    @Environment(\.messageRevision) private var revision
+    let item: MessageItem
 
     var body: some View {
-        if let style = MessageStyle(message: message) {
+        if let style = MessageStyle(message: item.message) {
             Text(style.description)
                 .font(.system(size: Double(style.fontSize) ?? 14))
                 .foregroundStyle(Color(hex: style.color) ?? .secondary)

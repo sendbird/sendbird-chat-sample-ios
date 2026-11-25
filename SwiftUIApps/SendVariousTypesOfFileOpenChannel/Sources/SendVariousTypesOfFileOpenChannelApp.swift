@@ -24,10 +24,8 @@ struct SendVariousTypesOfFileOpenChannelApp: App {
                 .openChannelInput { _ in
                     VariousFilesInput()
                 }
-                .messageAccessory { message in
-                    if let fileMessage = message as? FileMessage {
-                        FileInfoView(message: fileMessage)
-                    }
+                .messageAccessory { item in
+                    FileInfoView(item: item)
                 }
         }
     }
@@ -39,17 +37,16 @@ struct VariousFilesInput: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Menu {
+            Menu("Sample Files", systemImage: "doc.badge.plus") {
                 Button("PDF Document", systemImage: "doc.richtext") {
                     Task { await sendBundledPDF() }
                 }
                 Button("Text File", systemImage: "doc.text") {
                     Task { await sendTextFile() }
                 }
-            } label: {
-                Image(systemName: "doc.badge.plus").font(.title2)
             }
-            .accessibilityLabel("Sample Files")
+            .labelStyle(.iconOnly)
+            .font(.title2)
             .accessibilityIdentifier("messageInput.sampleFiles")
             .padding(.leading)
             MessageInputBar(onSendText: model.sendMessage, onSendFile: send)
@@ -81,18 +78,19 @@ struct VariousFilesInput: View {
 }
 
 struct FileInfoView: View {
-    let message: FileMessage
-    @Environment(\.messageRevision) private var revision
+    let item: MessageItem
 
     var body: some View {
-        Label("\(message.type) · \(Int64(message.size).formatted(.byteCount(style: .file)))", systemImage: symbol)
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .accessibilityValue(message.sendingStatus == .succeeded ? "sent" : "sending")
-            .accessibilityIdentifier("fileInfo.\(message.name)")
+        if let message = item.message as? FileMessage {
+            Label("\(message.type) · \(Int64(message.size).formatted(.byteCount(style: .file)))", systemImage: symbol(for: message))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .accessibilityValue(message.sendingStatus == .succeeded ? "sent" : "sending")
+                .accessibilityIdentifier("fileInfo.\(message.name)")
+        }
     }
 
-    private var symbol: String {
+    private func symbol(for message: FileMessage) -> String {
         switch UTType(mimeType: message.type) {
         case let type? where type.conforms(to: .image): "photo"
         case let type? where type.conforms(to: .movie): "film"

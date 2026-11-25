@@ -34,11 +34,11 @@ struct CategorizeMessageSampleView: View {
 
     var body: some View {
         OpenChannelSampleView(title: "Categorize Message")
-            .messageMenuItems { message in
-                PinMenuItems(message: message)
+            .messageMenuItems { item in
+                PinMenuItems(item: item)
             }
-            .messageAccessory { message in
-                if message.isPinned {
+            .messageAccessory { item in
+                if item.message.isInPinnedCategory {
                     Label("Pinned", systemImage: "pin.fill")
                         .font(.caption)
                         .foregroundStyle(.orange)
@@ -65,17 +65,18 @@ struct CategorizeMessageSampleView: View {
 let pinnedCustomType = "Pinned"
 
 extension BaseMessage {
-    var isPinned: Bool { customType == pinnedCustomType }
+    var isInPinnedCategory: Bool { customType == pinnedCustomType }
 }
 
 struct PinMenuItems: View {
-    let message: BaseMessage
-    @Environment(\.messageRevision) private var revision
+    let item: MessageItem
     @Environment(OpenChannelModel.self) private var model
+
+    private var message: BaseMessage { item.message }
 
     var body: some View {
         if message.isMine, message is UserMessage, message.sendingStatus == .succeeded {
-            if message.isPinned {
+            if message.isInPinnedCategory {
                 Button("Unpin Message", systemImage: "pin.slash") { Task { await setCustomType("") } }
             } else {
                 Button("Pin Message", systemImage: "pin") { Task { await setCustomType(pinnedCustomType) } }
@@ -99,11 +100,11 @@ struct PinnedMessagesView: View {
     let channel: OpenChannel
     @State private var messages: [BaseMessage] = []
     @State private var isLoading = true
-    @State private var error: Error?
+    @State private var error: (any Error)?
 
     var body: some View {
         List(messages, id: \.messageId) { message in
-            MessageRow(message: message)
+            MessageRow(item: MessageItem(message: message))
                 .listRowSeparator(.hidden)
         }
         .listStyle(.plain)
@@ -112,7 +113,7 @@ struct PinnedMessagesView: View {
             if isLoading {
                 ProgressView()
             } else if messages.isEmpty {
-                EmptyStateView("No Pinned Messages", systemImage: "pin.slash")
+                ContentUnavailableView("No Pinned Messages", systemImage: "pin.slash")
             }
         }
         .navigationTitle("Pinned Messages")

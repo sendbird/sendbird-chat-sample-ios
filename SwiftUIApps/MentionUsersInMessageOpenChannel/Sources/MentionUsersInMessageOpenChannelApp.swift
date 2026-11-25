@@ -22,8 +22,8 @@ struct MentionUsersInMessageOpenChannelApp: App {
                 .openChannelInput { channel in
                     MentionMessageInput(channel: channel)
                 }
-                .messageAccessory { message in
-                    MentionsView(message: message)
+                .messageAccessory { item in
+                    MentionsView(item: item)
                 }
         }
     }
@@ -91,17 +91,15 @@ struct MentionPickerView: View {
         ParticipantListView(title: "Mention", source: { .participants(of: channel) }) { user in
             let isSelected = selection.contains { $0.userId == user.userId }
             if user.userId != SendbirdChat.getCurrentUser()?.userId {
-                Button {
+                Button(isSelected ? "Selected" : "Not selected", systemImage: isSelected ? "checkmark.circle.fill" : "circle") {
                     if isSelected {
                         selection.removeAll { $0.userId == user.userId }
                     } else {
                         selection.append(user)
                     }
-                } label: {
-                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                        .font(.title3)
                 }
-                .accessibilityLabel(isSelected ? "Selected" : "Not selected")
+                .labelStyle(.iconOnly)
+                .font(.title3)
                 .accessibilityIdentifier("mention.select.\(user.userId)")
             }
         }
@@ -109,8 +107,9 @@ struct MentionPickerView: View {
 }
 
 struct MentionsView: View {
-    let message: BaseMessage
-    @Environment(\.messageRevision) private var revision
+    let item: MessageItem
+
+    private var message: BaseMessage { item.message }
 
     private var mentionsCurrentUser: Bool {
         message.mentionedUsers.contains { $0.userId == SendbirdChat.getCurrentUser()?.userId }

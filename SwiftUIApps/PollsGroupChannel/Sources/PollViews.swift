@@ -10,24 +10,33 @@ import SwiftUICommonModule
 // MARK: - Showing a poll
 
 struct PollMessageContent: View {
-    let message: BaseMessage
-    @Environment(\.messageRevision) private var revision
+    let item: MessageItem
 
     var body: some View {
-        if let userMessage = message as? UserMessage, let poll = userMessage.poll {
-            PollView(message: userMessage, poll: poll)
+        if let pollView = PollView(item: item) {
+            pollView
         } else {
-            MessageBubble(message: message)
+            MessageBubble(item: item)
         }
     }
 }
 
+/// The SDK applies votes and poll updates to the message's poll in place. The view takes the message item
+/// to redraw when its version changes.
 struct PollView: View {
+    let item: MessageItem
     let message: UserMessage
     let poll: Poll
-    @Environment(\.messageRevision) private var revision
     @Environment(GroupChannelModel.self) private var model
     @State private var isAddingOption = false
+
+    /// `nil` when the message has no poll.
+    init?(item: MessageItem) {
+        guard let message = item.message as? UserMessage, let poll = message.poll else { return nil }
+        self.item = item
+        self.message = message
+        self.poll = poll
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -40,7 +49,8 @@ struct PollView: View {
 
             ForEach(poll.options, id: \.pollOptionId) { option in
                 PollOptionRow(
-                    option: option,
+                    text: option.text,
+                    voteCount: option.voteCount,
                     isVoted: poll.votedPollOptionIds.contains(option.pollOptionId),
                     voterCount: poll.voterCount
                 ) {
@@ -105,11 +115,11 @@ struct PollView: View {
 }
 
 struct PollOptionRow: View {
-    let option: PollOption
+    let text: String
+    let voteCount: Int64
     let isVoted: Bool
     let voterCount: Int64
     let onTap: () -> Void
-    @Environment(\.messageRevision) private var revision
 
     var body: some View {
         Button(action: onTap) {
@@ -117,9 +127,9 @@ struct PollOptionRow: View {
                 HStack {
                     Image(systemName: isVoted ? "checkmark.circle.fill" : "circle")
                         .foregroundStyle(isVoted ? Color.accentColor : .secondary)
-                    Text(option.text)
+                    Text(text)
                     Spacer()
-                    Text("\(option.voteCount)")
+                    Text("\(voteCount)")
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                 }
@@ -130,14 +140,14 @@ struct PollOptionRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(option.text)
-        .accessibilityValue("\(option.voteCount)")
+        .accessibilityLabel(text)
+        .accessibilityValue("\(voteCount)")
         .accessibilityAddTraits(isVoted ? [.isButton, .isSelected] : .isButton)
-        .accessibilityIdentifier("poll.option.\(option.text)")
+        .accessibilityIdentifier("poll.option.\(text)")
     }
 
     private var share: Double {
-        voterCount > 0 ? Double(option.voteCount) / Double(voterCount) : 0
+        voterCount > 0 ? Double(voteCount) / Double(voterCount) : 0
     }
 }
 
@@ -159,7 +169,6 @@ struct PollMessageInputBar: View {
         .background(.bar)
         .sheet(isPresented: $isCreatingPoll) {
             CreatePollView()
-                .environment(model)
         }
     }
 }
@@ -175,7 +184,7 @@ struct CreatePollView: View {
     @State private var closesAutomatically = false
     @State private var closeDate = Date.now.addingTimeInterval(24 * 60 * 60)
     @State private var isCreating = false
-    @State private var error: Error?
+    @State private var error: (any Error)?
 
     var body: some View {
         NavigationStack {
@@ -270,10 +279,10 @@ extension GroupChannelModel {
         do {
             // `votePoll` replaces all the votes of the current user with `pollOptionIds`.
             let event = try await channel.votePoll(pollId: poll.pollId, pollOptionIds: optionIds)
-            // The message collection already applied the vote to the message in place and redrew the list.
-            // Applying the event again is harmless, and the poll stays right even without a collection.
+            // The message collection may already have applied the vote to the message in place.
+            // Applying the event again is ignored, and the poll stays right even without a collection.
             _ = message.apply(pollVoteEvent: event)
-            refresh()
+            refresh(message)
         } catch {
             self.error = error
         }
@@ -283,7 +292,7 @@ extension GroupChannelModel {
         do {
             let updatedPoll = try await channel.addPollOption(pollId: poll.pollId, optionText: text)
             _ = message.apply(poll: updatedPoll)
-            refresh()
+            refresh(message)
         } catch {
             self.error = error
         }
@@ -293,7 +302,7 @@ extension GroupChannelModel {
         do {
             let closedPoll = try await channel.closePoll(pollId: poll.pollId)
             _ = message.apply(poll: closedPoll)
-            refresh()
+            refresh(message)
         } catch {
             self.error = error
         }

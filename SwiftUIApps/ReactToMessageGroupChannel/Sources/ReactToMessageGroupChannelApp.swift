@@ -21,11 +21,11 @@ struct ReactToMessageGroupChannelApp: App {
                 // Messages carry their reactions only when the message list parameters include them.
                 GroupChannelView(channel: channel, makeParams: Reactions.messageListParams)
             }
-            .messageAccessory { message in
-                ReactionBar(message: message)
+            .messageAccessory { item in
+                ReactionBar(item: item)
             }
-            .messageMenuItems { message in
-                ReactionPicker(message: message)
+            .messageMenuItems { item in
+                ReactionPicker(item: item)
             }
         }
     }

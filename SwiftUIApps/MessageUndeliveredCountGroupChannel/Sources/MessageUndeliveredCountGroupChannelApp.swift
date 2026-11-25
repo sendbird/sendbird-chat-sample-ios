@@ -20,8 +20,8 @@ struct MessageUndeliveredCountGroupChannelApp: App {
     var body: some Scene {
         WindowGroup {
             GroupChannelSampleView(title: "Message Undelivered Count")
-                .messageAccessory { message in
-                    DeliveryStatusLabel(message: message)
+                .messageAccessory { item in
+                    DeliveryStatusLabel(item: item)
                 }
         }
     }
@@ -29,14 +29,14 @@ struct MessageUndeliveredCountGroupChannelApp: App {
 
 /// A member counts as undelivered until the message reaches their device: a connected member's SDK acknowledges it
 /// automatically, and an offline member's app marks it with `SendbirdChat.markAsDelivered(remoteNotificationPayload:)`
-/// when the push notification arrives. The message collection reports delivery updates as channel updates that
-/// redraw the rows. Supergroup channels don't track delivery.
+/// when the push notification arrives. The message collection reports delivery updates as channel updates, so the
+/// label reads `model.channel` to redraw on them. Supergroup channels don't track delivery.
 struct DeliveryStatusLabel: View {
-    let message: BaseMessage
-    @Environment(\.messageRevision) private var revision
+    let item: MessageItem
     @Environment(GroupChannelModel.self) private var model
 
     var body: some View {
+        let message = item.message
         if message.isMine, message.sendingStatus == .succeeded, model.channel.isSuper == false {
             Text(statusText)
                 .font(.caption)
@@ -52,12 +52,12 @@ struct DeliveryStatusLabel: View {
     }
 
     private var isDelivered: Bool {
-        hasDeliveryData && model.channel.getUndeliveredMemberCount(message) == 0
+        hasDeliveryData && model.channel.getUndeliveredMemberCount(item.message) == 0
     }
 
     private var statusText: String {
         guard hasDeliveryData else { return "✓ Sent, delivery unknown" }
-        let undeliveredCount = model.channel.getUndeliveredMemberCount(message)
+        let undeliveredCount = model.channel.getUndeliveredMemberCount(item.message)
         return undeliveredCount > 0 ? "✓ Sent, \(undeliveredCount) not delivered" : "✓✓ Delivered"
     }
 }

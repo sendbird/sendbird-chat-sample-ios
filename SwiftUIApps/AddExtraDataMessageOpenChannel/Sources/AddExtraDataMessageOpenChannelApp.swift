@@ -20,11 +20,11 @@ struct AddExtraDataMessageOpenChannelApp: App {
     var body: some Scene {
         WindowGroup {
             OpenChannelSampleView(title: "Add Extra Data to Message")
-                .messageMenuItems { message in
-                    ExtraDataMenuItems(message: message)
+                .messageMenuItems { item in
+                    ExtraDataMenuItems(item: item)
                 }
-                .messageAccessory { message in
-                    ExtraDataView(message: message)
+                .messageAccessory { item in
+                    ExtraDataView(item: item)
                 }
         }
     }
@@ -40,9 +40,10 @@ enum ExtraData {
 /// Every participant, including the current user, receives the updated message with
 /// `channel(_:didUpdate:)`, which `OpenChannelModel` applies to the message list.
 struct ExtraDataMenuItems: View {
-    let message: BaseMessage
-    @Environment(\.messageRevision) private var revision
+    let item: MessageItem
     @Environment(OpenChannelModel.self) private var model
+
+    private var message: BaseMessage { item.message }
 
     var body: some View {
         if message.isMine, message.sendingStatus == .succeeded {
@@ -80,10 +81,10 @@ struct ExtraDataMenuItems: View {
 }
 
 struct ExtraDataView: View {
-    let message: BaseMessage
-    @Environment(\.messageRevision) private var revision
+    let item: MessageItem
 
     var body: some View {
+        let message = item.message
         if let metaArrays = message.metaArrays, metaArrays.isEmpty == false {
             VStack(alignment: message.isMine ? .trailing : .leading, spacing: 2) {
                 ForEach(metaArrays, id: \.key) { metaArray in

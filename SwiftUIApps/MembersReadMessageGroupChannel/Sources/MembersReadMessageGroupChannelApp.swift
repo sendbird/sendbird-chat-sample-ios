@@ -13,7 +13,6 @@ import SwiftUICommonModule
 
 @main
 struct MembersReadMessageGroupChannelApp: App {
-    /// The sheet lives here, above the message rows, because the rows are recreated when messages or the channel change.
     @State private var shownMessage: ChannelMessage?
 
     init() {
@@ -23,8 +22,8 @@ struct MembersReadMessageGroupChannelApp: App {
     var body: some Scene {
         WindowGroup {
             GroupChannelSampleView(title: "Members Read Message")
-                .messageAccessory { message in
-                    ReadMembersButton(message: message) { shownMessage = $0 }
+                .messageAccessory { item in
+                    ReadMembersButton(item: item) { shownMessage = $0 }
                 }
                 .sheet(item: $shownMessage) { shown in
                     ReadMembersView(channel: shown.channel, message: shown.message)
@@ -34,14 +33,14 @@ struct MembersReadMessageGroupChannelApp: App {
 }
 
 /// The channel object's read status updates as members read, and the message collection reports it as a
-/// channel update that redraws the rows. Supergroup channels don't keep read receipts.
+/// channel update, which redraws the views that read `model.channel`. Supergroup channels don't keep read receipts.
 struct ReadMembersButton: View {
-    let message: BaseMessage
+    let item: MessageItem
     let showMembers: (ChannelMessage) -> Void
-    @Environment(\.messageRevision) private var revision
     @Environment(GroupChannelModel.self) private var model
 
     var body: some View {
+        let message = item.message
         if message.isMine, message.sendingStatus == .succeeded, model.channel.isSuper == false {
             // `includeAllMembers: false` leaves out the current user and the sender.
             let readMembers = model.channel.getReadMembers(message: message, includeAllMembers: false)
@@ -80,7 +79,7 @@ struct ReadMembersView: View {
             }
             .overlay {
                 if members.isEmpty {
-                    EmptyStateView("No Members Read the Message", systemImage: "eye.slash")
+                    ContentUnavailableView("No Members Read the Message", systemImage: "eye.slash")
                 }
             }
             .navigationTitle("Read By")

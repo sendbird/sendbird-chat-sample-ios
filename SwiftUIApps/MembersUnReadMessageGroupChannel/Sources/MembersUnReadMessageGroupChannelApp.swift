@@ -13,7 +13,6 @@ import SwiftUICommonModule
 
 @main
 struct MembersUnReadMessageGroupChannelApp: App {
-    /// The sheet lives here, above the message rows, because the rows are recreated when messages or the channel change.
     @State private var shownMessage: ChannelMessage?
 
     init() {
@@ -23,8 +22,8 @@ struct MembersUnReadMessageGroupChannelApp: App {
     var body: some Scene {
         WindowGroup {
             GroupChannelSampleView(title: "Members Unread Message")
-                .messageAccessory { message in
-                    UnreadMembersButton(message: message) { shownMessage = $0 }
+                .messageAccessory { item in
+                    UnreadMembersButton(item: item) { shownMessage = $0 }
                 }
                 .sheet(item: $shownMessage) { shown in
                     UnreadMembersView(channel: shown.channel, message: shown.message)
@@ -34,14 +33,14 @@ struct MembersUnReadMessageGroupChannelApp: App {
 }
 
 /// The channel object's read status updates as members read, and the message collection reports it as a
-/// channel update that redraws the rows. Supergroup channels don't keep read receipts.
+/// channel update, which redraws the views that read `model.channel`. Supergroup channels don't keep read receipts.
 struct UnreadMembersButton: View {
-    let message: BaseMessage
+    let item: MessageItem
     let showMembers: (ChannelMessage) -> Void
-    @Environment(\.messageRevision) private var revision
     @Environment(GroupChannelModel.self) private var model
 
     var body: some View {
+        let message = item.message
         if message.isMine, message.sendingStatus == .succeeded, model.channel.isSuper == false {
             // `getUnreadMemberCount(_:)` returns only a number, and counts only members who joined,
             // while this list also includes invited members.
@@ -82,7 +81,7 @@ struct UnreadMembersView: View {
             }
             .overlay {
                 if members.isEmpty {
-                    EmptyStateView("All Members Read the Message", systemImage: "checkmark.circle")
+                    ContentUnavailableView("All Members Read the Message", systemImage: "checkmark.circle")
                 }
             }
             .navigationTitle("Unread By")

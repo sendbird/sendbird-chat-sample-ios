@@ -23,52 +23,62 @@ struct OpenGraphTagsOpenChannelApp: App {
     var body: some Scene {
         WindowGroup {
             OpenChannelSampleView(title: "Open Graph Tags")
-                .messageAccessory { message in
-                    if let ogMetaData = message.ogMetaData {
-                        LinkPreview(ogMetaData: ogMetaData)
-                    }
+                .messageAccessory { item in
+                    LinkPreview(item: item)
                 }
         }
     }
 }
 
+/// Shows the Open Graph tags of a message. It takes the message item to redraw when an update adds the tags.
 struct LinkPreview: View {
-    let ogMetaData: OGMetaData
+    let item: MessageItem
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if let imageURL = ogMetaData.defaultImage?.secureURL ?? ogMetaData.defaultImage?.url {
-                AsyncImage(url: URL(string: imageURL)) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
-                    Color(.secondarySystemBackground)
+        if let ogMetaData = item.message.ogMetaData {
+            VStack(alignment: .leading, spacing: 6) {
+                if let imageURL = ogMetaData.imageURL {
+                    AsyncImage(url: imageURL) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: {
+                        Color(.tertiarySystemFill)
+                    }
+                    .frame(width: 240, height: 126)
+                    .clipped()
                 }
-                .frame(width: 220, height: 120)
-                .clipped()
+                VStack(alignment: .leading, spacing: 2) {
+                    if let title = ogMetaData.title {
+                        Text(title)
+                            .font(.subheadline.bold())
+                            .lineLimit(2)
+                            .accessibilityIdentifier("og.title")
+                    }
+                    if let desc = ogMetaData.desc {
+                        Text(desc).font(.caption).foregroundStyle(.secondary).lineLimit(3)
+                    }
+                    if let pageURL = ogMetaData.pageURL {
+                        Link(pageURL.host() ?? pageURL.absoluteString, destination: pageURL)
+                            .font(.caption2)
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.bottom, 8)
+                .padding(.top, ogMetaData.imageURL == nil ? 8 : 0)
             }
-            VStack(alignment: .leading, spacing: 2) {
-                if let title = ogMetaData.title {
-                    Text(title)
-                        .font(.subheadline.bold())
-                        .lineLimit(2)
-                        .accessibilityIdentifier("og.title")
-                }
-                if let desc = ogMetaData.desc {
-                    Text(desc)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(3)
-                }
-                if let url = ogMetaData.url, let link = URL(string: url) {
-                    Link(link.host() ?? url, destination: link)
-                        .font(.caption2)
-                }
-            }
-            .padding(.horizontal, 8)
-            .padding(.bottom, 8)
+            .frame(width: 240, alignment: .leading)
+            .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 12))
+            .clipShape(.rect(cornerRadius: 12))
         }
-        .frame(width: 220, alignment: .leading)
-        .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 12))
-        .clipShape(.rect(cornerRadius: 12))
+    }
+}
+
+extension OGMetaData {
+    var pageURL: URL? {
+        url.flatMap(URL.init(string:))
+    }
+
+    var imageURL: URL? {
+        guard let defaultImage else { return nil }
+        return (defaultImage.secureURL ?? defaultImage.url).flatMap(URL.init(string:))
     }
 }

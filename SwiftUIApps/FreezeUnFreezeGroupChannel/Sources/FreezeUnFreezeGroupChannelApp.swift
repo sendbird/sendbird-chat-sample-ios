@@ -29,13 +29,12 @@ struct FreezeUnFreezeGroupChannelApp: App {
     }
 }
 
-/// The views of this sample read the channel from `GroupChannelModel` and its `revision`,
+/// The views of this sample read `model.channel`, which redraws them when the channel changes,
 /// because the SDK updates `isFrozen` of the same channel object in place.
 struct FreezeMenuItem: View {
     @Environment(GroupChannelModel.self) private var model
 
     var body: some View {
-        let _ = model.revision
         let channel = model.channel
         if channel.myRole == .operator {
             if channel.isFrozen {
@@ -54,7 +53,7 @@ struct FreezeMenuItem: View {
                 } else {
                     try await model.channel.unfreeze()
                 }
-                model.refresh()
+                model.refreshChannel()
             } catch {
                 model.error = error
             }
@@ -66,7 +65,6 @@ struct FrozenBanner: View {
     @Environment(GroupChannelModel.self) private var model
 
     var body: some View {
-        let _ = model.revision
         if model.channel.isFrozen {
             Label("This channel is frozen", systemImage: "snowflake")
                 .font(.footnote)
@@ -83,7 +81,6 @@ struct FrozenAwareMessageInput: View {
     @Environment(GroupChannelModel.self) private var model
 
     var body: some View {
-        let _ = model.revision
         if model.channel.isFrozen, model.channel.myRole != .operator {
             Text("Only operators can send messages while the channel is frozen.")
                 .font(.subheadline)
