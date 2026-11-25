@@ -97,11 +97,14 @@ public final class GroupChannelModel {
     public func loadPrevious() async {
         guard let collection, collection.hasPrevious, isLoading == false else { return }
         isLoading = true
-        defer { isLoading = false }
+        defer { if collection === self.collection { isLoading = false } }
         do {
             _ = try await collection.loadPrevious()
+            guard collection === self.collection else { return }
             syncMessages()
         } catch {
+            // A disposed or replaced collection fails with `collectionDisposed`, which isn't worth showing.
+            guard collection === self.collection else { return }
             self.error = error
         }
     }
@@ -109,11 +112,14 @@ public final class GroupChannelModel {
     public func loadNext() async {
         guard let collection, collection.hasNext, isLoading == false else { return }
         isLoading = true
-        defer { isLoading = false }
+        defer { if collection === self.collection { isLoading = false } }
         do {
             _ = try await collection.loadNext()
+            guard collection === self.collection else { return }
             syncMessages()
         } catch {
+            // A disposed or replaced collection fails with `collectionDisposed`, which isn't worth showing.
+            guard collection === self.collection else { return }
             self.error = error
         }
     }
@@ -121,6 +127,7 @@ public final class GroupChannelModel {
     public func dispose() {
         collection?.dispose()
         collection = nil
+        isLoading = false
     }
 
     // MARK: Sending
