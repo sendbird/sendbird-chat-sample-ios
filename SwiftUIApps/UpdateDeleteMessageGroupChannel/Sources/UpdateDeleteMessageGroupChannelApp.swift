@@ -21,44 +21,46 @@ import SwiftUICommonModule
 
 @main
 struct UpdateDeleteMessageGroupChannelApp: App {
-    @State private var moderation = MessageModeration()
-
     init() {
         SampleEnvironment.initializeSendbirdChat()
     }
 
     var body: some Scene {
         WindowGroup {
-            GroupChannelSampleView(title: "Update and Delete Messages")
-                .messageMenuItems { message in
-                    OperatorMessageMenuItems(message: message)
-                }
-                // The context menu closes when an item is chosen, so the edit prompt lives at the root.
-                .textPrompt("Edit Message", isPresented: $moderation.isEditing, initialText: moderation.editingMessage?.message ?? "") { text in
-                    Task { await moderation.update(text: text) }
-                }
-                .errorAlert($moderation.error)
-                .environment(moderation)
+            GroupChannelSampleView(title: "Update and Delete Messages") { channel in
+                ModeratedChannelView(channel: channel)
+            }
         }
     }
 }
 
-@MainActor
-@Observable
-final class MessageModeration {
-    private(set) var editingMessage: UserMessage?
-    private var editingChannel: GroupChannel?
-    var isEditing = false
-    var error: Error?
+struct ModeratedChannelView: View {
+    let channel: GroupChannel
+    @State private var editingMessage: UserMessage?
+    @State private var error: (any Error)?
 
-    func edit(_ message: UserMessage, in channel: GroupChannel) {
-        editingMessage = message
-        editingChannel = channel
-        isEditing = true
+    var body: some View {
+        GroupChannelView(channel: channel)
+            .messageMenuItems { item in
+                OperatorMessageMenuItems(
+                    message: item.message,
+                    onEdit: { editingMessage = $0 },
+                    onDelete: { message in Task { await delete(message) } }
+                )
+            }
+            // The context menu closes when an item is chosen, so the edit prompt belongs to the channel screen.
+            .textPrompt(
+                "Edit Message",
+                isPresented: Binding(get: { editingMessage != nil }, set: { if $0 == false { editingMessage = nil } }),
+                initialText: editingMessage?.message ?? ""
+            ) { text in
+                guard let message = editingMessage else { return }
+                Task { await update(message, text: text) }
+            }
+            .errorAlert($error)
     }
 
-    func update(text: String) async {
-        guard let message = editingMessage, let channel = editingChannel else { return }
+    private func update(_ message: UserMessage, text: String) async {
         do {
             try await channel.updateUserMessage(messageId: message.messageId, params: UserMessageUpdateParams(message: text))
         } catch {
@@ -66,7 +68,7 @@ final class MessageModeration {
         }
     }
 
-    func delete(_ message: BaseMessage, in channel: GroupChannel) async {
+    private func delete(_ message: BaseMessage) async {
         do {
             try await channel.deleteMessage(message)
         } catch {
@@ -77,20 +79,16 @@ final class MessageModeration {
 
 struct OperatorMessageMenuItems: View {
     let message: BaseMessage
-    @Environment(\.messageRevision) private var revision
+    let onEdit: (UserMessage) -> Void
+    let onDelete: (BaseMessage) -> Void
     @Environment(GroupChannelModel.self) private var model
-    @Environment(MessageModeration.self) private var moderation
 
     var body: some View {
         if message.isMine == false, message is AdminMessage == false, model.channel.myRole == .operator {
             if let userMessage = message as? UserMessage {
-                Button("Edit as Operator", systemImage: "pencil") {
-                    moderation.edit(userMessage, in: model.channel)
-                }
+                Button("Edit as Operator", systemImage: "pencil") { onEdit(userMessage) }
             }
-            Button("Delete as Operator", systemImage: "trash", role: .destructive) {
-                Task { await moderation.delete(message, in: model.channel) }
-            }
+            Button("Delete as Operator", systemImage: "trash", role: .destructive) { onDelete(message) }
         }
     }
 }

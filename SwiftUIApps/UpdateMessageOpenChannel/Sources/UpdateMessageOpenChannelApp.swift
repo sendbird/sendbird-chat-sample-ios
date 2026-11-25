@@ -19,20 +19,26 @@ struct UpdateMessageOpenChannelApp: App {
 
     var body: some Scene {
         WindowGroup {
-            UpdateMessageSampleView()
+            OpenChannelSampleView(title: "Update Message") { channel in
+                UpdateMessageChannelView(channel: channel)
+            }
         }
     }
 }
 
-struct UpdateMessageSampleView: View {
-    @State private var updating: (message: UserMessage, model: OpenChannelModel)?
+struct UpdateMessageChannelView: View {
+    let channel: OpenChannel
+    @State private var updatingMessage: UserMessage?
+    @State private var error: (any Error)?
 
     var body: some View {
-        OpenChannelSampleView(title: "Update Message")
-            .messageMenuItems { message in
-                UpdateMenuItem(message: message) { updating = $0 }
+        OpenChannelView(channel: channel)
+            // "Update Message" replaces the default Edit item, which would do the same.
+            .messageMenuItems(replacingDefaults: true) { item in
+                UpdateMessageMenuItems(item: item) { updatingMessage = $0 }
             }
-            .messageAccessory { message in
+            .messageAccessory { item in
+                let message = item.message
                 if message.updatedAt > 0 {
                     Text("Updated \(Date(timeIntervalSince1970: TimeInterval(message.updatedAt) / 1000), format: .dateTime.hour().minute().second())")
                         .font(.caption2)
@@ -42,35 +48,46 @@ struct UpdateMessageSampleView: View {
             }
             .textPrompt(
                 "Update Message",
-                isPresented: Binding(get: { updating != nil }, set: { if $0 == false { updating = nil } }),
-                initialText: updating?.message.message ?? ""
+                isPresented: Binding(get: { updatingMessage != nil }, set: { if $0 == false { updatingMessage = nil } }),
+                initialText: updatingMessage?.message ?? ""
             ) { text in
-                guard let updating else { return }
-                Task { await update(updating.message, text: text, in: updating.model) }
+                guard let message = updatingMessage else { return }
+                Task { await update(message, text: text) }
             }
+            .errorAlert($error)
     }
 
     /// The channel screen shows the new text when `channel(_:didUpdate:)` arrives, which `OpenChannelModel` applies.
-    private func update(_ message: UserMessage, text: String, in model: OpenChannelModel) async {
+    private func update(_ message: UserMessage, text: String) async {
         let params = UserMessageUpdateParams(message: text)
         do {
-            try await model.channel.updateUserMessage(messageId: message.messageId, params: params)
+            try await channel.updateUserMessage(messageId: message.messageId, params: params)
         } catch {
-            model.error = error
+            self.error = error
         }
     }
 }
 
-struct UpdateMenuItem: View {
-    let message: BaseMessage
-    let onUpdate: ((message: UserMessage, model: OpenChannelModel)) -> Void
-    @Environment(\.messageRevision) private var revision
+/// The default message actions, with "Update Message" in place of Edit.
+struct UpdateMessageMenuItems: View {
+    let item: MessageItem
+    let onUpdate: (UserMessage) -> Void
     @Environment(OpenChannelModel.self) private var model
 
     var body: some View {
-        if message.isMine, message.sendingStatus == .succeeded, let userMessage = message as? UserMessage {
-            Button("Update Message", systemImage: "square.and.pencil") {
-                onUpdate((userMessage, model))
+        let message = item.message
+        if message.message.isEmpty == false {
+            Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = message.message }
+        }
+        if message.isMine {
+            if message.sendingStatus == .failed {
+                Button("Resend", systemImage: "arrow.clockwise") { Task { await model.resend(message) } }
+            }
+            if let userMessage = message as? UserMessage, message.sendingStatus == .succeeded {
+                Button("Update Message", systemImage: "square.and.pencil") { onUpdate(userMessage) }
+            }
+            if message.sendingStatus != .pending {
+                Button("Delete", systemImage: "trash", role: .destructive) { Task { await model.delete(message) } }
             }
         }
     }
