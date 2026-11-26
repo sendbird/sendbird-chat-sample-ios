@@ -18,15 +18,9 @@ struct CopyMessageOpenChannelApp: App {
 
     var body: some Scene {
         WindowGroup {
-            CopyMessageSampleView()
-        }
-    }
-}
-
-struct CopyMessageSampleView: View {
-    var body: some View {
-        OpenChannelSampleView(title: "Copy Message") { channel in
-            CopyMessageChannelView(channel: channel)
+            OpenChannelSampleView(title: "Copy Message") { channel in
+                CopyMessageChannelView(channel: channel)
+            }
         }
     }
 }

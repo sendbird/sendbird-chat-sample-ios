@@ -18,15 +18,9 @@ struct DeleteMessageOpenChannelApp: App {
 
     var body: some Scene {
         WindowGroup {
-            DeleteMessageSampleView()
-        }
-    }
-}
-
-struct DeleteMessageSampleView: View {
-    var body: some View {
-        OpenChannelSampleView(title: "Delete Message") { channel in
-            DeleteMessageChannelView(channel: channel)
+            OpenChannelSampleView(title: "Delete Message") { channel in
+                DeleteMessageChannelView(channel: channel)
+            }
         }
     }
 }

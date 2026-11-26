@@ -20,18 +20,12 @@ struct CategorizeWithCustomTypeGroupChannelApp: App {
     }
 
     var body: some Scene {
+        // `GroupChannelSampleView` keeps the query it's created with, and this sample changes the query with
+        // the filter, so it builds the same tabs around its own channel list.
         WindowGroup {
-            CategorizedChannelSampleView()
-        }
-    }
-}
-
-/// `GroupChannelSampleView` keeps the query it's created with, and this sample changes the query with the filter,
-/// so it builds the same tabs around its own channel list.
-struct CategorizedChannelSampleView: View {
-    var body: some View {
-        SampleRootView(title: "Categorize Channels") {
-            CategorizedChannelTabs()
+            SampleRootView(title: "Categorize Channels") {
+                CategorizedChannelTabs()
+            }
         }
     }
 }
