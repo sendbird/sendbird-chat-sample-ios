@@ -62,7 +62,7 @@ struct OrderedMemberListView: View {
             .padding()
 
             // A new order needs a new query, so the list is recreated when the order changes.
-            MemberListView(channel: channel, title: "Members", source: { [order] in .members(of: channel, order: order) }) { _ in
+            MemberListView(title: "Members", source: { [order] in .members(of: channel, order: order) }) { _ in
                 EmptyView()
             }
             .id(order)

@@ -84,7 +84,7 @@ struct MuteMembersView: View {
     @State private var error: (any Error)?
 
     var body: some View {
-        MemberListView(channel: channel, title: "Mute Members", reloadID: reloadID, source: { .members(of: channel) }) { member in
+        MemberListView(title: "Mute Members", reloadID: reloadID, source: { .members(of: channel) }) { member in
             if member.userId != SendbirdChat.getCurrentUser()?.userId {
                 HStack {
                     if member.isMuted {

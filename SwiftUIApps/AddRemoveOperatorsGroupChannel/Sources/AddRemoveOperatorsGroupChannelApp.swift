@@ -137,7 +137,7 @@ struct ManageOperatorsView: View {
 
     var body: some View {
         let channel = model.channel
-        MemberListView(channel: channel, title: "Operators", reloadID: model.reloadID, source: { .members(of: channel) }) { member in
+        MemberListView(title: "Operators", reloadID: model.reloadID, source: { .members(of: channel) }) { member in
             if channel.myRole == .operator {
                 let isOperator = member.role == .operator
                 Button(isOperator ? "Remove Operator" : "Add Operator") {

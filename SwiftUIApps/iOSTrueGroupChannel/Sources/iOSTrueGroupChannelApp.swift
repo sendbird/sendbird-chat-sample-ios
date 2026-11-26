@@ -141,7 +141,7 @@ struct OnlineStatusView: View {
 
     var body: some View {
         NavigationStack {
-            MemberListView(channel: channel, title: "Online Status", source: { .members(of: channel) }) { member in
+            MemberListView(title: "Online Status", source: { .members(of: channel) }) { member in
                 OnlineStatusLabel(user: member)
             }
             .toolbar {

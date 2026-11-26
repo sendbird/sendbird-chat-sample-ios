@@ -205,9 +205,8 @@ struct InviteMembersView: View {
     }
 }
 
-/// Pass `row` to add actions per member, such as mute or ban.
+/// Pass `accessory` to add actions per member, such as mute or ban.
 public struct MemberListView<Accessory: View>: View {
-    let channel: GroupChannel
     let title: String
     let reloadID: Int
     let accessory: (Member) -> Accessory
@@ -215,13 +214,11 @@ public struct MemberListView<Accessory: View>: View {
 
     /// - Parameter reloadID: Change it to load the members again, for example after changing a member's role.
     public init(
-        channel: GroupChannel,
         title: String = "Members",
         reloadID: Int = 0,
         source: @escaping @MainActor () -> PageSource<Member>,
         @ViewBuilder accessory: @escaping (Member) -> Accessory
     ) {
-        self.channel = channel
         self.title = title
         self.reloadID = reloadID
         self.accessory = accessory
@@ -260,6 +257,6 @@ public struct MemberListView<Accessory: View>: View {
 
 public extension MemberListView where Accessory == EmptyView {
     init(channel: GroupChannel) {
-        self.init(channel: channel, source: { .members(of: channel) }, accessory: { _ in EmptyView() })
+        self.init(source: { .members(of: channel) }, accessory: { _ in EmptyView() })
     }
 }

@@ -80,7 +80,7 @@ struct RestrictedUsersView: View {
 
             switch page {
             case .members:
-                MemberListView(channel: channel, title: "Members", reloadID: reloadID, source: { .members(of: channel) }) { member in
+                MemberListView(title: "Members", reloadID: reloadID, source: { .members(of: channel) }) { member in
                     if member.userId != SendbirdChat.getCurrentUser()?.userId {
                         memberActions(member)
                     }

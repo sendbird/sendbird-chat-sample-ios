@@ -85,7 +85,7 @@ struct BanMembersView: View {
 
             switch page {
             case .members:
-                MemberListView(channel: channel, title: "Ban Members", reloadID: reloadID, source: { .members(of: channel) }) { member in
+                MemberListView(title: "Ban Members", reloadID: reloadID, source: { .members(of: channel) }) { member in
                     if member.userId != SendbirdChat.getCurrentUser()?.userId {
                         Button("Ban", role: .destructive) {
                             run { try await channel.banUser(userId: member.userId, seconds: Self.banSeconds, description: "Banned in the sample") }
