@@ -15,9 +15,8 @@ public final class PagedListModel<Item> {
     public private(set) var isLoading = false
     /// `true` once the first page has loaded or failed to load.
     public private(set) var hasLoaded = false
+    public private(set) var hasNext = false
     public var error: (any Error)?
-
-    public var hasNext: Bool { source?.hasNext() ?? false }
 
     @ObservationIgnored private var makeSource: @MainActor () -> PageSource<Item>
     @ObservationIgnored private var source: PageSource<Item>?
@@ -45,6 +44,7 @@ public final class PagedListModel<Item> {
             if generation == self.generation {
                 isLoading = false
                 hasLoaded = true
+                hasNext = source.hasNext()
             }
         }
         do {
@@ -62,7 +62,12 @@ public final class PagedListModel<Item> {
         guard let source, source.hasNext(), isLoading == false else { return }
         let generation = generation
         isLoading = true
-        defer { if generation == self.generation { isLoading = false } }
+        defer {
+            if generation == self.generation {
+                isLoading = false
+                hasNext = source.hasNext()
+            }
+        }
         do {
             let page = try await source.loadNext()
             guard generation == self.generation else { return }
