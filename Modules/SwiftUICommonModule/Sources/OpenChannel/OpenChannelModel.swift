@@ -21,7 +21,7 @@ public final class OpenChannelModel {
     }
 
     public private(set) var messages: [BaseMessage] = []
-    public private(set) var hasPrevious = true
+    public private(set) var hasPrevious = false
     public private(set) var isLoading = false
 
     public private(set) var isChannelDeleted = false
