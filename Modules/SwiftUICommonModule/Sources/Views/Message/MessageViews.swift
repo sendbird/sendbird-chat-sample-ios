@@ -64,7 +64,8 @@ public struct MessageListView<Row: View>: View {
             visibleHeight = height
         }
         .onScrollGeometryChange(for: Bool.self) { geometry in
-            geometry.visibleRect.maxY >= geometry.contentSize.height - 80
+            // `visibleRect` includes the area under the input bar and the keyboard.
+            geometry.visibleRect.maxY - geometry.contentInsets.bottom >= geometry.contentSize.height - 80
         } action: { _, isNearBottom in
             self.isNearBottom = isNearBottom
         }
