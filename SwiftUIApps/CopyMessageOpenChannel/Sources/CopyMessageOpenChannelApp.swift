@@ -110,7 +110,7 @@ struct CopyMessageView: View {
             }
             .alert(
                 "Message Copied",
-                isPresented: Binding(get: { copiedTo != nil }, set: { if $0 == false { copiedTo = nil } }),
+                isPresented: $copiedTo.isPresent,
                 presenting: copiedTo
             ) { _ in
                 Button("OK") { dismiss() }

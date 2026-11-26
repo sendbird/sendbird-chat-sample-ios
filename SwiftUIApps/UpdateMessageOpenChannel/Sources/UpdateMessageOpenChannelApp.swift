@@ -46,12 +46,7 @@ struct UpdateMessageChannelView: View {
                         .accessibilityIdentifier("updatedAt.\(message.message)")
                 }
             }
-            .textPrompt(
-                "Update Message",
-                isPresented: Binding(get: { updatingMessage != nil }, set: { if $0 == false { updatingMessage = nil } }),
-                initialText: updatingMessage?.message ?? ""
-            ) { text in
-                guard let message = updatingMessage else { return }
+            .textPrompt("Update Message", item: $updatingMessage, initialText: \.message) { message, text in
                 Task { await update(message, text: text) }
             }
             .errorAlert($error)

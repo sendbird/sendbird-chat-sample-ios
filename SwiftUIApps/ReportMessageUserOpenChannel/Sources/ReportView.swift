@@ -48,7 +48,7 @@ struct ReportSheet: ViewModifier {
             }
             .alert(
                 "Reported",
-                isPresented: Binding(get: { confirmation != nil }, set: { if $0 == false { confirmation = nil } }),
+                isPresented: $confirmation.isPresent,
                 presenting: confirmation
             ) { _ in
                 Button("OK") { }

@@ -49,12 +49,7 @@ struct ModeratedChannelView: View {
                 )
             }
             // The context menu closes when an item is chosen, so the edit prompt belongs to the channel screen.
-            .textPrompt(
-                "Edit Message",
-                isPresented: Binding(get: { editingMessage != nil }, set: { if $0 == false { editingMessage = nil } }),
-                initialText: editingMessage?.message ?? ""
-            ) { text in
-                guard let message = editingMessage else { return }
+            .textPrompt("Edit Message", item: $editingMessage, initialText: \.message) { message, text in
                 Task { await update(message, text: text) }
             }
             .errorAlert($error)

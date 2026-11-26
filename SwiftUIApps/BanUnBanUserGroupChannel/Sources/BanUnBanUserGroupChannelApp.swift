@@ -224,7 +224,7 @@ struct BannedAlertModifier: ViewModifier {
             .environment(notice)
             .alert(
                 "You were banned",
-                isPresented: Binding(get: { notice.bannedChannel != nil }, set: { if $0 == false { notice.bannedChannel = nil } }),
+                isPresented: $notice.bannedChannel.isPresent,
                 presenting: notice.bannedChannel
             ) { _ in
                 Button("OK", role: .cancel) { }

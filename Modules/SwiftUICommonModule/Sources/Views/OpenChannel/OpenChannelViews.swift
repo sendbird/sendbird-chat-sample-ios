@@ -167,8 +167,7 @@ public struct OpenChannelView: View {
                 OpenChannelMenu(onExit: { dismiss() })
             }
         }
-        .textPrompt("Edit Message", isPresented: Binding(get: { editingMessage != nil }, set: { if $0 == false { editingMessage = nil } }), initialText: editingMessage?.message ?? "") { text in
-            guard let message = editingMessage else { return }
+        .textPrompt("Edit Message", item: $editingMessage, initialText: \.message) { message, text in
             Task { await model.update(message, text: text) }
         }
         .environment(model)

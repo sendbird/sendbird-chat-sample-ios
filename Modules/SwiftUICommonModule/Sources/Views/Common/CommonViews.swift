@@ -12,7 +12,7 @@ public extension View {
     func errorAlert(_ error: Binding<(any Error)?>) -> some View {
         alert(
             "Error",
-            isPresented: Binding(get: { error.wrappedValue != nil }, set: { if $0 == false { error.wrappedValue = nil } }),
+            isPresented: error.isPresent,
             presenting: error.wrappedValue
         ) { _ in
             Button("OK", role: .cancel) { }
@@ -87,23 +87,23 @@ public extension GroupChannel {
     }
 }
 
-struct TextPromptModifier: ViewModifier {
+struct TextPromptModifier<Item>: ViewModifier {
     let title: String
-    @Binding var isPresented: Bool
-    let initialText: String
-    let onSubmit: (String) -> Void
+    @Binding var item: Item?
+    let initialText: (Item) -> String
+    let onSubmit: (Item, String) -> Void
     @State private var text = ""
 
     func body(content: Content) -> some View {
-        content.alert(title, isPresented: $isPresented) {
+        content.alert(title, isPresented: $item.isPresent, presenting: item) { item in
             TextField(title, text: $text)
                 .accessibilityIdentifier("textPrompt.field")
             Button("Cancel", role: .cancel) { }
-            Button("OK") { onSubmit(text) }
+            Button("OK") { onSubmit(item, text) }
                 .accessibilityIdentifier("textPrompt.ok")
         }
-        .onChange(of: isPresented) { _, isPresented in
-            if isPresented { text = initialText }
+        .onChange(of: item != nil) { _, isPresented in
+            if isPresented, let item { text = initialText(item) }
         }
     }
 }
@@ -115,6 +115,26 @@ public extension View {
         initialText: String = "",
         onSubmit: @escaping (String) -> Void
     ) -> some View {
-        modifier(TextPromptModifier(title: title, isPresented: isPresented, initialText: initialText, onSubmit: onSubmit))
+        let item = Binding<Void?>(get: { isPresented.wrappedValue ? () : nil }, set: { isPresented.wrappedValue = $0 != nil })
+        return modifier(TextPromptModifier(title: title, item: item, initialText: { _ in initialText }, onSubmit: { _, text in onSubmit(text) }))
+    }
+
+    /// Shows the prompt while `item` has a value, and passes that value to `onSubmit` with the text.
+    func textPrompt<Item>(
+        _ title: String,
+        item: Binding<Item?>,
+        initialText: @escaping (Item) -> String,
+        onSubmit: @escaping (Item, String) -> Void
+    ) -> some View {
+        modifier(TextPromptModifier(title: title, item: item, initialText: initialText, onSubmit: onSubmit))
+    }
+}
+
+public extension Optional {
+    /// Whether there's a value, for presenting with a binding such as `$item.isPresent`.
+    /// Setting it to `false`, as a closing alert does, sets the value to `nil`.
+    var isPresent: Bool {
+        get { self != nil }
+        set { if newValue == false { self = nil } }
     }
 }

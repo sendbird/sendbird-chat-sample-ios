@@ -55,7 +55,7 @@ struct DeleteMessageChannelView: View {
             }
             .confirmationDialog(
                 "Delete this message for everyone?",
-                isPresented: Binding(get: { pendingDeletion != nil }, set: { if $0 == false { pendingDeletion = nil } }),
+                isPresented: $pendingDeletion.isPresent,
                 titleVisibility: .visible,
                 presenting: pendingDeletion
             ) { item in
