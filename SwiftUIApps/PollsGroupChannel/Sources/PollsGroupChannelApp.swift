@@ -12,6 +12,8 @@ import SwiftUICommonModule
 
 @main
 struct PollsGroupChannelApp: App {
+    @State private var optionPrompt = PollOptionPrompt()
+
     init() {
         SampleEnvironment.initializeSendbirdChat()
     }
@@ -24,6 +26,10 @@ struct PollsGroupChannelApp: App {
                 }
                 .groupChannelInput {
                     PollMessageInputBar()
+                }
+                .environment(optionPrompt)
+                .textPrompt("Add Option", item: $optionPrompt.target, initialText: { _ in "" }) { target, text in
+                    Task { await target.model.addOption(text, to: target.poll, in: target.message) }
                 }
         }
     }

@@ -28,7 +28,7 @@ struct PollView: View {
     let message: UserMessage
     let poll: Poll
     @Environment(GroupChannelModel.self) private var model
-    @State private var isAddingOption = false
+    @Environment(PollOptionPrompt.self) private var optionPrompt
     /// Set again when `closeDate` passes, so the poll shows as closed without being loaded again.
     @State private var now = Date.now
 
@@ -65,8 +65,10 @@ struct PollView: View {
                 HStack {
                     // Members can add options when the poll allows suggestions. Its creator always can.
                     if poll.allowUserSuggestion || isCreator {
-                        Button("Add Option", systemImage: "plus") { isAddingOption = true }
-                            .accessibilityIdentifier("poll.addOption")
+                        Button("Add Option", systemImage: "plus") {
+                            optionPrompt.target = PollOptionTarget(poll: poll, message: message, model: model)
+                        }
+                        .accessibilityIdentifier("poll.addOption")
                     }
                     Spacer()
                     if isCreator {
@@ -85,9 +87,6 @@ struct PollView: View {
         .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 16))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("poll.\(poll.title)")
-        .textPrompt("Add Option", isPresented: $isAddingOption) { text in
-            Task { await model.addOption(text, to: poll, in: message) }
-        }
         .task(id: closeDate) {
             guard let closeDate, closeDate > now else { return }
             do {
@@ -123,6 +122,20 @@ struct PollView: View {
             return voters
         }
     }
+}
+
+/// The poll that the user adds an option to. The app shows the prompt above the channel screen, because a message
+/// row goes away when it scrolls out of view, with a prompt attached to it.
+@MainActor
+@Observable
+final class PollOptionPrompt {
+    var target: PollOptionTarget?
+}
+
+struct PollOptionTarget {
+    let poll: Poll
+    let message: UserMessage
+    let model: GroupChannelModel
 }
 
 struct PollOptionRow: View {

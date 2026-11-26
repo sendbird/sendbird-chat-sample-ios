@@ -48,11 +48,7 @@ public struct GroupChannelView: View {
         }
         .navigationTitle(model.channel.title)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                GroupChannelMenu(onLeave: { dismiss() })
-            }
-        }
+        .modifier(GroupChannelMenu(onLeave: { dismiss() }))
         .textPrompt("Edit Message", item: $editingMessage, initialText: \.message) { message, text in
             Task { await model.update(message, text: text) }
         }
@@ -86,8 +82,9 @@ private struct MarkAsReadTrigger: Equatable {
     let scenePhase: ScenePhase
 }
 
-/// Add items with `.groupChannelMenuItems { }`.
-struct GroupChannelMenu: View {
+/// Adds the channel menu to the toolbar. The screen presents what the menu opens, because a presentation attached
+/// to a toolbar item closes when the toolbar is rebuilt. Add items with `.groupChannelMenuItems { }`.
+struct GroupChannelMenu: ViewModifier {
     let onLeave: () -> Void
     @Environment(GroupChannelModel.self) private var model
     @Environment(\.groupChannelMenuItems) private var extraItems
@@ -98,64 +95,65 @@ struct GroupChannelMenu: View {
     @State private var isConfirmingDelete = false
     @State private var error: (any Error)?
 
-    init(onLeave: @escaping () -> Void) {
-        self.onLeave = onLeave
-    }
-
-    var body: some View {
+    func body(content: Content) -> some View {
         let channel = model.channel
-        Menu {
-            Button("Members", systemImage: "person.2") { isShowingMembers = true }
-            Button("Invite Members", systemImage: "person.badge.plus") { isInviting = true }
-            if channel.myRole == .operator {
-                Button("Rename Channel", systemImage: "pencil") { isRenaming = true }
-            }
-            extraItems?(channel)
-            Divider()
-            Button("Leave Channel", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { isConfirmingLeave = true }
-            if channel.myRole == .operator {
-                Button("Delete Channel", systemImage: "trash", role: .destructive) { isConfirmingDelete = true }
-            }
-        } label: {
-            Label("More", systemImage: "ellipsis.circle")
-        }
-        .accessibilityIdentifier("channel.menu")
-        .sheet(isPresented: $isShowingMembers) {
-            NavigationStack {
-                MemberListView(channel: model.channel)
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { isShowingMembers = false }
-                                .accessibilityIdentifier("sheet.done")
+        content
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Button("Members", systemImage: "person.2") { isShowingMembers = true }
+                        Button("Invite Members", systemImage: "person.badge.plus") { isInviting = true }
+                        if channel.myRole == .operator {
+                            Button("Rename Channel", systemImage: "pencil") { isRenaming = true }
                         }
+                        extraItems?(channel)
+                        Divider()
+                        Button("Leave Channel", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { isConfirmingLeave = true }
+                        if channel.myRole == .operator {
+                            Button("Delete Channel", systemImage: "trash", role: .destructive) { isConfirmingDelete = true }
+                        }
+                    } label: {
+                        Label("More", systemImage: "ellipsis.circle")
                     }
-            }
-        }
-        .sheet(isPresented: $isInviting) {
-            InviteMembersView(channel: model.channel)
-        }
-        .textPrompt("Rename Channel", isPresented: $isRenaming, initialText: model.channel.name) { name in
-            let params = GroupChannelUpdateParams()
-            params.name = name
-            run { try await model.channel.update(params: params) }
-        }
-        .confirmationDialog("Leave this channel?", isPresented: $isConfirmingLeave, titleVisibility: .visible) {
-            Button("Leave", role: .destructive) {
-                run {
-                    try await model.channel.leave()
-                    onLeave()
+                    .accessibilityIdentifier("channel.menu")
                 }
             }
-        }
-        .confirmationDialog("Delete this channel?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
-                run {
-                    try await model.channel.delete()
-                    onLeave()
+            .sheet(isPresented: $isShowingMembers) {
+                NavigationStack {
+                    MemberListView(channel: model.channel)
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button("Done") { isShowingMembers = false }
+                                    .accessibilityIdentifier("sheet.done")
+                            }
+                        }
                 }
             }
-        }
-        .errorAlert($error)
+            .sheet(isPresented: $isInviting) {
+                InviteMembersView(channel: model.channel)
+            }
+            .textPrompt("Rename Channel", isPresented: $isRenaming, initialText: model.channel.name) { name in
+                let params = GroupChannelUpdateParams()
+                params.name = name
+                run { try await model.channel.update(params: params) }
+            }
+            .confirmationDialog("Leave this channel?", isPresented: $isConfirmingLeave, titleVisibility: .visible) {
+                Button("Leave", role: .destructive) {
+                    run {
+                        try await model.channel.leave()
+                        onLeave()
+                    }
+                }
+            }
+            .confirmationDialog("Delete this channel?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
+                Button("Delete", role: .destructive) {
+                    run {
+                        try await model.channel.delete()
+                        onLeave()
+                    }
+                }
+            }
+            .errorAlert($error)
     }
 
     private func run(_ action: @escaping @MainActor () async throws -> Void) {

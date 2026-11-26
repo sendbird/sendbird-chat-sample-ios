@@ -162,11 +162,7 @@ public struct OpenChannelView: View {
         }
         .navigationTitle(model.channel.displayName)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                OpenChannelMenu(onExit: { dismiss() })
-            }
-        }
+        .modifier(OpenChannelMenu(onExit: { dismiss() }))
         .textPrompt("Edit Message", item: $editingMessage, initialText: \.message) { message, text in
             Task { await model.update(message, text: text) }
         }
@@ -190,8 +186,9 @@ public struct OpenChannelView: View {
     }
 }
 
-/// Add items with `.openChannelMenuItems { }`.
-struct OpenChannelMenu: View {
+/// Adds the channel menu to the toolbar. The screen presents what the menu opens, because a presentation attached
+/// to a toolbar item closes when the toolbar is rebuilt. Add items with `.openChannelMenuItems { }`.
+struct OpenChannelMenu: ViewModifier {
     let onExit: () -> Void
     @Environment(OpenChannelModel.self) private var model
     @Environment(\.openChannelMenuItems) private var extraItems
@@ -200,53 +197,54 @@ struct OpenChannelMenu: View {
     @State private var isConfirmingDelete = false
     @State private var error: (any Error)?
 
-    init(onExit: @escaping () -> Void) {
-        self.onExit = onExit
-    }
-
-    var body: some View {
+    func body(content: Content) -> some View {
         let channel = model.channel
         let isOperator = SendbirdChat.getCurrentUser().map { channel.isOperator(user: $0) } ?? false
-        Menu {
-            Button("Participants", systemImage: "person.2") { isShowingParticipants = true }
-            if isOperator {
-                Button("Rename Channel", systemImage: "pencil") { isRenaming = true }
-            }
-            extraItems?(channel)
-            Divider()
-            Button("Exit Channel", systemImage: "rectangle.portrait.and.arrow.right") { onExit() }
-            if isOperator {
-                Button("Delete Channel", systemImage: "trash", role: .destructive) { isConfirmingDelete = true }
-            }
-        } label: {
-            Label("More", systemImage: "ellipsis.circle")
-        }
-        .accessibilityIdentifier("channel.menu")
-        .sheet(isPresented: $isShowingParticipants) {
-            NavigationStack {
-                ParticipantListView(channel: model.channel)
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { isShowingParticipants = false }
-                                .accessibilityIdentifier("sheet.done")
+        content
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Button("Participants", systemImage: "person.2") { isShowingParticipants = true }
+                        if isOperator {
+                            Button("Rename Channel", systemImage: "pencil") { isRenaming = true }
                         }
+                        extraItems?(channel)
+                        Divider()
+                        Button("Exit Channel", systemImage: "rectangle.portrait.and.arrow.right") { onExit() }
+                        if isOperator {
+                            Button("Delete Channel", systemImage: "trash", role: .destructive) { isConfirmingDelete = true }
+                        }
+                    } label: {
+                        Label("More", systemImage: "ellipsis.circle")
                     }
-            }
-        }
-        .textPrompt("Rename Channel", isPresented: $isRenaming, initialText: model.channel.name) { name in
-            let params = OpenChannelUpdateParams()
-            params.name = name
-            run { try await model.channel.update(params: params) }
-        }
-        .confirmationDialog("Delete this channel?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
-                run {
-                    try await model.channel.delete()
-                    onExit()
+                    .accessibilityIdentifier("channel.menu")
                 }
             }
-        }
-        .errorAlert($error)
+            .sheet(isPresented: $isShowingParticipants) {
+                NavigationStack {
+                    ParticipantListView(channel: model.channel)
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button("Done") { isShowingParticipants = false }
+                                    .accessibilityIdentifier("sheet.done")
+                            }
+                        }
+                }
+            }
+            .textPrompt("Rename Channel", isPresented: $isRenaming, initialText: model.channel.name) { name in
+                let params = OpenChannelUpdateParams()
+                params.name = name
+                run { try await model.channel.update(params: params) }
+            }
+            .confirmationDialog("Delete this channel?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
+                Button("Delete", role: .destructive) {
+                    run {
+                        try await model.channel.delete()
+                        onExit()
+                    }
+                }
+            }
+            .errorAlert($error)
     }
 
     private func run(_ action: @escaping @MainActor () async throws -> Void) {
