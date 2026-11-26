@@ -97,7 +97,7 @@ struct ProfileView: View {
 struct ProfileEditor: View {
     @Environment(ChatSession.self) private var session
     @Environment(\.dismiss) private var dismiss
-    @State private var nickname = SendbirdChat.getCurrentUser()?.nickname ?? ""
+    @State private var nickname = ""
     @State private var photo: PhotosPickerItem?
     @State private var isPhotoPickerPresented = false
     @State private var imageData: Data?
@@ -146,6 +146,7 @@ struct ProfileEditor: View {
                 }
             }
             .photosPicker(isPresented: $isPhotoPickerPresented, selection: $photo, matching: .images)
+            .onAppear { nickname = SendbirdChat.getCurrentUser()?.nickname ?? "" }
             .task(id: photo) {
                 guard let photo else { return }
                 do {
