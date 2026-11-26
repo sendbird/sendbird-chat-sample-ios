@@ -101,6 +101,7 @@ struct ProfileEditor: View {
     @State private var photo: PhotosPickerItem?
     @State private var isPhotoPickerPresented = false
     @State private var imageData: Data?
+    @State private var previewImage: Image?
     @State private var uploadProgress: Double?
     @State private var isSaving = false
     @State private var error: (any Error)?
@@ -112,8 +113,8 @@ struct ProfileEditor: View {
                     Button {
                         isPhotoPickerPresented = true
                     } label: {
-                        if let imageData, let image = UIImage(data: imageData) {
-                            Image(uiImage: image).resizable().scaledToFill()
+                        if let previewImage {
+                            previewImage.resizable().scaledToFill()
                                 .frame(width: 96, height: 96).clipShape(.circle)
                         } else {
                             AvatarView(user: SendbirdChat.getCurrentUser(), size: 96)
@@ -149,8 +150,13 @@ struct ProfileEditor: View {
                 guard let photo else { return }
                 do {
                     guard let data = try await photo.loadTransferable(type: Data.self) else { return }
-                    imageData = await Self.resizedForProfile(data)
+                    let resized = await Self.resizedForProfile(data)
+                    // Choosing another photo cancels this task.
+                    guard Task.isCancelled == false else { return }
+                    imageData = resized
+                    previewImage = resized.flatMap(UIImage.init(data:)).map(Image.init(uiImage:))
                 } catch {
+                    guard Task.isCancelled == false else { return }
                     self.error = error
                 }
             }

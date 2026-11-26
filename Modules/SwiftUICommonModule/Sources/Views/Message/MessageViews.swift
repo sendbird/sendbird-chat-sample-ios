@@ -291,6 +291,8 @@ public struct MessageInputBar<Accessory: View>: View {
         .task(id: photo) {
             guard let photo else { return }
             await send(photo)
+            // Choosing another photo cancels this task, and the new choice must stay.
+            guard Task.isCancelled == false else { return }
             self.photo = nil
         }
         .errorAlert($error)
@@ -300,8 +302,11 @@ public struct MessageInputBar<Accessory: View>: View {
         guard let onSendFile else { return }
         do {
             guard let data = try await item.loadTransferable(type: Data.self) else { return }
-            await onSendFile(await SampleFile.make(from: data, type: item.supportedContentTypes.first ?? .jpeg))
+            let file = await SampleFile.make(from: data, type: item.supportedContentTypes.first ?? .jpeg)
+            guard Task.isCancelled == false else { return }
+            await onSendFile(file)
         } catch {
+            guard Task.isCancelled == false else { return }
             self.error = error
         }
     }

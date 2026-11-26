@@ -112,9 +112,12 @@ struct ProfileEditView: View {
                 do {
                     guard let data = try await photo.loadTransferable(type: Data.self) else { return }
                     let resized = await Self.resizedForProfile(data)
+                    // Choosing another photo cancels this task.
+                    guard Task.isCancelled == false else { return }
                     imageData = resized
                     previewImage = resized.flatMap(UIImage.init(data:)).map(Image.init(uiImage:))
                 } catch {
+                    guard Task.isCancelled == false else { return }
                     self.error = error
                 }
             }
