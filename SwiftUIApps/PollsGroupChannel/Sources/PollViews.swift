@@ -13,8 +13,8 @@ struct PollMessageContent: View {
     let item: MessageItem
 
     var body: some View {
-        if let pollView = PollView(item: item) {
-            pollView
+        if let message = item.message as? UserMessage, let poll = message.poll {
+            PollView(item: item, message: message, poll: poll)
         } else {
             MessageBubble(item: item)
         }
@@ -32,9 +32,7 @@ struct PollView: View {
     /// Set again when `closeDate` passes, so the poll shows as closed without being loaded again.
     @State private var now = Date.now
 
-    /// `nil` when the message has no poll.
-    init?(item: MessageItem) {
-        guard let message = item.message as? UserMessage, let poll = message.poll else { return nil }
+    init(item: MessageItem, message: UserMessage, poll: Poll) {
         self.item = item
         self.message = message
         self.poll = poll
