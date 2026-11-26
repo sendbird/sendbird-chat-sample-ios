@@ -94,7 +94,6 @@ final class ThreadModel {
     /// The SDK updates messages in place, so each message has a version that increases when it changes.
     private var versions = Versions()
 
-    /// The parent message first, then the replies.
     var items: [MessageItem] {
         ([parent] + replies).map { MessageItem(message: $0, version: versions[$0.listID]) }
     }
@@ -267,7 +266,7 @@ struct ThreadView: View {
 
 @MainActor
 extension GroupChannel {
-    /// Sends a user message. `onPending` receives the pending message right away, and the failed message if sending fails.
+    /// `onPending` receives the pending message right away, and the failed message if sending fails.
     func sendUserMessage(params: UserMessageCreateParams, onPending: @escaping (UserMessage) -> Void) async throws -> UserMessage {
         try await withSendbirdResult { completion in
             let pending = sendUserMessage(params: params) { message, error in

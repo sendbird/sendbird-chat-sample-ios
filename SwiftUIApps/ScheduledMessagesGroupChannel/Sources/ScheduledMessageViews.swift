@@ -266,15 +266,15 @@ struct ScheduledMessageListView: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("scheduled.\(message.message)")
                     .contextMenu {
-                        let isChangeable = isChangeable(item)
+                        let canChange = isChangeable(item)
                         if message is UserMessage {
                             Button("Edit", systemImage: "pencil") { editingItem = item }
-                                .disabled(isChangeable == false)
+                                .disabled(canChange == false)
                         }
                         Button("Send Now", systemImage: "paperplane") { run { try await scheduled.sendNow(item) } }
-                            .disabled(isChangeable == false)
+                            .disabled(canChange == false)
                         Button("Cancel Message", systemImage: "trash", role: .destructive) { run { try await scheduled.cancel(item) } }
-                            .disabled(isChangeable == false)
+                            .disabled(canChange == false)
                     }
                 }
                 if list.hasNext, list.items.isEmpty == false {

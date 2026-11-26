@@ -104,7 +104,6 @@ public final class GroupChannelModel {
         isLoading = false
     }
 
-    /// Starts the collection unless it's running.
     public func startIfNeeded() async {
         guard collection == nil else { return }
         await start()
