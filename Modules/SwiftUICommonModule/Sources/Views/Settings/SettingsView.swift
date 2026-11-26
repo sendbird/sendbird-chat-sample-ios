@@ -64,8 +64,6 @@ struct ProfileEditView: View {
     @State private var isSaving = false
     @State private var error: (any Error)?
 
-    init() { }
-
     var body: some View {
         NavigationStack {
             Form {

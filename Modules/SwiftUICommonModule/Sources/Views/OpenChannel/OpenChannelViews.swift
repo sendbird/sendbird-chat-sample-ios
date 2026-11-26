@@ -82,8 +82,6 @@ struct CreateOpenChannelView: View {
     @State private var isCreating = false
     @State private var error: (any Error)?
 
-    init() { }
-
     var body: some View {
         NavigationStack {
             Form {

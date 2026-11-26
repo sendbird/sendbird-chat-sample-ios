@@ -155,10 +155,6 @@ public struct MessageBubble: View {
 struct FileMessageContent: View {
     let item: MessageItem
 
-    init(item: MessageItem) {
-        self.item = item
-    }
-
     var body: some View {
         if let message = item.message as? FileMessage {
             content(of: message)
@@ -187,10 +183,6 @@ struct FileMessageContent: View {
 
 struct MessageStatusView: View {
     let item: MessageItem
-
-    init(item: MessageItem) {
-        self.item = item
-    }
 
     var body: some View {
         let message = item.message
@@ -362,18 +354,6 @@ struct DefaultMessageMenuItems: View {
     let onEdit: (UserMessage) -> Void
     let onResend: (BaseMessage) -> Void
     let onDelete: (BaseMessage) -> Void
-
-    init(
-        message: BaseMessage,
-        onEdit: @escaping (UserMessage) -> Void,
-        onResend: @escaping (BaseMessage) -> Void,
-        onDelete: @escaping (BaseMessage) -> Void
-    ) {
-        self.message = message
-        self.onEdit = onEdit
-        self.onResend = onResend
-        self.onDelete = onDelete
-    }
 
     var body: some View {
         if message.message.isEmpty == false {
