@@ -167,6 +167,7 @@ struct InviteMembersView: View {
     let channel: GroupChannel
     @Environment(\.dismiss) private var dismiss
     @State private var selectedUsers: [User] = []
+    @State private var isInviting = false
     @State private var error: (any Error)?
 
     init(channel: GroupChannel) {
@@ -185,6 +186,8 @@ struct InviteMembersView: View {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Invite") {
                             Task {
+                                isInviting = true
+                                defer { isInviting = false }
                                 do {
                                     try await channel.inviteUsers(selectedUsers)
                                     dismiss()
@@ -193,7 +196,7 @@ struct InviteMembersView: View {
                                 }
                             }
                         }
-                        .disabled(selectedUsers.isEmpty)
+                        .disabled(selectedUsers.isEmpty || isInviting)
                         .accessibilityIdentifier("invite.confirm")
                     }
                 }
