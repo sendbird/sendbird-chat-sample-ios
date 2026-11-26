@@ -41,6 +41,7 @@ public final class GroupChannelModel {
     @ObservationIgnored private let events = MessageCollectionEvents()
     @ObservationIgnored private let makeParams: () -> MessageListParams
     @ObservationIgnored private var fileDataForResending: [String: Data] = [:]
+    @ObservationIgnored private var isStarting = false
 
     public init(channel: GroupChannel, makeParams: @escaping () -> MessageListParams = GroupChannelModel.defaultParams) {
         self.storedChannel = channel
@@ -83,6 +84,7 @@ public final class GroupChannelModel {
         collection.delegate = events
         self.collection = collection
         isLoading = true
+        isStarting = true
         let error: SBError? = await withCheckedContinuation { continuation in
             collection.startCollection(
                 initPolicy: .cacheAndReplaceByApi,
@@ -97,6 +99,7 @@ public final class GroupChannelModel {
         // A newer `start()` replaced this collection, for example after a huge gap. Its own call reports the result.
         guard self.collection === collection else { return }
         if let error { self.error = error }
+        isStarting = false
         syncMessages()
         isLoading = false
     }
@@ -260,7 +263,9 @@ public final class GroupChannelModel {
             .filter { params?.belongsTo($0) ?? true }
             .sorted { $0.createdAt < $1.createdAt }
         messages = collection.succeededMessages + (collection.hasNext ? [] : unsent)
-        hasPrevious = collection.hasPrevious
+        // Older messages load only after the collection starts. Showing `hasPrevious` before that would make the list
+        // ask for them while the cached messages show, and not again.
+        hasPrevious = collection.hasPrevious && isStarting == false
         hasNext = collection.hasNext
     }
 }
