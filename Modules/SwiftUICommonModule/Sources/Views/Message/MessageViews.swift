@@ -17,6 +17,7 @@ public struct MessageListView<Row: View>: View {
     let row: (MessageItem) -> Row
     @State private var position = ScrollPosition(edge: .bottom)
     @State private var isNearBottom = true
+    @State private var visibleHeight: CGFloat = 0
 
     /// - Parameter items: The messages, oldest first.
     public init(
@@ -47,13 +48,23 @@ public struct MessageListView<Row: View>: View {
             .scrollTargetLayout()
             .padding(.horizontal)
             .padding(.vertical, 8)
+            // Fills the visible height so that a short conversation sits at the bottom.
+            // `defaultScrollAnchor(.bottom, for: .alignment)` does the same, but each new message then scrolls
+            // the list past the newest message, by the height of the new message.
+            .frame(minHeight: visibleHeight, alignment: .bottom)
         }
         .scrollPosition($position)
-        .defaultScrollAnchor(.bottom)
+        .defaultScrollAnchor(.bottom, for: .initialOffset)
+        .defaultScrollAnchor(.bottom, for: .sizeChanges)
         .scrollDismissesKeyboard(.interactively)
         .accessibilityIdentifier("messageList")
+        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+            geometry.containerSize.height
+        } action: { _, height in
+            visibleHeight = height
+        }
         .onScrollGeometryChange(for: Bool.self) { geometry in
-            geometry.contentOffset.y + geometry.containerSize.height >= geometry.contentSize.height - 80
+            geometry.visibleRect.maxY >= geometry.contentSize.height - 80
         } action: { _, isNearBottom in
             self.isNearBottom = isNearBottom
         }
