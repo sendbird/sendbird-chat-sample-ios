@@ -14,7 +14,7 @@ import SwiftUI
 
 public typealias MessageViewBuilder = @MainActor (MessageItem) -> AnyView
 public typealias ChannelViewBuilder<Channel> = @MainActor (Channel) -> AnyView
-public typealias ContentBuilder = @MainActor () -> AnyView
+public typealias ContentViewBuilder = @MainActor () -> AnyView
 
 extension EnvironmentValues {
     /// `nil` shows `MessageBubble`.
@@ -24,16 +24,16 @@ extension EnvironmentValues {
     @Entry var replacesDefaultMessageMenuItems = false
     @Entry var groupChannelMenuItems: ChannelViewBuilder<GroupChannel>?
     @Entry var openChannelMenuItems: ChannelViewBuilder<OpenChannel>?
-    @Entry var groupChannelHeader: ContentBuilder?
-    @Entry var openChannelHeader: ContentBuilder?
-    @Entry var groupChannelInput: ContentBuilder?
-    @Entry var openChannelInput: ContentBuilder?
+    @Entry var groupChannelHeader: ContentViewBuilder?
+    @Entry var openChannelHeader: ContentViewBuilder?
+    @Entry var groupChannelInput: ContentViewBuilder?
+    @Entry var openChannelInput: ContentViewBuilder?
     @Entry var groupChannelRowAccessory: ChannelViewBuilder<ChannelItem>?
     @Entry var groupChannelSwipeActions: ChannelViewBuilder<GroupChannel>?
-    @Entry var groupChannelListToolbarItems: ContentBuilder?
-    @Entry var openChannelListToolbarItems: ContentBuilder?
+    @Entry var groupChannelListToolbarItems: ContentViewBuilder?
+    @Entry var openChannelListToolbarItems: ContentViewBuilder?
     @Entry var configureGroupChannelCreateParams: (@MainActor (GroupChannelCreateParams) -> Void)?
-    @Entry var settingsSections: ContentBuilder?
+    @Entry var settingsSections: ContentViewBuilder?
     @Entry var willDisconnect: (@MainActor () async -> Void)?
     @Entry public var openGroupChannel: (@MainActor (GroupChannel) -> Void)?
 }
