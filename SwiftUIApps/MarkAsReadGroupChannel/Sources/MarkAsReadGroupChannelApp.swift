@@ -120,7 +120,7 @@ struct MarkAsReadChannelView: View {
                 ReadReceiptBanner()
             }
             .environment(readReceipts)
-            .task { readReceipts.start() }
+            .onAppear { readReceipts.start() }
     }
 }
 

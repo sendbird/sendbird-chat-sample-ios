@@ -59,7 +59,7 @@ struct LocalCachingSampleView: View {
                 LocalCacheSection()
             }
             .environment(connection)
-            .task { connection.start() }
+            .onAppear { connection.start() }
     }
 }
 

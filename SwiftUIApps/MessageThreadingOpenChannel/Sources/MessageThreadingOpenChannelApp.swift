@@ -59,7 +59,7 @@ struct ThreadingChannelView: View {
                         Task { await replyCounts.refresh(parentId: thread.parent.messageId) }
                     }
             }
-            .task { replyCounts.start() }
+            .onAppear { replyCounts.start() }
             .errorAlert($replyCounts.error)
     }
 }

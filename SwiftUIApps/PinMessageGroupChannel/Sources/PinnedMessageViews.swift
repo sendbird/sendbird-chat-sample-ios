@@ -120,7 +120,7 @@ struct PinnedMessagesChannelView: View {
                 PinnedMessageListView(channel: pins.channel)
             }
             .environment(pins)
-            .task { pins.start() }
+            .onAppear { pins.start() }
             .errorAlert($pins.error)
     }
 }

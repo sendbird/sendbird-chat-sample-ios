@@ -231,7 +231,7 @@ struct BannedAlertModifier: ViewModifier {
             } message: { channel in
                 Text("An operator banned you from \(channel.name).")
             }
-            .task { notice.start() }
+            .onAppear { notice.start() }
     }
 }
 

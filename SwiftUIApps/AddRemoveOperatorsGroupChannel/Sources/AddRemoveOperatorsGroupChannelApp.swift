@@ -148,7 +148,7 @@ struct ManageOperatorsView: View {
                 .disabled(model.isUpdating)
             }
         }
-        .task { model.start() }
+        .onAppear { model.start() }
         .errorAlert($model.error)
     }
 }

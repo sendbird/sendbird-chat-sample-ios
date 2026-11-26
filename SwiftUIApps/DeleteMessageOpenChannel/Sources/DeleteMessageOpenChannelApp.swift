@@ -63,7 +63,7 @@ struct DeleteMessageChannelView: View {
                     Task { await delete(item.message) }
                 }
             }
-            .task { deletions.start() }
+            .onAppear { deletions.start() }
             .task(id: deletions.deletionCount) {
                 guard deletions.deletionCount > 0 else { return }
                 isNoticeVisible = true
