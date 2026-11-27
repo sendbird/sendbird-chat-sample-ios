@@ -9,7 +9,7 @@ import Foundation
 public enum SampleEnvironment {
 
     /// Replace it with your own Application ID from the Sendbird Dashboard.
-    public static let sampleApplicationId = "DE295D7F-DCE0-4D86-8F22-D551FD00ADCC"
+    public static let sampleApplicationId = "9636C4B7-4F4E-4024-A076-B531C21EF4AF"
 
     /// Call it once, before any other SDK call, typically in `App.init()`.
     @MainActor

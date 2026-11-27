@@ -17,7 +17,7 @@ public class EnvironmentUseCase {
         var rawValue: String {
             switch self {
             case .sample:
-                return "DE295D7F-DCE0-4D86-8F22-D551FD00ADCC"
+                return "9636C4B7-4F4E-4024-A076-B531C21EF4AF"
             case .custom(let value):
                 return value
             }
