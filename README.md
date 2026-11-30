@@ -88,20 +88,126 @@ tuist generate
 2. Select the scheme of the feature. The SwiftUI sample of a feature is `<Feature>SwiftUI`, the UIKit sample is `<Feature>`.
 3. Run it on a simulator or a device, and connect with any user ID.
 
-The samples use a public sample application. To use your own application:
+The samples use a public sample application. To use your own application, pass your application ID in the app file of the sample:
 
-- SwiftUI samples: pass your application ID in the app file, `SampleEnvironment.initializeSendbirdChat(applicationId: "<YOUR_APP_ID>")`.
-- UIKit samples: change the application ID in [`EnvironmentUseCase.swift`](Modules/CommonModule/Sources/UseCase/EnvironmentUseCase.swift).
+```swift
+@main
+struct BasicGroupChannelApp: App {
+    init() {
+        SampleEnvironment.initializeSendbirdChat(applicationId: "<YOUR_APP_ID>")
+    }
+    ...
+}
+```
 
-### 5. Receive push notifications (optional)
+The UIKit samples read the application ID from [`EnvironmentUseCase.swift`](Modules/CommonModule/Sources/UseCase/EnvironmentUseCase.swift).
 
-`PushNotificationsGroupChannel`, `PushNotificationsTranslationGroupChannel` and `UserDoNotDisturbSnooze` receive push notifications through APNs. They need your own Apple team and Sendbird application, because APNs only delivers to apps signed by the team that owns the key.
+## Code snippets
 
-1. In [`Project+Templates.swift`](Tuist/ProjectDescriptionHelpers/Project+Templates.swift), change the team ID `RM4A5PXTUX` to yours and the bundle ID prefix `com.sendbird.chat` to one your team owns, then run `tuist generate` again.
-2. Create an APNs authentication key (.p8) in your Apple Developer account.
-3. In your Sendbird dashboard, go to Settings > Chat > Push notifications and add an APNs credential for each bundle ID with the .p8, its key ID and your team ID. Use Development for debug builds and simulators.
-4. Use your application ID, as described in [Run a sample](#4-run-a-sample).
-5. Run the sample, allow notifications and send a message to the user from another device while the app is in the background. By default, Sendbird sends push notifications only to users who aren't connected.
+The snippets come from the SwiftUI samples. The samples turn on local caching, and load channels and messages with `GroupChannelCollection` and `MessageCollection`.
+Where the SDK has only a completion handler, the samples call an async wrapper from [`SendbirdChat+Async.swift`](Modules/SwiftUICommonModule/Sources/Core/SendbirdChat+Async.swift).
+
+### Initialize and connect
+
+From [`SampleEnvironment.swift`](Modules/SwiftUICommonModule/Sources/Core/SampleEnvironment.swift) and [`ChatSession.swift`](Modules/SwiftUICommonModule/Sources/Core/ChatSession.swift):
+
+```swift
+let params = InitParams(
+    applicationId: applicationId,
+    isLocalCachingEnabled: true,
+    appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+)
+SendbirdChat.initialize(params: params)
+
+// The async wrapper of `connect(userId:authToken:completionHandler:)`.
+let user = try await SendbirdChat.connect(userId: userId)
+```
+
+### List group channels
+
+From [`GroupChannelListModel.swift`](Modules/SwiftUICommonModule/Sources/GroupChannel/GroupChannelListModel.swift):
+
+```swift
+let query = GroupChannel.createMyGroupChannelListQuery {
+    $0.order = .latestLastMessage
+    $0.limit = 20
+    $0.includeEmptyChannel = true
+}
+guard let collection = SendbirdChat.createGroupChannelCollection(query: query) else { return }
+collection.delegate = events
+
+// Loads the next page each time, while `collection.hasNext` is true.
+_ = try await collection.loadMore()
+channels = collection.channelList
+```
+
+### Load messages
+
+From [`GroupChannelModel.swift`](Modules/SwiftUICommonModule/Sources/GroupChannel/GroupChannelModel.swift):
+
+```swift
+let collection = SendbirdChat.createMessageCollection(channel: channel, startingPoint: .max, params: params)
+collection.delegate = events
+collection.startCollection(
+    initPolicy: .cacheAndReplaceByApi,
+    cacheResultHandler: { _, _ in syncMessages() },  // The cached messages show first.
+    apiResultHandler: { _, error in syncMessages() }  // Then the messages from the server.
+)
+
+// Loads the next older page each time, while `collection.hasPrevious` is true.
+_ = try await collection.loadPrevious()
+```
+
+### Receive events
+
+The collections report every change to their delegate, including new, updated and deleted messages. From [`GroupChannelModel.swift`](Modules/SwiftUICommonModule/Sources/GroupChannel/GroupChannelModel.swift):
+
+```swift
+/// The SDK calls delegates on the main queue by default.
+@MainActor
+final class MessageCollectionEvents: NSObject, @preconcurrency MessageCollectionDelegate {
+    func messageCollection(_ collection: MessageCollection, context: MessageContext, channel: GroupChannel, addedMessages: [BaseMessage]) {
+        onMessagesChange([])
+    }
+
+    func messageCollection(_ collection: MessageCollection, context: MessageContext, channel: GroupChannel, updatedMessages: [BaseMessage]) {
+        onMessagesChange(updatedMessages)
+    }
+
+    // deletedMessages, updatedChannel, deletedChannel and didDetectHugeGap
+}
+```
+
+The model is `@Observable`, so a view that reads `model.messages` redraws when it changes.
+
+### Send a message
+
+From [`GroupChannelModel.swift`](Modules/SwiftUICommonModule/Sources/GroupChannel/GroupChannelModel.swift):
+
+```swift
+channel.sendUserMessage(params: UserMessageCreateParams(message: text)) { message, error in
+    // The sent or failed message.
+}
+```
+
+The collection shows the pending message right away. The sent or failed message replaces it.
+
+### Add a feature to the shared screens
+
+A feature sample adds its views to the shared screens with view modifiers. From [`ReactToMessageGroupChannelApp.swift`](SwiftUIApps/ReactToMessageGroupChannel/Sources/ReactToMessageGroupChannelApp.swift):
+
+```swift
+GroupChannelSampleView(title: "React to Message") { channel in
+    // Messages carry their reactions only when the message list parameters include them.
+    GroupChannelView(channel: channel, makeParams: Reactions.messageListParams)
+}
+.messageAccessory { item in
+    ReactionBar(item: item)
+}
+.messageMenuItems { item in
+    ReactionPicker(item: item)
+}
+```
 
 ## 📚 Features
 
@@ -210,12 +316,10 @@ The shared code of the UIKit samples.
 
 ## 📲 How to add a feature sample
 
-1. Copy [SwiftUIApps/BasicGroupChannel](SwiftUIApps/BasicGroupChannel) or [SwiftUIApps/BasicOpenChannel](SwiftUIApps/BasicOpenChannel) to `SwiftUIApps/<Feature>`,
-   and [Apps/BasicGroupChannel](Apps/BasicGroupChannel) or [Apps/BasicOpenChannel](Apps/BasicOpenChannel) to `Apps/<Feature>`.
-2. Rename the app name in each `Project.swift`:
+1. Copy [SwiftUIApps/BasicGroupChannel](SwiftUIApps/BasicGroupChannel) or [SwiftUIApps/BasicOpenChannel](SwiftUIApps/BasicOpenChannel) to `SwiftUIApps/<Feature>`.
+2. Rename the app name in `SwiftUIApps/<Feature>/Project.swift`:
 ```swift
-let project = Project.swiftUIApp(name: "<Feature>") // SwiftUIApps/<Feature>/Project.swift
-let project = Project.app(name: "<Feature>")        // Apps/<Feature>/Project.swift
+let project = Project.swiftUIApp(name: "<Feature>")
 ```
 3. Generate the workspace again. Tuist collects the source files at generation time, so run it after adding or removing any file.
 ```bash
