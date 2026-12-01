@@ -150,8 +150,12 @@ struct OpenTappedNotification: ViewModifier {
                 await ConnectionWaiter().waitUntilConnected()
                 if Task.isCancelled { return }
                 do {
-                    channel = ChannelSelection(channel: try await GroupChannel.getChannel(url: channelURL))
+                    let tapped = try await GroupChannel.getChannel(url: channelURL)
+                    // A newer tap replaced this one during the request.
+                    if Task.isCancelled { return }
+                    channel = ChannelSelection(channel: tapped)
                 } catch {
+                    if Task.isCancelled { return }
                     self.error = error
                 }
                 push.tappedChannelURL = nil
