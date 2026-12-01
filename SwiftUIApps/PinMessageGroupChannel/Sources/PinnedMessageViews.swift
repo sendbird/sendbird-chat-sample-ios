@@ -33,15 +33,30 @@ final class PinnedMessagesModel {
         events.channelURL = channel.channelURL
         events.onUpdate = { [weak self] in self?.update() }
         events.onMessageUpdate = { [weak self] message in self?.updateLastPinned(message) }
+        // No pin event reports the pins changed while disconnected. The message collection refreshes the channel
+        // on reconnection, but reports it only to its own delegate, so the model refreshes the channel too.
+        events.onReconnect = { [weak self] in
+            Task {
+                guard let self else { return }
+                do {
+                    try await self.channel.refresh()
+                    self.update()
+                } catch {
+                    self.error = error
+                }
+            }
+        }
         update()
     }
 
     isolated deinit {
         SendbirdChat.removeChannelDelegate(forIdentifier: identifier)
+        SendbirdChat.removeConnectionDelegate(forIdentifier: identifier)
     }
 
     func start() {
         SendbirdChat.addChannelDelegate(events, identifier: identifier)
+        SendbirdChat.addConnectionDelegate(events, identifier: identifier)
         update()
     }
 
@@ -81,10 +96,11 @@ final class PinnedMessagesModel {
 
 /// The SDK calls delegates on the main queue by default.
 @MainActor
-final class PinnedMessageEvents: NSObject, @preconcurrency GroupChannelDelegate {
+final class PinnedMessageEvents: NSObject, @preconcurrency GroupChannelDelegate, @preconcurrency ConnectionDelegate {
     var channelURL = ""
     var onUpdate: () -> Void = { }
     var onMessageUpdate: (BaseMessage) -> Void = { _ in }
+    var onReconnect: () -> Void = { }
 
     func channelDidUpdatePinnedMessages(_ channel: GroupChannel) {
         guard channel.channelURL == channelURL else { return }
@@ -94,6 +110,10 @@ final class PinnedMessageEvents: NSObject, @preconcurrency GroupChannelDelegate 
     func channel(_ channel: BaseChannel, didUpdate message: BaseMessage) {
         guard channel.channelURL == channelURL else { return }
         onMessageUpdate(message)
+    }
+
+    func didSucceedReconnection() {
+        onReconnect()
     }
 }
 
@@ -222,9 +242,7 @@ struct PinnedMessageListView: View {
                     .accessibilityIdentifier("pinnedList.\(message.message)")
                 }
                 if list.hasNext, list.items.isEmpty == false {
-                    ProgressView()
-                        .frame(maxWidth: .infinity)
-                        .task(id: list.items.count) { await list.loadNextPage() }
+                    NextPageRow(id: list.items.count, hasFailed: list.hasFailedNextPage, load: list.loadNextPage)
                 }
             }
             .overlay {
@@ -263,6 +281,14 @@ extension PageSource where Item == PinnedMessage {
 }
 
 // MARK: - Async wrappers
+// Async wrappers of the SDK's completion handler methods, written for this sample. The SDK doesn't have these methods.
+
+@MainActor
+extension GroupChannel {
+    func refresh() async throws {
+        try await withSendbirdCompletion { completion in refresh(completionHandler: completion) }
+    }
+}
 
 @MainActor
 extension BaseChannel {
