@@ -76,9 +76,7 @@ struct CategorizedChannelListView: View {
             }
             // The first page comes from `.task(id: filter)`.
             if channels.hasNext, channels.items.isEmpty == false {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .task(id: channels.items.count) { await channels.loadNextPage() }
+                NextPageRow(id: channels.items.count, hasFailed: channels.hasFailedNextPage, load: channels.loadNextPage)
             }
         }
         .listStyle(.plain)

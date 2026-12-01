@@ -22,6 +22,8 @@ public final class GroupChannelModel {
     public private(set) var hasPrevious = false
     public private(set) var hasNext = false
     public private(set) var isLoading = false
+    /// `true` after the last `loadPrevious()` failed, until the next attempt.
+    public private(set) var hasFailedToLoadPrevious = false
 
     /// `true` once the channel is deleted or the current user is no longer a member.
     public private(set) var isChannelDeleted = false
@@ -111,6 +113,7 @@ public final class GroupChannelModel {
 
     public func loadPrevious() async {
         guard let collection, collection.hasPrevious, isLoading == false else { return }
+        hasFailedToLoadPrevious = false
         isLoading = true
         defer { if collection === self.collection { isLoading = false } }
         do {
@@ -120,6 +123,7 @@ public final class GroupChannelModel {
         } catch {
             // A disposed or replaced collection fails with `collectionDisposed`, which isn't worth showing.
             guard collection === self.collection else { return }
+            hasFailedToLoadPrevious = true
             self.error = error
         }
     }
@@ -204,6 +208,7 @@ public final class GroupChannelModel {
 
     public func delete(_ message: BaseMessage) async {
         if message.sendingStatus == .failed {
+            fileDataForResending[message.requestId] = nil
             // The collection removes failed messages asynchronously and sends no event, so redraw when it is done.
             collection?.removeFailed(messages: [message]) { [weak self] _, _ in
                 self?.syncMessages()

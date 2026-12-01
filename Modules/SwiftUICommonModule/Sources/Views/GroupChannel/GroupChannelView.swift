@@ -22,7 +22,7 @@ public struct GroupChannelView: View {
     }
 
     public var body: some View {
-        MessageListView(items: model.items, hasPrevious: model.hasPrevious, loadPrevious: model.loadPrevious) { item in
+        MessageListView(items: model.items, hasPrevious: model.hasPrevious, hasFailedToLoadPrevious: model.hasFailedToLoadPrevious, loadPrevious: model.loadPrevious) { item in
             MessageRow(item: item)
                 .contextMenu {
                     if replacesDefaultMenuItems == false {
@@ -242,9 +242,7 @@ public struct MemberListView<Accessory: View>: View {
                 .accessibilityIdentifier("member.\(member.userId)")
             }
             if members.hasNext, members.items.isEmpty == false {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .task(id: members.items.count) { await members.loadNextPage() }
+                NextPageRow(id: members.items.count, hasFailed: members.hasFailedNextPage, load: members.loadNextPage)
             }
         }
         .navigationTitle(title)

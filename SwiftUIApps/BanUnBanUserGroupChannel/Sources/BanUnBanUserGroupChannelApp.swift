@@ -150,9 +150,7 @@ struct BannedUserListView<Accessory: View>: View {
                 .accessibilityIdentifier("banned.\(user.userId)")
             }
             if users.hasNext, users.items.isEmpty == false {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .task(id: users.items.count) { await users.loadNextPage() }
+                NextPageRow(id: users.items.count, hasFailed: users.hasFailedNextPage, load: users.loadNextPage)
             }
         }
         .overlay {
@@ -247,6 +245,7 @@ final class BanEvents: NSObject, @preconcurrency GroupChannelDelegate {
 }
 
 // MARK: - Async wrappers
+// Async wrappers of the SDK's completion handler methods, written for this sample. The SDK doesn't have these methods.
 
 @MainActor
 extension BaseChannel {

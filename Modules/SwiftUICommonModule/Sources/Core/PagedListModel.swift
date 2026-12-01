@@ -16,6 +16,8 @@ public final class PagedListModel<Item> {
     /// `true` once the first page has loaded or failed to load.
     public private(set) var hasLoaded = false
     public private(set) var hasNext = false
+    /// `true` after the last `loadNextPage()` failed, until the next attempt.
+    public private(set) var hasFailedNextPage = false
     public var error: (any Error)?
 
     @ObservationIgnored private var makeSource: @MainActor () -> PageSource<Item>
@@ -39,6 +41,7 @@ public final class PagedListModel<Item> {
         let generation = generation
         let source = makeSource()
         self.source = source
+        hasFailedNextPage = false
         isLoading = true
         defer {
             if generation == self.generation {
@@ -61,6 +64,7 @@ public final class PagedListModel<Item> {
     public func loadNextPage() async {
         guard let source, source.hasNext(), isLoading == false else { return }
         let generation = generation
+        hasFailedNextPage = false
         isLoading = true
         defer {
             if generation == self.generation {
@@ -74,6 +78,7 @@ public final class PagedListModel<Item> {
             items += page
         } catch {
             guard generation == self.generation else { return }
+            hasFailedNextPage = true
             self.error = error
         }
     }

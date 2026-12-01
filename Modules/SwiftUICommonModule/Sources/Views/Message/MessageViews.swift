@@ -13,6 +13,7 @@ import UniformTypeIdentifiers
 public struct MessageListView<Row: View>: View {
     let items: [MessageItem]
     let hasPrevious: Bool
+    let hasFailedToLoadPrevious: Bool
     let loadPrevious: () async -> Void
     let row: (MessageItem) -> Row
     @State private var position = ScrollPosition(edge: .bottom)
@@ -23,11 +24,13 @@ public struct MessageListView<Row: View>: View {
     public init(
         items: [MessageItem],
         hasPrevious: Bool,
+        hasFailedToLoadPrevious: Bool = false,
         loadPrevious: @escaping () async -> Void,
         @ViewBuilder row: @escaping (MessageItem) -> Row
     ) {
         self.items = items
         self.hasPrevious = hasPrevious
+        self.hasFailedToLoadPrevious = hasFailedToLoadPrevious
         self.loadPrevious = loadPrevious
         self.row = row
     }
@@ -36,10 +39,8 @@ public struct MessageListView<Row: View>: View {
         ScrollView {
             LazyVStack(spacing: 8) {
                 if hasPrevious {
-                    ProgressView()
-                        .frame(maxWidth: .infinity)
-                        // Loads again while the spinner stays on screen after a page.
-                        .task(id: items.first?.id) { await loadPrevious() }
+                    // Loads again while the row stays on screen after a page.
+                    NextPageRow(id: items.first?.id, hasFailed: hasFailedToLoadPrevious, load: loadPrevious)
                 }
                 ForEach(items) { item in
                     row(item)

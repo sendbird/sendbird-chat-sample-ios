@@ -35,9 +35,7 @@ public struct GroupChannelListView: View {
                 .accessibilityIdentifier("channel.\(channel.title)")
             }
             if model.hasNext, model.channels.isEmpty == false {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .task(id: model.channels.count) { await model.loadNextPage() }
+                NextPageRow(id: model.channels.count, hasFailed: model.hasFailedNextPage, load: model.loadNextPage)
             }
         }
         .listStyle(.plain)
@@ -211,9 +209,7 @@ struct UserPickerView<Header: View>: View {
                 }
                 // The first page comes from `.task(id: searchText)`.
                 if users.hasNext, users.items.isEmpty == false {
-                    ProgressView()
-                        .frame(maxWidth: .infinity)
-                        .task(id: users.items.count) { await users.loadNextPage() }
+                    NextPageRow(id: users.items.count, hasFailed: users.hasFailedNextPage, load: users.loadNextPage)
                 }
             }
         }

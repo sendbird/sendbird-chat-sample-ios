@@ -26,6 +26,35 @@ public extension View {
     }
 }
 
+// MARK: - Next page
+
+/// Loads the next page while it shows. A page that fails to load doesn't change `id`, so the row shows a Retry button
+/// instead of loading again by itself.
+public struct NextPageRow<ID: Hashable>: View {
+    let id: ID
+    let hasFailed: Bool
+    let load: () async -> Void
+
+    public init(id: ID, hasFailed: Bool, load: @escaping () async -> Void) {
+        self.id = id
+        self.hasFailed = hasFailed
+        self.load = load
+    }
+
+    public var body: some View {
+        Group {
+            if hasFailed {
+                Button("Retry") { Task { await load() } }
+                    .accessibilityIdentifier("nextPage.retry")
+            } else {
+                ProgressView()
+                    .task(id: id) { await load() }
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
 // MARK: - Avatar
 
 public struct AvatarView: View {

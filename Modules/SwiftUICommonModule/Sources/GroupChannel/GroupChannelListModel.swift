@@ -16,6 +16,8 @@ public final class GroupChannelListModel {
     public private(set) var isLoading = false
     /// `true` once the first page has loaded or failed to load.
     public private(set) var hasLoaded = false
+    /// `true` after the last `loadNextPage()` failed, until the next attempt.
+    public private(set) var hasFailedNextPage = false
     public var error: (any Error)?
     private var versions = Versions()
 
@@ -71,6 +73,7 @@ public final class GroupChannelListModel {
     public func loadNextPage() async {
         guard let collection, isLoading == false else { return }
         if collection.hasNext == false, channels.isEmpty == false { return }
+        hasFailedNextPage = false
         isLoading = true
         // A `reload()` during the request replaced the collection. The new collection reports its own results.
         defer { if collection === self.collection { isLoading = false } }
@@ -80,6 +83,7 @@ public final class GroupChannelListModel {
             syncChannels()
         } catch {
             guard collection === self.collection else { return }
+            hasFailedNextPage = true
             self.error = error
         }
     }

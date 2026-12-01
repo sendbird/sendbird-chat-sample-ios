@@ -113,9 +113,7 @@ struct HiddenChannelListView: View {
                     }
             }
             if model.hasNext, model.channels.isEmpty == false {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .task(id: model.channels.count) { await model.loadNextPage() }
+                NextPageRow(id: model.channels.count, hasFailed: model.hasFailedNextPage, load: model.loadNextPage)
             }
         }
         .listStyle(.plain)
@@ -145,6 +143,7 @@ struct HiddenStateLabel: View {
 }
 
 // MARK: - Async wrappers
+// Async wrappers of the SDK's completion handler methods, written for this sample. The SDK doesn't have these methods.
 
 @MainActor
 extension GroupChannel {

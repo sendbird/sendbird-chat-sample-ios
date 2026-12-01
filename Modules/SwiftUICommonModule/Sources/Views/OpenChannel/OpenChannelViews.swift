@@ -36,9 +36,7 @@ struct OpenChannelListView: View {
             }
             // The first page comes from `.task(id: searchText)`.
             if channels.hasNext, channels.items.isEmpty == false {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .task(id: channels.items.count) { await channels.loadNextPage() }
+                NextPageRow(id: channels.items.count, hasFailed: channels.hasFailedNextPage, load: channels.loadNextPage)
             }
         }
         .listStyle(.plain)
@@ -134,7 +132,7 @@ public struct OpenChannelView: View {
     }
 
     public var body: some View {
-        MessageListView(items: model.items, hasPrevious: model.hasPrevious, loadPrevious: model.loadPrevious) { item in
+        MessageListView(items: model.items, hasPrevious: model.hasPrevious, hasFailedToLoadPrevious: model.hasFailedToLoadPrevious, loadPrevious: model.loadPrevious) { item in
             MessageRow(item: item)
                 .contextMenu {
                     if replacesDefaultMenuItems == false {
@@ -280,9 +278,7 @@ public struct ParticipantListView<Accessory: View>: View {
                 .accessibilityIdentifier("participant.\(user.userId)")
             }
             if participants.hasNext, participants.items.isEmpty == false {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .task(id: participants.items.count) { await participants.loadNextPage() }
+                NextPageRow(id: participants.items.count, hasFailed: participants.hasFailedNextPage, load: participants.loadNextPage)
             }
         }
         .overlay {

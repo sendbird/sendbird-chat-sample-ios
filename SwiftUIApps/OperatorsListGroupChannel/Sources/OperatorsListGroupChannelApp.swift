@@ -67,9 +67,7 @@ struct OperatorListView: View {
                 .accessibilityIdentifier("operator.\(user.userId)")
             }
             if operators.hasNext, operators.items.isEmpty == false {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .task(id: operators.items.count) { await operators.loadNextPage() }
+                NextPageRow(id: operators.items.count, hasFailed: operators.hasFailedNextPage, load: operators.loadNextPage)
             }
         }
         .overlay {
@@ -129,6 +127,7 @@ final class OperatorEvents: NSObject, @preconcurrency GroupChannelDelegate {
 }
 
 // MARK: - Async wrappers
+// Async wrappers of the SDK's completion handler methods, written for this sample. The SDK doesn't have these methods.
 
 @MainActor
 extension OperatorListQuery {
