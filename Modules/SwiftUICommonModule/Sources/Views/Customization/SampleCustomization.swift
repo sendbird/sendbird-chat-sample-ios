@@ -3,7 +3,7 @@
 //  SwiftUICommonModule
 //
 //  Feature samples add their feature to the shared screens with these modifiers,
-//  for example `.messageAccessory { item in ReactionsView(item: item) }`.
+//  for example `.messageAccessory { item in ReactionBar(item: item) }`.
 //  The message and channel-row builders receive the object with its version, so the views they return redraw
 //  when it changes. Views in a channel screen that show what changes in the channel read `channel` of the model
 //  in the environment, `@Environment(GroupChannelModel.self)` or `@Environment(OpenChannelModel.self)`.

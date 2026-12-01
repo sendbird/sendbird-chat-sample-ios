@@ -8,7 +8,7 @@
 This repository provides one small app per feature of the [Sendbird Chat SDK for iOS](https://github.com/sendbird/sendbird-chat-sdk-ios) (v4).
 Every feature has two versions:
 
-- **SwiftUI sample** in [`SwiftUIApps`](SwiftUIApps): SwiftUI, iOS 26, Swift 6 with strict concurrency, `@Observable` models and async/await. Start here.
+- **SwiftUI sample** in [`SwiftUIApps`](SwiftUIApps): SwiftUI, iOS 18, Swift 6 with strict concurrency, `@Observable` models and async/await. Start here.
 - **UIKit sample** in [`Apps`](Apps): UIKit view controllers, iOS 16.
 
 Each sample focuses on one feature. Open the app file of a SwiftUI sample, for example
@@ -19,6 +19,8 @@ to see the SDK calls of that feature.
 When a new Sendbird application is created in the dashboard the default security settings are set permissive to simplify running samples and implementing your first code.
 
 Before launching make sure to review the security tab under ⚙️ Settings -> Security, and set Access token permission to Read Only or Disabled so that unauthenticated users can not login as someone else. And review the Access Control lists. Most apps will want to disable "Allow retrieving user list" as that could expose usage numbers and other information.
+
+The samples connect with a user ID only, which the Read & Write access token permission allows. It isn't secure, and the SDK creates the user if none exists. In production, set the permission to Deny login, and [authenticate users](https://sendbird.com/docs/chat/v4/ios/guides/authentication#2-connect-to-sendbird-server-with-a-user-id-and-an-access-token) with a session token that Sendbird generates.
 
 ## Requirements
 
@@ -86,21 +88,14 @@ tuist generate
 
 1. Open `Samples.xcworkspace`.
 2. Select the scheme of the feature. The SwiftUI sample of a feature is `<Feature>SwiftUI`, the UIKit sample is `<Feature>`.
-3. Run it on a simulator or a device, and connect with any user ID.
+3. Run it on a simulator, and connect with any user ID.
 
-The samples use a public sample application. To use your own application, pass your application ID in the app file of the sample:
+The samples use a public sample application. To use your own application, change the application ID in one place:
 
-```swift
-@main
-struct BasicGroupChannelApp: App {
-    init() {
-        SampleEnvironment.initializeSendbirdChat(applicationId: "<YOUR_APP_ID>")
-    }
-    ...
-}
-```
+- SwiftUI samples: `sampleApplicationId` in [`SampleEnvironment.swift`](Modules/SwiftUICommonModule/Sources/Core/SampleEnvironment.swift).
+- UIKit samples: `ApplicationId.sample` in [`EnvironmentUseCase.swift`](Modules/CommonModule/Sources/UseCase/EnvironmentUseCase.swift).
 
-The UIKit samples read the application ID from [`EnvironmentUseCase.swift`](Modules/CommonModule/Sources/UseCase/EnvironmentUseCase.swift).
+To run a sample on a device, change the team ID `RM4A5PXTUX` and the bundle ID prefix `com.sendbird.chat` in [`Project+Templates.swift`](Tuist/ProjectDescriptionHelpers/Project+Templates.swift) to yours, and run `tuist generate` again.
 
 ## Code snippets
 
@@ -303,7 +298,7 @@ The building blocks of the SwiftUI samples. A feature sample is usually one app 
   `@Observable` models of a channel list and a channel, built on the SDK's `GroupChannelCollection` and `MessageCollection`.
 - [`Views`](Modules/SwiftUICommonModule/Sources/Views): the login screen, channel lists, channel screens, the message list and input, members and settings.
 - [`SampleCustomization.swift`](Modules/SwiftUICommonModule/Sources/Views/Customization/SampleCustomization.swift):
-  view modifiers that add a feature to the shared screens, for example `.messageAccessory { message in ReactionsView(message: message) }`.
+  view modifiers that add a feature to the shared screens, for example `.messageAccessory { item in ReactionBar(item: item) }`.
 
 ### [CommonModule](Modules/CommonModule)
 
@@ -312,9 +307,9 @@ The shared code of the UIKit samples.
 - [UseCase](Modules/CommonModule/Sources/UseCase): SDK logic grouped by concept, such as loading the messages of a channel, independent of a screen.
 - [View](Modules/CommonModule/Sources/View): small views used by both group and open channel samples.
 
-# 🛠 For contributors
+## 🛠 For contributors
 
-## 📲 How to add a feature sample
+### 📲 How to add a feature sample
 
 1. Copy [SwiftUIApps/BasicGroupChannel](SwiftUIApps/BasicGroupChannel) or [SwiftUIApps/BasicOpenChannel](SwiftUIApps/BasicOpenChannel) to `SwiftUIApps/<Feature>`.
 2. Rename the app name in `SwiftUIApps/<Feature>/Project.swift`:
@@ -326,5 +321,3 @@ let project = Project.swiftUIApp(name: "<Feature>")
 tuist generate
 ```
 
-## Considerations in real world app
- - In this sample repo users are connecting to sendbird using a user ID (Sendbird Dashboard --> Security --> Read & Write). Read & Write is not secure and will create a new user automatically from the SDK if none exists. In production be sure to change the Sendbird Dashboard security settings to Deny login, and [authenticate users](https://sendbird.com/docs/chat/v4/ios/guides/authentication#2-connect-to-sendbird-server-with-a-user-id-and-an-access-token) with a Sendbird generated Session Token.
