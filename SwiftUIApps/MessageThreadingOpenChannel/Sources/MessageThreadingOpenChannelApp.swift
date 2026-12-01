@@ -106,7 +106,10 @@ final class ReplyCounts {
             $0.includeThreadInfo = true
         }
         do {
-            threadInfos[parentId] = try await BaseMessage.getMessage(params: params).threadInfo
+            let threadInfo = try await BaseMessage.getMessage(params: params).threadInfo
+            // Requests can finish out of order, so a response with an older last reply doesn't replace a newer one.
+            if let stored = threadInfos[parentId], stored.lastRepliedAt > threadInfo.lastRepliedAt { return }
+            threadInfos[parentId] = threadInfo
         } catch {
             self.error = error
         }
@@ -183,17 +186,44 @@ struct ThreadView: View {
             }
             .safeAreaInset(edge: .top, spacing: 0) {
                 VStack(alignment: .leading, spacing: 8) {
-                    MessageRow(item: MessageItem(message: thread.parent))
-                    Text(thread.replies.count == 1 ? "1 reply" : "\(thread.replies.count) replies")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("thread.replyCount")
+                    if thread.isParentDeleted {
+                        Text("This message was deleted.")
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("thread.parentDeleted")
+                    } else {
+                        MessageRow(item: MessageItem(message: thread.parent))
+                    }
+                    if thread.loadFailed {
+                        HStack {
+                            Text("Couldn't load the replies.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Button("Retry") { Task { await thread.load() } }
+                                .font(.caption.bold())
+                                .accessibilityIdentifier("thread.retry")
+                        }
+                    } else {
+                        Text(thread.replyCount == 1 ? "1 reply" : "\(thread.replyCount) replies")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("thread.replyCount")
+                    }
                 }
                 .padding()
                 .background(.bar)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                MessageInputBar(placeholder: "Reply", onSendText: thread.sendReply)
+                if thread.isParentDeleted {
+                    Text("You can't reply because the message was deleted.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(.bar)
+                        .accessibilityIdentifier("thread.replyDisabled")
+                } else {
+                    MessageInputBar(placeholder: "Reply", onSendText: thread.sendReply)
+                }
             }
             .navigationTitle("Thread")
             .navigationBarTitleDisplayMode(.inline)
@@ -212,9 +242,18 @@ struct ThreadView: View {
 @MainActor
 @Observable
 final class ThreadModel {
-    let parent: BaseMessage
+    private(set) var parent: BaseMessage
     private(set) var replies: [BaseMessage] = []
+    private(set) var isParentDeleted = false
+    private(set) var loadFailed = false
     var error: (any Error)?
+
+    /// The replies older than the loaded ones. The parent's `threadInfo.replyCount` is the total of the thread.
+    private var unloadedReplyCount: Int
+
+    var replyCount: Int {
+        unloadedReplyCount + replies.count
+    }
 
     /// Received replies replace their loaded copies, so each item's message object identifies its content.
     var items: [MessageItem] {
@@ -227,15 +266,27 @@ final class ThreadModel {
 
     init(parent: BaseMessage, channelModel: OpenChannelModel) {
         self.parent = parent
+        self.unloadedReplyCount = parent.threadInfo.replyCount
         self.channelModel = channelModel
         events.channelURL = channelModel.channel.channelURL
         events.parentMessageId = parent.messageId
         events.onReceive = { [weak self] reply in self?.append(reply) }
-        events.onUpdate = { [weak self] reply in
-            guard let self, let index = replies.firstIndex(where: { $0.messageId == reply.messageId }) else { return }
-            replies[index] = reply
+        events.onUpdate = { [weak self] message in
+            guard let self else { return }
+            if message.messageId == self.parent.messageId {
+                self.parent = message
+            } else if let index = replies.firstIndex(where: { $0.messageId == message.messageId }) {
+                replies[index] = message
+            }
         }
-        events.onDelete = { [weak self] messageId in self?.replies.removeAll { $0.messageId == messageId } }
+        events.onDelete = { [weak self] messageId in
+            guard let self else { return }
+            if messageId == self.parent.messageId {
+                isParentDeleted = true
+            } else {
+                replies.removeAll { $0.messageId == messageId }
+            }
+        }
         events.onReconnect = { [weak self] in Task { await self?.load() } }
     }
 
@@ -251,20 +302,25 @@ final class ThreadModel {
     }
 
     /// Loads the latest 100. For longer threads, load older replies with the oldest reply's `createdAt` as the timestamp.
-    private func load() async {
+    func load() async {
+        guard isParentDeleted == false else { return }
         let params = ThreadedMessageListParams()
         params.previousResultSize = 100
         params.nextResultSize = 0
         params.isInclusive = true
         do {
-            let loaded = try await parent.getThreadedMessages(timestamp: .max, params: params).replies
+            let (parent, loaded) = try await parent.getThreadedMessages(timestamp: .max, params: params)
+            self.parent = parent
+            unloadedReplyCount = max(parent.threadInfo.replyCount - loaded.count, 0)
             // Keeps the replies that arrived or were sent while loading.
             let newestLoaded = loaded.map(\.createdAt).max() ?? 0
             let newer = replies.filter { reply in
                 reply.createdAt > newestLoaded && loaded.contains { $0.messageId == reply.messageId } == false
             }
             replies = (loaded + newer).sorted { $0.createdAt < $1.createdAt }
+            loadFailed = false
         } catch {
+            loadFailed = true
             self.error = error
         }
     }
@@ -319,6 +375,7 @@ final class ThreadEvents: NSObject, @preconcurrency OpenChannelDelegate, @precon
 }
 
 // MARK: - Async wrappers
+// Async wrappers of the SDK's completion handler methods, written for this sample. The SDK doesn't have these methods.
 
 @MainActor
 extension BaseMessage {
