@@ -53,6 +53,7 @@ struct DoNotDisturbSection: View {
     @State private var start = DateComponents(hour: 22, minute: 0)
     @State private var end = DateComponents(hour: 23, minute: 59)
     @State private var isLoaded = false
+    @State private var loadFailed = false
     @State private var error: (any Error)?
 
     var body: some View {
@@ -68,6 +69,10 @@ struct DoNotDisturbSection: View {
                 Button("Update Schedule") { Task { await save() } }
                     .accessibilityIdentifier("dnd.update")
             }
+            if loadFailed {
+                Button("Retry Loading the Schedule") { Task { await load() } }
+                    .accessibilityIdentifier("dnd.retry")
+            }
         } header: {
             Text("Do Not Disturb")
         } footer: {
@@ -78,8 +83,8 @@ struct DoNotDisturbSection: View {
         .errorAlert($error)
     }
 
+    /// The toggle stays disabled until the schedule loads, so it never shows "Off" for a schedule that exists.
     private func load() async {
-        defer { isLoaded = true }
         do {
             let weekly = try await SendbirdChat.weeklyDoNotDisturb()
             let schedules = weekly.schedules
@@ -89,7 +94,10 @@ struct DoNotDisturbSection: View {
                 start = DateComponents(hour: savedWindow.startHour, minute: savedWindow.startMinute)
                 end = DateComponents(hour: savedWindow.endHour, minute: savedWindow.endMinute)
             }
+            isLoaded = true
+            loadFailed = false
         } catch {
+            loadFailed = true
             self.error = error
         }
     }
@@ -142,6 +150,7 @@ struct SnoozeSection: View {
     @State private var snoozedUntil: Date?
     @State private var duration: Duration = .seconds(3600)
     @State private var isLoaded = false
+    @State private var loadFailed = false
     @State private var error: (any Error)?
 
     var body: some View {
@@ -156,6 +165,10 @@ struct SnoozeSection: View {
             }))
             .disabled(isLoaded == false)
             .accessibilityIdentifier("snooze.toggle")
+            if loadFailed {
+                Button("Retry Loading the Snooze") { Task { await load() } }
+                    .accessibilityIdentifier("snooze.retry")
+            }
         } header: {
             Text("Snooze")
         } footer: {
@@ -173,13 +186,15 @@ struct SnoozeSection: View {
     }
 
     private func load() async {
-        defer { isLoaded = true }
         do {
             let period = try await SendbirdChat.snoozePeriod()
             // The server keeps `isEnabled` after the period ends, so the end time decides.
             let end = Date(timeIntervalSince1970: TimeInterval(period.endTimestamp) / 1000)
             snoozedUntil = period.isEnabled && end > .now ? end : nil
+            isLoaded = true
+            loadFailed = false
         } catch {
+            loadFailed = true
             self.error = error
         }
     }
