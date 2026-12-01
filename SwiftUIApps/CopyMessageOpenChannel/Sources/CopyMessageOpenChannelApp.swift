@@ -82,9 +82,7 @@ struct CopyMessageView: View {
                 }
                 // The first page comes from `.task(id: searchText)`.
                 if channels.hasNext, channels.items.isEmpty == false {
-                    ProgressView()
-                        .frame(maxWidth: .infinity)
-                        .task(id: channels.items.count) { await channels.loadNextPage() }
+                    NextPageRow(id: channels.items.count, hasFailed: channels.hasFailedNextPage, load: channels.loadNextPage)
                 }
             }
             .listStyle(.plain)
@@ -97,6 +95,7 @@ struct CopyMessageView: View {
                 let name = searchText
                 await channels.reload { .openChannels(named: name) }
             }
+            .errorAlert($channels.error)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
@@ -137,6 +136,7 @@ struct CopyMessageView: View {
 }
 
 // MARK: - Async wrappers
+// Async wrappers of the SDK's completion handler methods, written for this sample. The SDK doesn't have these methods.
 
 @MainActor
 extension BaseChannel {
