@@ -3,8 +3,8 @@
 //  MarkAsReadGroupChannelSwiftUI
 //
 //  Mark the messages of group channels as read: one channel with `GroupChannel.markAsRead`,
-//  or every channel with `SendbirdChat.markAsReadAll`, and see in real time when other members
-//  read the channel with `GroupChannelDelegate.channel(_:userDidMarkAsRead:)`.
+//  or every channel with `SendbirdChat.markAsReadAll`, and see which members read your last message
+//  with `GroupChannel.getReadMembers(message:includeAllMembers:)`.
 //
 //  The shared channel screen marks the channel as read when messages load, when a new one arrives,
 //  and when the app returns to the foreground.
@@ -84,8 +84,8 @@ struct MarkAllAsReadButton: View {
     var body: some View {
         Button("Read All") {
             Task {
-                // The SDK fails a call made within a second of the previous one with `markAsReadRateLimitExceeded`.
-                // It records the time of the call slightly after `start`, so the button waits a little longer.
+                // `markAsReadAll` fails with `markAsReadRateLimitExceeded` when called less than a second
+                // after the previous call, so the button stays disabled a little over a second.
                 isMarking = true
                 let start = ContinuousClock.now
                 do {
@@ -107,108 +107,46 @@ struct MarkAllAsReadButton: View {
 
 struct MarkAsReadChannelView: View {
     let channel: GroupChannel
-    @State private var readReceipts: ReadReceiptsModel
-
-    init(channel: GroupChannel) {
-        self.channel = channel
-        _readReceipts = State(initialValue: ReadReceiptsModel(channelURL: channel.channelURL))
-    }
 
     var body: some View {
         GroupChannelView(channel: channel)
             .groupChannelHeader {
                 ReadReceiptBanner()
             }
-            .environment(readReceipts)
-            .onAppear { readReceipts.start() }
     }
 }
 
 // MARK: - Read receipts
 
-/// Collects the other members who read the channel, from `channel(_:userDidMarkAsRead:)`.
-@MainActor
-@Observable
-final class ReadReceiptsModel {
-    private(set) var readerIds: [String] = []
-
-    /// The SDK keeps a weak reference to the delegate, so the model keeps it.
-    @ObservationIgnored private let events = ReadEvents()
-    @ObservationIgnored private let identifier = "ReadReceiptsModel.\(UUID().uuidString)"
-
-    init(channelURL: String) {
-        events.channelURL = channelURL
-        events.onRead = { [weak self] userIds in self?.add(userIds) }
-    }
-
-    isolated deinit {
-        SendbirdChat.removeChannelDelegate(forIdentifier: identifier)
-    }
-
-    func start() {
-        SendbirdChat.addChannelDelegate(events, identifier: identifier)
-    }
-
-    func reset() {
-        readerIds = []
-    }
-
-    private func add(_ userIds: [String]) {
-        // The event also arrives when the current user reads the channel. Keep only the other members.
-        let currentUserId = SendbirdChat.getCurrentUser()?.userId
-        for userId in userIds where userId != currentUserId && readerIds.contains(userId) == false {
-            readerIds.append(userId)
-        }
-    }
-}
-
-/// The SDK calls delegates on the main queue by default.
-@MainActor
-final class ReadEvents: NSObject, @preconcurrency GroupChannelDelegate {
-    var channelURL = ""
-    var onRead: ([String]) -> Void = { _ in }
-
-    func channel(_ channel: GroupChannel, userDidMarkAsRead userIds: [String]) {
-        guard channel.channelURL == channelURL else { return }
-        onRead(userIds)
-    }
-}
-
-/// Lists the members who read the channel since the current user's last message.
+/// Lists the other members who read the current user's last sent message. The channel object keeps every member's
+/// read status, including reads before the screen opened. The message collection reports read and unread events
+/// as channel updates, which redraw the views that read `model.channel`. Supergroup channels don't keep read receipts.
 struct ReadReceiptBanner: View {
     @Environment(GroupChannelModel.self) private var model
-    @Environment(ReadReceiptsModel.self) private var readReceipts
 
     var body: some View {
-        VStack(spacing: 0) {
-            if readReceipts.readerIds.isEmpty == false {
-                Label("Read by \(readerNames)", systemImage: "checkmark.circle.fill")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
-                    .background(.bar)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("readReceipt")
-            }
+        let readers = readMembers
+        if readers.isEmpty == false {
+            Label("Read by \(readers.map(\.displayName).joined(separator: ", "))", systemImage: "checkmark.circle.fill")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
+                .background(.bar)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("readReceipt")
         }
-        .onChange(of: lastSentMessageId) { readReceipts.reset() }
     }
 
-    private var lastSentMessageId: Int64? {
-        model.messages.last { $0.isMine && $0.sendingStatus == .succeeded }?.messageId
-    }
-
-    private var readerNames: String {
-        let members = model.channel.members
-        return readReceipts.readerIds.map { userId in
-            members.first { $0.userId == userId }?.displayName ?? userId
-        }
-        .joined(separator: ", ")
+    private var readMembers: [Member] {
+        guard let lastSentMessage = model.messages.last(where: { $0.isMine && $0.sendingStatus == .succeeded }) else { return [] }
+        // `includeAllMembers: false` leaves out the current user and the sender.
+        return model.channel.getReadMembers(message: lastSentMessage, includeAllMembers: false)
     }
 }
 
 // MARK: - Async wrappers
+// Async wrappers of the SDK's completion handler methods, written for this sample. The SDK doesn't have these methods.
 
 @MainActor
 extension SendbirdChat {
