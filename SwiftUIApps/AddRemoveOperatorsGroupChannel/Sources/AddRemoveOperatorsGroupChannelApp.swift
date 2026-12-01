@@ -73,8 +73,8 @@ struct MyRoleBanner: View {
 }
 
 /// `addOperators` and `removeOperators` only report success: the SDK updates `myRole` and the members' roles
-/// when the operator update event arrives. The model listens to `channelDidUpdateOperators` to reload the list
-/// after its own changes and after changes made by other operators.
+/// when the operator update event arrives. The model reloads the list after its own changes, without waiting for
+/// the event, and listens to `channelDidUpdateOperators` for changes made by other operators.
 @MainActor
 @Observable
 final class OperatorsModel {
@@ -110,6 +110,7 @@ final class OperatorsModel {
             } else {
                 try await channel.addOperators(userIds: [member.userId])
             }
+            reloadID += 1
         } catch {
             self.error = error
         }
@@ -154,6 +155,7 @@ struct ManageOperatorsView: View {
 }
 
 // MARK: - Async wrappers
+// Async wrappers of the SDK's completion handler methods, written for this sample. The SDK doesn't have these methods.
 
 @MainActor
 extension GroupChannel {
