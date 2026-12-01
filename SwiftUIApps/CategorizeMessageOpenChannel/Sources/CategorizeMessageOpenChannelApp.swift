@@ -100,6 +100,7 @@ struct PinnedMessagesView: View {
     let channel: OpenChannel
     @State private var messages: [BaseMessage] = []
     @State private var isLoading = true
+    @State private var loadFailed = false
     @State private var error: (any Error)?
 
     var body: some View {
@@ -112,6 +113,13 @@ struct PinnedMessagesView: View {
         .overlay {
             if isLoading {
                 ProgressView()
+            } else if loadFailed {
+                ContentUnavailableView {
+                    Label("Couldn't Load Pinned Messages", systemImage: "exclamationmark.triangle")
+                } actions: {
+                    Button("Retry") { Task { await load() } }
+                        .accessibilityIdentifier("pinnedMessages.retry")
+                }
             } else if messages.isEmpty {
                 ContentUnavailableView("No Pinned Messages", systemImage: "pin.slash")
             }
@@ -123,13 +131,16 @@ struct PinnedMessagesView: View {
     }
 
     private func load() async {
+        isLoading = true
         let params = MessageListParams()
         params.previousResultSize = 100
         params.nextResultSize = 0
         params.customTypes = [pinnedCustomType]
         do {
             messages = try await channel.getMessages(byTimestamp: .max, params: params)
+            loadFailed = false
         } catch {
+            loadFailed = true
             self.error = error
         }
         isLoading = false
