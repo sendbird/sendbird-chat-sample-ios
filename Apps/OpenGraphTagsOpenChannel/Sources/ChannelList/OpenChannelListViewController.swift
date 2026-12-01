@@ -186,9 +186,9 @@ extension OpenChannelListViewController: UISearchResultsUpdating {
 
     func updateSearchResults(for searchController: UISearchController) {
         let text = searchController.searchBar.text ?? ""
+        pendingSearch?.cancel()
         guard text != useCase.channelNameFilter else { return }
 
-        pendingSearch?.cancel()
         let search = DispatchWorkItem { [weak self] in
             self?.useCase.channelNameFilter = text
             self?.useCase.reloadChannels()

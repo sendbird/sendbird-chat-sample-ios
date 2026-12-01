@@ -181,9 +181,9 @@ extension UserSelectionViewController: UISearchResultsUpdating {
 
     public func updateSearchResults(for searchController: UISearchController) {
         let text = searchController.searchBar.text ?? ""
+        pendingSearch?.cancel()
         guard text != useCase.nicknamePrefix else { return }
 
-        pendingSearch?.cancel()
         let search = DispatchWorkItem { [weak self] in
             self?.useCase.nicknamePrefix = text
             self?.useCase.reloadUsers()
