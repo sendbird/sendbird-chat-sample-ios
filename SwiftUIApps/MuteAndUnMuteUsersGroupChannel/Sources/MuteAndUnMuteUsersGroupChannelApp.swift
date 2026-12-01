@@ -81,6 +81,8 @@ struct MuteMembersView: View {
     let channel: GroupChannel
     /// Changing it reloads the members, with their muted states, from the server.
     @State private var reloadID = 0
+    /// A tap before the response would send the same request again, from the member's state before the first tap.
+    @State private var pendingUserIds: Set<String> = []
     @State private var error: (any Error)?
 
     var body: some View {
@@ -94,6 +96,7 @@ struct MuteMembersView: View {
                         Task { await toggleMute(member) }
                     }
                     .buttonStyle(.bordered)
+                    .disabled(pendingUserIds.contains(member.userId))
                 }
             }
         }
@@ -101,6 +104,8 @@ struct MuteMembersView: View {
     }
 
     private func toggleMute(_ member: Member) async {
+        pendingUserIds.insert(member.userId)
+        defer { pendingUserIds.remove(member.userId) }
         do {
             if member.isMuted {
                 try await channel.unmuteUser(userId: member.userId)
@@ -115,6 +120,7 @@ struct MuteMembersView: View {
 }
 
 // MARK: - Async wrappers
+// Async wrappers of the SDK's completion handler methods, written for this sample. The SDK doesn't have these methods.
 
 @MainActor
 extension BaseChannel {

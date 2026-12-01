@@ -22,6 +22,8 @@ enum Reactions {
 struct ReactionBar: View {
     let item: MessageItem
     @Environment(GroupChannelModel.self) private var model
+    /// A tap before the response would add or delete the reaction again, from the state before the first tap.
+    @State private var pendingKeys: Set<String> = []
 
     var body: some View {
         let message = item.message
@@ -29,7 +31,11 @@ struct ReactionBar: View {
             HStack(spacing: 4) {
                 ForEach(message.reactions, id: \.key) { reaction in
                     Button {
-                        Task { await model.toggleReaction(reaction.key, on: message) }
+                        Task {
+                            pendingKeys.insert(reaction.key)
+                            await model.toggleReaction(reaction.key, on: message)
+                            pendingKeys.remove(reaction.key)
+                        }
                     } label: {
                         Text("\(reaction.key) \(reaction.count)")
                             .font(.footnote)
@@ -41,6 +47,7 @@ struct ReactionBar: View {
                             )
                     }
                     .buttonStyle(.plain)
+                    .disabled(pendingKeys.contains(reaction.key))
                     .accessibilityIdentifier("reaction.\(reaction.key)")
                 }
             }
@@ -100,6 +107,7 @@ extension GroupChannelModel {
 }
 
 // MARK: - Async wrappers
+// Async wrappers of the SDK's completion handler methods, written for this sample. The SDK doesn't have these methods.
 
 @MainActor
 extension BaseChannel {
