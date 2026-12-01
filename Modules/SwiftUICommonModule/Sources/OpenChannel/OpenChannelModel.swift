@@ -23,6 +23,8 @@ public final class OpenChannelModel {
     public private(set) var messages: [BaseMessage] = []
     public private(set) var hasPrevious = false
     public private(set) var isLoading = false
+    /// `true` after the last `loadPrevious()` failed, until the next attempt.
+    public private(set) var hasFailedToLoadPrevious = false
 
     public private(set) var isChannelDeleted = false
     public var error: (any Error)?
@@ -41,7 +43,14 @@ public final class OpenChannelModel {
     @ObservationIgnored private let makeParams: () -> MessageListParams
     @ObservationIgnored private var fileDataForResending: [String: Data] = [:]
     @ObservationIgnored private var loadGeneration = 0
-    @ObservationIgnored private var isStarted = false
+    @ObservationIgnored private var isObserving = false
+    @ObservationIgnored private var hasEntered = false
+    @ObservationIgnored private var entering: Task<Void, any Error>?
+    @ObservationIgnored private var hasLoadedLatest = false
+
+    /// The SDK keeps one entered state per channel URL, so `exit()` from a model that is going away would also
+    /// take a newer screen of the same channel out of it. The last model of a channel exits it.
+    private static var enteredModelCounts: [String: Int] = [:]
 
     nonisolated private static let pageSize = 30
 
@@ -58,7 +67,8 @@ public final class OpenChannelModel {
             self?.channelVersion += 1
         }
         events.onChannelDelete = { [weak self] in self?.isChannelDeleted = true }
-        events.onReconnect = { [weak self] in Task { await self?.loadLatest() } }
+        // The SDK enters again only the channels whose `enter()` succeeded.
+        events.onReconnect = { [weak self] in Task { await self?.start() } }
     }
 
     nonisolated public static func defaultParams() -> MessageListParams {
@@ -76,44 +86,73 @@ public final class OpenChannelModel {
     // MARK: Loading
 
     isolated deinit {
-        guard isStarted else { return }
+        guard isObserving else { return }
         SendbirdChat.removeChannelDelegate(forIdentifier: identifier)
         SendbirdChat.removeConnectionDelegate(forIdentifier: identifier)
+        guard hasEntered else { return }
+        let url = storedChannel.channelURL
+        let count = (Self.enteredModelCounts[url] ?? 1) - 1
+        Self.enteredModelCounts[url] = count > 0 ? count : nil
         // A user can be in up to 10 open channels at a time.
-        storedChannel.exit(completionHandler: nil)
+        if count <= 0 { storedChannel.exit(completionHandler: nil) }
     }
 
     /// Enters the channel and loads the latest messages, unless it's already done.
     /// The model exits the channel when it goes away.
     public func startIfNeeded() async {
-        guard isStarted == false else { return }
+        guard hasEntered == false || hasLoadedLatest == false else { return }
         await start()
     }
 
+    /// Enters the channel if the user isn't in it yet, and loads the latest messages.
     public func start() async {
-        isStarted = true
-        SendbirdChat.addChannelDelegate(events, identifier: identifier)
-        SendbirdChat.addConnectionDelegate(events, identifier: identifier)
-        do {
-            try await channel.enter()
-        } catch {
+        if isObserving == false {
+            isObserving = true
+            SendbirdChat.addChannelDelegate(events, identifier: identifier)
+            SendbirdChat.addConnectionDelegate(events, identifier: identifier)
+        }
+        await enterIfNeeded()
+        await loadLatest()
+    }
+
+    /// A reconnection or the view reappearing can start the model again while it is entering, so those calls wait for
+    /// the same `enter()`. Entering twice would count the model twice, and the channel would never be exited.
+    private func enterIfNeeded() async {
+        guard hasEntered == false else { return }
+        let task: Task<Void, any Error>
+        if let entering {
+            task = entering
+        } else {
+            task = Task { try await storedChannel.enter() }
+            entering = task
+        }
+        let result = await task.result
+        // The first caller to resume handles the result.
+        guard entering == task else { return }
+        entering = nil
+        switch result {
+        case .success:
+            hasEntered = true
+            Self.enteredModelCounts[storedChannel.channelURL, default: 0] += 1
+        case .failure(let error):
             self.error = error
         }
-        await loadLatest()
     }
 
     func loadLatest() async {
         loadGeneration += 1
         let generation = loadGeneration
+        let shownBeforeLoad = Set(messages.map(\.messageId).filter { $0 != 0 })
         isLoading = true
         defer { if generation == loadGeneration { isLoading = false } }
         do {
             let latest = try await channel.getMessages(byTimestamp: .max, params: makeParams())
             guard generation == loadGeneration else { return }
             let isInLatest = { (message: BaseMessage) in latest.contains(where: { $0.isSameMessage(as: message) }) }
-            // Keep the messages received in real time during the reload, which `latest` may not include yet.
+            // Keep the messages that arrived or were sent during the reload, which `latest` may not include yet.
+            // A message shown before the reload and missing from `latest` was deleted.
             let newer = messages.filter { message in
-                message.messageId != 0 && message.createdAt > (latest.last?.createdAt ?? 0) && isInLatest(message) == false
+                message.messageId != 0 && shownBeforeLoad.contains(message.messageId) == false && isInLatest(message) == false
             }
             let unsent = messages.filter { message in
                 (message.sendingStatus == .pending || message.sendingStatus == .failed) && isInLatest(message) == false
@@ -122,6 +161,7 @@ public final class OpenChannelModel {
             // The reloaded messages may have changed while the device was offline.
             messageVersions.increase(latest.map(\.listID))
             hasPrevious = latest.count >= Self.pageSize
+            hasLoadedLatest = true
         } catch {
             self.error = error
         }
@@ -130,6 +170,7 @@ public final class OpenChannelModel {
     public func loadPrevious() async {
         guard hasPrevious, isLoading == false, let oldest = messages.first?.createdAt else { return }
         let generation = loadGeneration
+        hasFailedToLoadPrevious = false
         isLoading = true
         defer { if generation == loadGeneration { isLoading = false } }
         do {
@@ -138,6 +179,8 @@ public final class OpenChannelModel {
             messages.insert(contentsOf: previous, at: 0)
             hasPrevious = previous.count >= Self.pageSize
         } catch {
+            guard generation == loadGeneration else { return }
+            hasFailedToLoadPrevious = true
             self.error = error
         }
     }
@@ -200,7 +243,8 @@ public final class OpenChannelModel {
     public func update(_ message: UserMessage, text: String) async {
         do {
             let updated = try await channel.updateUserMessage(messageId: message.messageId, params: UserMessageUpdateParams(message: text))
-            upsert(updated)
+            // A reload during the request may have dropped an older message from the list.
+            replace(updated)
         } catch {
             self.error = error
         }
@@ -209,6 +253,7 @@ public final class OpenChannelModel {
     public func delete(_ message: BaseMessage) async {
         if message.sendingStatus == .failed || message.sendingStatus == .pending {
             messages.removeAll { $0.requestId == message.requestId }
+            fileDataForResending[message.requestId] = nil
             return
         }
         do {
