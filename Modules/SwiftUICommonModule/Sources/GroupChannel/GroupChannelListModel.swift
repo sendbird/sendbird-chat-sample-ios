@@ -42,11 +42,18 @@ public final class GroupChannelListModel {
         channelEvents.onJoin = { [weak self] channel in self?.addChannelFromEvent(channel) }
         channelEvents.onChange = { [weak self] channel in self?.updateChannelFromEvent(channel) }
         channelEvents.onRemove = { [weak self] channelURL in self?.removeChannelFromEvent(channelURL) }
+        // The channels added from events may have been deleted or left while the device was offline, and the
+        // collection ignores changes to channels it doesn't list. A new collection lists them from the server.
+        channelEvents.onReconnect = { [weak self] in
+            guard let self, channelsFromEvents.isEmpty == false else { return }
+            Task { await self.reload() }
+        }
     }
 
     isolated deinit {
         collection?.dispose()
         SendbirdChat.removeChannelDelegate(forIdentifier: channelEventsIdentifier)
+        SendbirdChat.removeConnectionDelegate(forIdentifier: channelEventsIdentifier)
     }
 
     nonisolated public static func defaultQuery() -> GroupChannelListQuery {
@@ -59,8 +66,9 @@ public final class GroupChannelListModel {
 
     public func reload() async {
         // Not in `init`: a view creates a new model every time SwiftUI recreates the view, and `@State` keeps
-        // only the first one. Adding the delegate again with the same identifier replaces it.
+        // only the first one. Adding the delegate again with the same identifier replaces them.
         SendbirdChat.addChannelDelegate(channelEvents, identifier: channelEventsIdentifier)
+        SendbirdChat.addConnectionDelegate(channelEvents, identifier: channelEventsIdentifier)
         collection?.dispose()
         collection = SendbirdChat.createGroupChannelCollection(query: makeQuery())
         collection?.delegate = events
@@ -147,10 +155,15 @@ final class GroupChannelCollectionEvents: NSObject, @preconcurrency GroupChannel
 /// The SDK still reports the channel in real time to channel delegates, so the list adds it from these events
 /// when it matches the query, and follows its changes until the collection lists it.
 @MainActor
-final class NewChannelEvents: NSObject, @preconcurrency GroupChannelDelegate {
+final class NewChannelEvents: NSObject, @preconcurrency GroupChannelDelegate, @preconcurrency ConnectionDelegate {
     var onJoin: (GroupChannel) -> Void = { _ in }
     var onChange: (GroupChannel) -> Void = { _ in }
     var onRemove: (String) -> Void = { _ in }
+    var onReconnect: () -> Void = { }
+
+    func didSucceedReconnection() {
+        onReconnect()
+    }
 
     func channel(_ channel: GroupChannel, didReceiveInvitation invitees: [User]?, inviter: User?) {
         guard invitees?.contains(where: isCurrentUser) == true else { return }
