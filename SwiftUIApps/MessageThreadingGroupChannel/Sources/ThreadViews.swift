@@ -89,6 +89,8 @@ final class ThreadModel {
     let channel: GroupChannel
     private(set) var parent: BaseMessage
     private(set) var replies: [BaseMessage] = []
+    private(set) var isParentDeleted = false
+    private(set) var loadFailed = false
     var error: (any Error)?
 
     /// The SDK updates messages in place, so each message has a version that increases when it changes.
@@ -117,7 +119,12 @@ final class ThreadModel {
             }
         }
         events.onDelete = { [weak self] messageId in
-            self?.replies.removeAll { $0.messageId == messageId }
+            guard let self else { return }
+            if messageId == self.parent.messageId {
+                self.isParentDeleted = true
+            } else {
+                self.replies.removeAll { $0.messageId == messageId }
+            }
         }
         events.onThreadInfoUpdate = { [weak self] event in
             guard let self else { return }
@@ -139,7 +146,8 @@ final class ThreadModel {
         await load()
     }
 
-    private func load() async {
+    func load() async {
+        guard isParentDeleted == false else { return }
         let params = ThreadedMessageListParams()
         params.previousResultSize = 100
         params.nextResultSize = 0
@@ -154,7 +162,9 @@ final class ThreadModel {
                     && loadedReplies.contains { $0.messageId == reply.messageId && reply.messageId > 0 } == false
             }
             replies = (loadedReplies + kept).sorted { $0.createdAt < $1.createdAt }
+            loadFailed = false
         } catch {
+            loadFailed = true
             self.error = error
         }
     }
@@ -204,7 +214,8 @@ final class ThreadEvents: NSObject, @preconcurrency GroupChannelDelegate, @preco
     }
 
     func channel(_ channel: BaseChannel, didUpdate message: BaseMessage) {
-        guard channel.channelURL == channelURL, message.parentMessageId == parentMessageId else { return }
+        guard channel.channelURL == channelURL,
+              message.parentMessageId == parentMessageId || message.messageId == parentMessageId else { return }
         onUpdate(message)
     }
 
@@ -234,12 +245,31 @@ struct ThreadView: View {
         MessageListView(items: model.items, hasPrevious: false, loadPrevious: { }) { item in
             if item.id == model.parent.listID {
                 VStack(alignment: .leading, spacing: 8) {
-                    MessageRow(item: item)
-                    Text(replyCountText)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    if model.isParentDeleted {
+                        Text("This message was deleted.")
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("thread.parentDeleted")
+                    } else {
+                        MessageRow(item: item)
+                    }
+                    if model.loadFailed {
+                        HStack {
+                            Text("Couldn't load the replies.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Button("Retry") { Task { await model.load() } }
+                                .font(.caption.bold())
+                                .buttonStyle(.borderless)
+                                .accessibilityIdentifier("thread.retry")
+                        }
                         .padding(.vertical, 4)
-                        .accessibilityIdentifier("thread.replyCount")
+                    } else {
+                        Text(replyCountText)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .padding(.vertical, 4)
+                            .accessibilityIdentifier("thread.replyCount")
+                    }
                     Divider()
                 }
             } else {
@@ -247,7 +277,17 @@ struct ThreadView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            MessageInputBar(placeholder: "Reply in thread", onSendText: model.sendReply)
+            if model.isParentDeleted {
+                Text("You can't reply because the message was deleted.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
+                    .padding()
+                    .background(.bar)
+                    .accessibilityIdentifier("thread.replyDisabled")
+            } else {
+                MessageInputBar(placeholder: "Reply in thread", onSendText: model.sendReply)
+            }
         }
         .messageAccessory { _ in EmptyView() }
         .navigationTitle("Thread")
@@ -263,6 +303,7 @@ struct ThreadView: View {
 }
 
 // MARK: - Async wrappers
+// Async wrappers of the SDK's completion handler methods, written for this sample. The SDK doesn't have these methods.
 
 @MainActor
 extension GroupChannel {
