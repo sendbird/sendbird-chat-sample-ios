@@ -88,9 +88,9 @@ extension Project {
     /// The minimum iOS version of the UIKit samples and `CommonModule`.
     public static let uiKitDeploymentTarget = "16.0"
 
-    /// The minimum iOS version of the SwiftUI samples: the latest iOS, so the samples use the latest SwiftUI APIs.
-    /// Lower it here if you need to run the samples on older devices.
-    public static let swiftUIDeploymentTarget = "26.0"
+    /// The minimum iOS version of the SwiftUI samples. They use SwiftUI APIs added in iOS 18, such as
+    /// `onScrollGeometryChange(for:of:action:)`.
+    public static let swiftUIDeploymentTarget = "18.0"
 
     /// Swift 6 language mode with complete concurrency checking for the SwiftUI samples.
     public static let swiftUISwiftSettings: SettingsDictionary = [
