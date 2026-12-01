@@ -13,6 +13,7 @@ public struct SettingsView: View {
     @Environment(\.settingsSections) private var extraSections
     @Environment(\.willDisconnect) private var willDisconnect
     @State private var isEditingProfile = false
+    @State private var error: (any Error)?
 
     public init() { }
 
@@ -39,7 +40,14 @@ public struct SettingsView: View {
 
                 Section {
                     Button("Disconnect", role: .destructive) {
-                        Task { await session.disconnect(willDisconnect: willDisconnect) }
+                        Task {
+                            guard let willDisconnect else { return await session.disconnect() }
+                            do {
+                                try await session.disconnect(willDisconnect: willDisconnect)
+                            } catch {
+                                self.error = error
+                            }
+                        }
                     }
                     .accessibilityIdentifier("settings.disconnect")
                 }
@@ -48,6 +56,7 @@ public struct SettingsView: View {
             .sheet(isPresented: $isEditingProfile) {
                 ProfileEditView()
             }
+            .errorAlert($error)
         }
     }
 }

@@ -37,7 +37,7 @@ struct PushNotificationsGroupChannelApp: App {
                 }
                 .modifier(OpenTappedNotification(push: appDelegate.push))
                 .onWillDisconnect { [push = appDelegate.push] in
-                    await push.unregisterForLogout()
+                    try await push.unregisterForLogout()
                 }
         }
     }
@@ -75,7 +75,8 @@ final class PushNotificationState {
     }
 
     /// Keeps `wantsPush`, so the token is registered again when the next user connects.
-    func unregisterForLogout() async {
+    /// Throws when unregistering fails, so the user stays connected instead of leaving the token registered.
+    func unregisterForLogout() async throws {
         guard isRegistered else { return }
         do {
             try await registration.unregister()
@@ -83,6 +84,7 @@ final class PushNotificationState {
             tokenStatus = "Registers when the user connects"
         } catch {
             tokenStatus = "Unregistration failed: \(error.localizedDescription)"
+            throw error
         }
     }
 }

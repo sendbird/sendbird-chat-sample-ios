@@ -34,7 +34,7 @@ extension EnvironmentValues {
     @Entry var openChannelListToolbarItems: ContentViewBuilder?
     @Entry var configureGroupChannelCreateParams: (@MainActor (GroupChannelCreateParams) -> Void)?
     @Entry var settingsSections: ContentViewBuilder?
-    @Entry var willDisconnect: (@MainActor () async -> Void)?
+    @Entry var willDisconnect: (@MainActor () async throws -> Void)?
     @Entry public var openGroupChannel: (@MainActor (GroupChannel) -> Void)?
 }
 
@@ -105,7 +105,8 @@ public extension View {
     }
 
     /// Runs when the user disconnects in Settings, before the connection closes.
-    func onWillDisconnect(_ action: @escaping @MainActor () async -> Void) -> some View {
+    /// If it throws, the user stays connected and sees the error.
+    func onWillDisconnect(_ action: @escaping @MainActor () async throws -> Void) -> some View {
         environment(\.willDisconnect, action)
     }
 }

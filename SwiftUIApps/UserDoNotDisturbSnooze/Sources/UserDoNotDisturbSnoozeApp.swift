@@ -37,7 +37,7 @@ struct UserDoNotDisturbSnoozeApp: App {
                     SnoozeSection()
                 }
                 .onWillDisconnect { [push = appDelegate.push] in
-                    await push.unregister()
+                    try await push.registration.unregister()
                 }
                 .errorAlert(Bindable(appDelegate.push).error)
         }
@@ -213,14 +213,6 @@ final class PushRegistrationState {
     init() {
         registration.onRegister = { [weak self] _, error in
             if let error { self?.error = error }
-        }
-    }
-
-    func unregister() async {
-        do {
-            try await registration.unregister()
-        } catch {
-            self.error = error
         }
     }
 }

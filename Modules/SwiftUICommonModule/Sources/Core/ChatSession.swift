@@ -72,9 +72,13 @@ public final class ChatSession {
     }
 
     /// - Parameter willDisconnect: Runs before the connection closes, for work that needs the connection,
-    ///   such as unregistering the push token.
-    public func disconnect(willDisconnect: (@MainActor () async -> Void)? = nil) async {
-        await willDisconnect?()
+    ///   such as unregistering the push token. If it throws, the user stays connected.
+    public func disconnect(willDisconnect: @MainActor () async throws -> Void) async throws {
+        try await willDisconnect()
+        await disconnect()
+    }
+
+    public func disconnect() async {
         await SendbirdChat.disconnect()
         lastUserId = nil
         currentUser = nil
