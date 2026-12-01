@@ -85,8 +85,16 @@ struct FileInfoView: View {
             Label("\(message.type) · \(Int64(message.size).formatted(.byteCount(style: .file)))", systemImage: symbol(for: message))
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                .accessibilityValue(message.sendingStatus == .succeeded ? "sent" : "sending")
+                .accessibilityValue(status(of: message))
                 .accessibilityIdentifier("fileInfo.\(message.name)")
+        }
+    }
+
+    private func status(of message: FileMessage) -> String {
+        switch message.sendingStatus {
+        case .succeeded: "sent"
+        case .failed: "failed"
+        default: "sending"
         }
     }
 
