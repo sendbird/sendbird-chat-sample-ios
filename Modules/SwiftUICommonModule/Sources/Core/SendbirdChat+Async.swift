@@ -240,7 +240,7 @@ public extension OpenChannelListQuery {
 
 @MainActor
 public extension GroupChannelCollection {
-    internal func loadMore() async throws -> [GroupChannel] {
+    func loadMore() async throws -> [GroupChannel] {
         try await withSendbirdResult { completion in loadMore(completionHandler: completion) }
     }
 }
