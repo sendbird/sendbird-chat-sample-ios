@@ -17,6 +17,9 @@ final class ScheduledMessagesModel {
     let channel: GroupChannel
     /// The pending scheduled messages of the channel, earliest first.
     let list: PagedListModel<BaseMessage>
+    /// The number of pending scheduled messages. The list holds only the pages loaded so far.
+    private(set) var totalCount: UInt?
+    private(set) var totalCountError: (any Error)?
 
     var items: [ScheduledMessageItem] {
         list.items.compactMap(ScheduledMessageItem.init)
@@ -34,10 +37,22 @@ final class ScheduledMessagesModel {
         }
     }
 
+    func reload() async {
+        await list.reload()
+        let params = TotalScheduledMessageCountParams(channelURL: channel.channelURL)
+        params.scheduledStatusOptions = .pending
+        do {
+            totalCount = try await SendbirdChat.getTotalScheduledMessageCount(params: params)
+            totalCountError = nil
+        } catch {
+            totalCountError = error
+        }
+    }
+
     func schedule(_ text: String, at date: Date) async throws {
         let params = ScheduledUserMessageCreateParams(scheduledAt: date.millisecondsSince1970, message: text)
         _ = try await channel.createScheduledUserMessage(params: params)
-        await list.reload()
+        await reload()
     }
 
     func update(_ item: ScheduledMessageItem, text: String, at date: Date) async throws {
@@ -45,17 +60,17 @@ final class ScheduledMessagesModel {
         params.message = text
         params.scheduledAt = date.millisecondsSince1970
         _ = try await channel.updateScheduledUserMessage(scheduledMessageId: item.id, params: params)
-        await list.reload()
+        await reload()
     }
 
     func sendNow(_ item: ScheduledMessageItem) async throws {
         try await channel.sendScheduledMessageNow(scheduledMessageId: item.id)
-        await list.reload()
+        await reload()
     }
 
     func cancel(_ item: ScheduledMessageItem) async throws {
         try await channel.cancelScheduledMessage(scheduledMessageId: item.id)
-        await list.reload()
+        await reload()
     }
 }
 
@@ -96,14 +111,13 @@ struct ScheduledMessagesBar: View {
     @State private var isShowingList = false
 
     var body: some View {
-        let count = scheduled.items.count
         // The sheet stays open when the last scheduled message leaves the list, so it is outside the `if`.
         VStack(spacing: 0) {
-            if count > 0 {
+            if let title {
                 Button {
                     isShowingList = true
                 } label: {
-                    Label(count == 1 ? "1 scheduled message" : "\(count) scheduled messages", systemImage: "clock")
+                    Label(title, systemImage: "clock")
                         .font(.footnote)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal)
@@ -119,7 +133,17 @@ struct ScheduledMessagesBar: View {
         // A scheduled message leaves the pending list when the server sends it as a message of the current user,
         // so reload when one arrives. No channel event reports changes of scheduled messages.
         .task(id: lastMessageIdOfCurrentUser) {
-            await scheduled.list.reload()
+            await scheduled.reload()
+        }
+    }
+
+    private var title: String? {
+        // The bar is the only way to the list, so it stays when the count fails to load. Pulling to refresh the list loads it again.
+        if scheduled.totalCountError != nil { return "Scheduled messages" }
+        switch scheduled.totalCount {
+        case nil, 0?: return nil
+        case 1?: return "1 scheduled message"
+        case let count?: return "\(count) scheduled messages"
         }
     }
 
@@ -278,9 +302,7 @@ struct ScheduledMessageListView: View {
                     }
                 }
                 if list.hasNext, list.items.isEmpty == false {
-                    ProgressView()
-                        .frame(maxWidth: .infinity)
-                        .task(id: list.items.count) { await list.loadNextPage() }
+                    NextPageRow(id: list.items.count, hasFailed: list.hasFailedNextPage, load: list.loadNextPage)
                 }
             }
             .overlay {
@@ -288,7 +310,7 @@ struct ScheduledMessageListView: View {
                     ContentUnavailableView("No Scheduled Messages", systemImage: "clock")
                 }
             }
-            .refreshable { await list.reload() }
+            .refreshable { await scheduled.reload() }
             .navigationTitle("Scheduled Messages")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -332,6 +354,16 @@ extension Date {
 }
 
 // MARK: - Async wrappers
+// Async wrappers of the SDK's completion handler methods, written for this sample. The SDK doesn't have these methods.
+
+@MainActor
+extension SendbirdChat {
+    static func getTotalScheduledMessageCount(params: TotalScheduledMessageCountParams) async throws -> UInt {
+        try await withSendbirdResult { completion in
+            getTotalScheduledMessageCount(params: params) { count, error in completion(count, error) }
+        }
+    }
+}
 
 @MainActor
 extension GroupChannel {
