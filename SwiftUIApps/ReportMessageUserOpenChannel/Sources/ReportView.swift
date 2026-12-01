@@ -64,6 +64,7 @@ struct ReportView: View {
     @Environment(\.dismiss) private var dismiss
     /// `nil` until the categories load.
     @State private var categories: [ReportCategoryInfo]?
+    @State private var categoriesLoadFailed = false
     @State private var selectedCategory: String?
     @State private var reportDescription = ""
     @State private var isSending = false
@@ -76,6 +77,13 @@ struct ReportView: View {
                     if let categories {
                         if categories.isEmpty {
                             Text("No report categories").foregroundStyle(.secondary)
+                        }
+                    } else if categoriesLoadFailed {
+                        HStack {
+                            Text("Couldn't load the report categories.").foregroundStyle(.secondary)
+                            Spacer()
+                            Button("Retry") { Task { await loadCategories() } }
+                                .accessibilityIdentifier("report.retry")
                         }
                     } else {
                         ProgressView().frame(maxWidth: .infinity)
@@ -118,10 +126,11 @@ struct ReportView: View {
     }
 
     private func loadCategories() async {
+        categoriesLoadFailed = false
         do {
             categories = try await SendbirdChat.reportCategories()
         } catch {
-            categories = []
+            categoriesLoadFailed = true
             self.error = error
         }
     }
@@ -150,6 +159,7 @@ struct ReportView: View {
 }
 
 // MARK: - Async wrappers
+// Async wrappers of the SDK's completion handler methods, written for this sample. The SDK doesn't have these methods.
 
 @MainActor
 extension SendbirdChat {
