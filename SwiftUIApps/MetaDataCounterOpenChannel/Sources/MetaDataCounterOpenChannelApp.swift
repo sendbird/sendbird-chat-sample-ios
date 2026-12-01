@@ -75,6 +75,7 @@ struct ChannelMetaHeader: View {
             .accessibilityIdentifier("meta.color")
         }
         .font(.subheadline)
+        .disabled(meta.isUpdating)
         .padding(.horizontal)
         .padding(.vertical, 8)
         .background(meta.color.opacity(0.25))
@@ -91,6 +92,8 @@ final class ChannelMetaModel {
     let channel: OpenChannel
     private(set) var likes = 0
     private(set) var colorHex: String?
+    /// Each response replaces `likes` or `colorHex`, so the buttons send one request at a time.
+    private(set) var isUpdating = false
     var error: (any Error)?
 
     @ObservationIgnored private let events = ChannelMetaEvents()
@@ -113,10 +116,12 @@ final class ChannelMetaModel {
         events.onMetaDataDelete = { [weak self] keys in
             if keys.contains(Self.colorKey) { self?.colorHex = nil }
         }
+        events.onReconnect = { [weak self] in Task { await self?.fetch() } }
     }
 
     isolated deinit {
         SendbirdChat.removeChannelDelegate(forIdentifier: identifier)
+        SendbirdChat.removeConnectionDelegate(forIdentifier: identifier)
     }
 
     var colorName: String {
@@ -129,8 +134,17 @@ final class ChannelMetaModel {
 
     func start() async {
         SendbirdChat.addChannelDelegate(events, identifier: identifier)
+        SendbirdChat.addConnectionDelegate(events, identifier: identifier)
+        await fetch()
+    }
+
+    private func fetch() async {
         do {
             likes = try await channel.getAllMetaCounters()[Self.likesKey] ?? 0
+        } catch {
+            self.error = error
+        }
+        do {
             colorHex = try await channel.getAllMetaData()[Self.colorKey]
         } catch {
             self.error = error
@@ -141,6 +155,9 @@ final class ChannelMetaModel {
     /// a missing key (`ChatError.notFoundInDatabase`), so the first like creates the counter. If another participant created it
     /// in the meantime (`ChatError.duplicatedData`), the like increases it after all.
     func like() async {
+        guard isUpdating == false else { return }
+        isUpdating = true
+        defer { isUpdating = false }
         do {
             likes = try await increaseLikes()
         } catch let error as SBError where error.code == Self.keyNotFoundCode {
@@ -164,6 +181,9 @@ final class ChannelMetaModel {
     }
 
     func unlike() async {
+        guard isUpdating == false else { return }
+        isUpdating = true
+        defer { isUpdating = false }
         do {
             let updated = try await channel.decreaseMetaCounters([Self.likesKey: 1])
             likes = updated[Self.likesKey] ?? likes
@@ -174,6 +194,9 @@ final class ChannelMetaModel {
 
     /// `updateMetaData` also creates the keys that don't exist yet (it upserts), so it works the first time too.
     func toggleColor() async {
+        guard isUpdating == false else { return }
+        isUpdating = true
+        defer { isUpdating = false }
         let next = colorHex == Self.colors[0].hex ? Self.colors[1].hex : Self.colors[0].hex
         do {
             let updated = try await channel.updateMetaData([Self.colorKey: next])
@@ -186,12 +209,13 @@ final class ChannelMetaModel {
 
 /// The SDK calls delegates on the main queue by default.
 @MainActor
-final class ChannelMetaEvents: NSObject, @preconcurrency OpenChannelDelegate {
+final class ChannelMetaEvents: NSObject, @preconcurrency OpenChannelDelegate, @preconcurrency ConnectionDelegate {
     var channelURL = ""
     var onCountersChange: ([String: Int]) -> Void = { _ in }
     var onCountersDelete: ([String]) -> Void = { _ in }
     var onMetaDataChange: ([String: String]) -> Void = { _ in }
     var onMetaDataDelete: ([String]) -> Void = { _ in }
+    var onReconnect: () -> Void = { }
 
     func channel(_ channel: BaseChannel, createdMetaCounters: [String: Int]?) {
         guard channel.channelURL == channelURL, let createdMetaCounters else { return }
@@ -222,6 +246,12 @@ final class ChannelMetaEvents: NSObject, @preconcurrency OpenChannelDelegate {
         guard channel.channelURL == channelURL, let deletedMetaDataKeys else { return }
         onMetaDataDelete(deletedMetaDataKeys)
     }
+
+    /// The SDK enters the open channel again after a reconnection, but no delegate event reports
+    /// the meta counters and meta data changed while disconnected, so the model fetches them again.
+    func didSucceedReconnection() {
+        onReconnect()
+    }
 }
 
 extension Color {
@@ -237,6 +267,7 @@ extension Color {
 }
 
 // MARK: - Async wrappers
+// Async wrappers of the SDK's completion handler methods, written for this sample. The SDK doesn't have these methods.
 
 @MainActor
 extension BaseChannel {
