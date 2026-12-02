@@ -102,7 +102,7 @@ public final class SettingViewController: UIViewController {
     }
     
     @objc private func didTouchLogoutButton(_ sender: UIButton) {
-        usecase.unregisterBeforeLogout {
+        usecase.unregisterBeforeLogout { [weak self] in
             UserConnectionUseCase.shared.logout { [weak self] in
                 self?.dismiss(animated: true)
             }

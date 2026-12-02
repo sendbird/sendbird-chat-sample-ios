@@ -67,7 +67,7 @@ final class GroupChannelListViewController: UIViewController {
     }
         
     @objc private func didTouchCreatChannelButton() {
-        let userSelectionViewController = UserSelectionViewController(didSelectUsers: { sender, users in
+        let userSelectionViewController = UserSelectionViewController(didSelectUsers: { [weak self] sender, users in
             let createGroupChannelViewController = CreateGroupChannelViewController(users: users) { [weak self] channel in
                 self?.openChannel(channel)
             }
