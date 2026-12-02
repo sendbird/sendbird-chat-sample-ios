@@ -32,16 +32,16 @@ struct CategorizeWithCustomTypeGroupChannelApp: App {
 
 /// Inside `SampleRootView`, so the navigation path goes away with the connected user.
 struct CategorizedChannelTabs: View {
-    @State private var path: [ChannelRoute<GroupChannel>] = []
+    @State private var navigation = GroupChannelNavigation()
 
     var body: some View {
         TabView {
             Tab("Channels", systemImage: "bubble.left.and.bubble.right") {
-                NavigationStack(path: $path) {
+                NavigationStack(path: $navigation.path) {
                     CategorizedChannelListView()
                         .navigationDestination(for: ChannelRoute<GroupChannel>.self) { GroupChannelView(channel: $0.channel) }
                 }
-                .environment(\.openGroupChannel) { path.append(ChannelRoute($0)) }
+                .environment(navigation)
             }
             Tab("Settings", systemImage: "gearshape") {
                 SettingsView()
@@ -50,13 +50,17 @@ struct CategorizedChannelTabs: View {
     }
 }
 
-enum ChannelCategory: String, CaseIterable, Identifiable {
+enum ChannelCategory: String, CaseIterable, Identifiable, GroupChannelCreateParamsConfiguring {
     case school = "School"
     case music = "Music"
     case contacts = "Contacts"
     case people = "People"
 
     var id: String { rawValue }
+
+    func configure(_ params: GroupChannelCreateParams) {
+        params.customType = rawValue
+    }
 
     var systemImage: String {
         switch self {
@@ -85,16 +89,8 @@ struct CategorizedChannelListView: View {
         }
         // A new identity creates a new channel collection with the new query.
         .id(filter)
-        .groupChannelRowAccessory { item in
-            if let customType = item.channel.customType, customType.isEmpty == false {
-                Label(customType, systemImage: ChannelCategory(rawValue: customType)?.systemImage ?? "tag")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .configureGroupChannelCreateParams { [newChannelCategory] params in
-            params.customType = newChannelCategory.rawValue
-        }
+        .groupChannelRowAccessory(ChannelCategoryRowAccessory())
+        .groupChannelCreateParams(configuredBy: newChannelCategory)
         .toolbar {
             ToolbarItemGroup(placement: .topBarLeading) {
                 Menu {
@@ -121,6 +117,16 @@ struct CategorizedChannelListView: View {
                 .accessibilityLabel("Category of New Channels")
                 .accessibilityValue(newChannelCategory.rawValue)
             }
+        }
+    }
+}
+
+struct ChannelCategoryRowAccessory: ContentProvider {
+    func makeBody(_ item: ChannelItem) -> some View {
+        if let customType = item.channel.customType, customType.isEmpty == false {
+            Label(customType, systemImage: ChannelCategory(rawValue: customType)?.systemImage ?? "tag")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
 }

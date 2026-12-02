@@ -21,12 +21,20 @@ struct PinMessageGroupChannelApp: App {
             GroupChannelSampleView(title: "Pin Message") { channel in
                 PinnedMessagesChannelView(channel: channel)
             }
-            .messageMenuItems { item in
-                PinMenuItem(item: item)
-            }
-            .messageAccessory { item in
-                PinnedLabel(item: item)
-            }
+            .messageMenuItems(PinMessageMenu())
+            .messageAccessory(PinnedLabelAccessory())
         }
+    }
+}
+
+struct PinMessageMenu: ContentProvider {
+    func makeBody(_ item: MessageItem) -> some View {
+        PinMenuItem(item: item)
+    }
+}
+
+struct PinnedLabelAccessory: ContentProvider {
+    func makeBody(_ item: MessageItem) -> some View {
+        PinnedLabel(item: item)
     }
 }

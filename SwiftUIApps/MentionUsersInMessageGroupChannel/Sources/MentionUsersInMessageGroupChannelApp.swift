@@ -19,18 +19,28 @@ struct MentionUsersInMessageGroupChannelApp: App {
     var body: some Scene {
         WindowGroup {
             GroupChannelSampleView(title: "Mention Users")
-                .groupChannelInput {
-                    MentionInputBar()
-                }
-                .messageContent { item in
-                    MentionMessageBubble(item: item)
-                }
-                .messageAccessory { item in
-                    MentionedUsersLabel(item: item)
-                }
-                .groupChannelRowAccessory { item in
-                    UnreadMentionCountBadge(item: item)
-                }
+                .groupChannelInput(MentionInputBar())
+                .messageContent(MentionContent())
+                .messageAccessory(MentionedUsersAccessory())
+                .groupChannelRowAccessory(UnreadMentionCountRowAccessory())
         }
+    }
+}
+
+struct MentionContent: ContentProvider {
+    func makeBody(_ item: MessageItem) -> some View {
+        MentionMessageBubble(item: item)
+    }
+}
+
+struct MentionedUsersAccessory: ContentProvider {
+    func makeBody(_ item: MessageItem) -> some View {
+        MentionedUsersLabel(item: item)
+    }
+}
+
+struct UnreadMentionCountRowAccessory: ContentProvider {
+    func makeBody(_ item: ChannelItem) -> some View {
+        UnreadMentionCountBadge(item: item)
     }
 }

@@ -29,32 +29,51 @@ struct BanUnBanUserGroupChannelApp: App {
 
 struct BanChannelView: View {
     let channel: GroupChannel
-    @State private var isManagingBans = false
+    @State private var sheet = BanMembersSheet()
     @Environment(BanNotice.self) private var banNotice
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         GroupChannelView(channel: channel)
-            .groupChannelMenuItems { channel in
-                if channel.myRole == .operator {
-                    Button("Ban Members", systemImage: "nosign") { isManagingBans = true }
-                }
-            }
+            .groupChannelMenuItems(BanMembersChannelMenu())
             .onChange(of: banNotice.bannedChannel) { _, bannedChannel in
                 // The message collection usually reports the channel as deleted too, but `GroupChannelView`
                 // may not close while the ban alert is presented.
                 if bannedChannel?.url == channel.channelURL { dismiss() }
             }
-            .sheet(isPresented: $isManagingBans) {
+            .environment(sheet)
+            .sheet(isPresented: $sheet.isPresented) {
                 NavigationStack {
                     BanMembersView(channel: channel)
                         .toolbar {
                             ToolbarItem(placement: .confirmationAction) {
-                                Button("Done") { isManagingBans = false }
+                                Button("Done") { sheet.isPresented = false }
                             }
                         }
                 }
             }
+    }
+}
+
+@MainActor
+@Observable
+final class BanMembersSheet {
+    var isPresented = false
+}
+
+struct BanMembersChannelMenu: ContentProvider {
+    func makeBody(_ channel: GroupChannel) -> some View {
+        if channel.myRole == .operator {
+            BanMembersButton()
+        }
+    }
+}
+
+struct BanMembersButton: View {
+    @Environment(BanMembersSheet.self) private var sheet
+
+    var body: some View {
+        Button("Ban Members", systemImage: "nosign") { sheet.isPresented = true }
     }
 }
 

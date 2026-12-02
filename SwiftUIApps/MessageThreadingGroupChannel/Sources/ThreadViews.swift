@@ -284,7 +284,7 @@ struct ThreadView: View {
                 MessageInputBar(placeholder: "Reply in thread", onSendText: model.sendReply)
             }
         }
-        .messageAccessory { _ in EmptyView() }
+        .messageAccessoryHidden()
         .navigationTitle("Thread")
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.start() }

@@ -37,7 +37,7 @@ struct OpenThread: Identifiable {
 
 struct ThreadingChannelView: View {
     @State private var replyCounts: ReplyCounts
-    @State private var openThread: OpenThread?
+    @State private var router = ThreadRouter()
 
     init(channel: OpenChannel) {
         _replyCounts = State(initialValue: ReplyCounts(channel: channel))
@@ -45,14 +45,11 @@ struct ThreadingChannelView: View {
 
     var body: some View {
         OpenChannelView(channel: replyCounts.channel)
-            .messageMenuItems { item in
-                ReplyInThreadMenuItem(message: item.message) { openThread = $0 }
-            }
-            .messageAccessory { item in
-                ThreadSummaryView(item: item) { openThread = $0 }
-            }
+            .messageMenuItems(ReplyInThreadMessageMenu())
+            .messageAccessory(ThreadSummaryAccessory())
             .environment(replyCounts)
-            .sheet(item: $openThread) { thread in
+            .environment(router)
+            .sheet(item: $router.openThread) { thread in
                 ThreadView(parent: thread.parent, channelModel: thread.channelModel)
                     // The SDK doesn't report replies sent from this device back to it.
                     .onDisappear {
@@ -128,16 +125,34 @@ final class ReplyEvents: NSObject, @preconcurrency OpenChannelDelegate {
     }
 }
 
+@MainActor
+@Observable
+final class ThreadRouter {
+    var openThread: OpenThread?
+}
+
+struct ReplyInThreadMessageMenu: ContentProvider {
+    func makeBody(_ item: MessageItem) -> some View {
+        ReplyInThreadMenuItem(message: item.message)
+    }
+}
+
+struct ThreadSummaryAccessory: ContentProvider {
+    func makeBody(_ item: MessageItem) -> some View {
+        ThreadSummaryView(item: item)
+    }
+}
+
 /// Replies have no threads of their own.
 struct ReplyInThreadMenuItem: View {
     let message: BaseMessage
-    let onOpen: (OpenThread) -> Void
     @Environment(OpenChannelModel.self) private var model
+    @Environment(ThreadRouter.self) private var router
 
     var body: some View {
         if message.parentMessageId == 0, message.sendingStatus == .succeeded, message is UserMessage || message is FileMessage {
             Button("Reply in Thread", systemImage: "arrowshape.turn.up.left") {
-                onOpen(OpenThread(parent: message, channelModel: model))
+                router.openThread = OpenThread(parent: message, channelModel: model)
             }
         }
     }
@@ -145,9 +160,9 @@ struct ReplyInThreadMenuItem: View {
 
 struct ThreadSummaryView: View {
     let item: MessageItem
-    let onOpen: (OpenThread) -> Void
     @Environment(OpenChannelModel.self) private var model
     @Environment(ReplyCounts.self) private var replyCounts
+    @Environment(ThreadRouter.self) private var router
 
     var body: some View {
         let message = item.message
@@ -160,7 +175,7 @@ struct ThreadSummaryView: View {
         } else if replyCounts.replyCount(of: message) > 0 {
             let count = replyCounts.replyCount(of: message)
             Button(count == 1 ? "1 reply" : "\(count) replies") {
-                onOpen(OpenThread(parent: message, channelModel: model))
+                router.openThread = OpenThread(parent: message, channelModel: model)
             }
             .font(.caption.bold())
         }

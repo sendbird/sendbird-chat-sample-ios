@@ -28,17 +28,28 @@ struct MembersUnReadMessageGroupChannelApp: App {
 
 struct UnreadMembersChannelView: View {
     let channel: GroupChannel
-    @State private var shownMessage: ShownMessage?
+    @State private var presenter = UnreadMembersPresenter()
 
     var body: some View {
         GroupChannelView(channel: channel)
-            .messageAccessory { item in
-                UnreadMembersButton(item: item) { shownMessage = $0 }
-            }
-            .sheet(item: $shownMessage) { shown in
+            .messageAccessory(UnreadMembersAccessory())
+            .environment(presenter)
+            .sheet(item: $presenter.shownMessage) { shown in
                 UnreadMembersView(message: shown.message)
                     .environment(shown.channelModel)
             }
+    }
+}
+
+@MainActor
+@Observable
+final class UnreadMembersPresenter {
+    var shownMessage: ShownMessage?
+}
+
+struct UnreadMembersAccessory: ContentProvider {
+    func makeBody(_ item: MessageItem) -> some View {
+        UnreadMembersButton(item: item)
     }
 }
 
@@ -46,8 +57,8 @@ struct UnreadMembersChannelView: View {
 /// channel update, which redraws the views that read `model.channel`. Supergroup channels don't keep read receipts.
 struct UnreadMembersButton: View {
     let item: MessageItem
-    let showMembers: (ShownMessage) -> Void
     @Environment(GroupChannelModel.self) private var model
+    @Environment(UnreadMembersPresenter.self) private var presenter
 
     var body: some View {
         let message = item.message
@@ -56,7 +67,7 @@ struct UnreadMembersButton: View {
             // while this list also includes invited members.
             let unreadMembers = model.channel.getUnreadMembers(message: message, includeAllMembers: false)
             Button {
-                showMembers(ShownMessage(message: message, channelModel: model))
+                presenter.shownMessage = ShownMessage(message: message, channelModel: model)
             } label: {
                 Label(unreadMembers.isEmpty ? "Read by everyone" : "Unread by \(unreadMembers.count)", systemImage: unreadMembers.isEmpty ? "checkmark.circle" : "envelope.badge")
                     .font(.caption)

@@ -22,7 +22,7 @@ public struct GroupChannelListView: View {
             ForEach(model.items) { item in
                 let channel = item.channel
                 NavigationLink(value: ChannelRoute(channel)) {
-                    GroupChannelRow(item: item) { rowAccessory?($0) }
+                    GroupChannelRow(item: item) { rowAccessory?.body($0) }
                 }
                 .swipeActions {
                     Button("Leave", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
@@ -30,7 +30,7 @@ public struct GroupChannelListView: View {
                             do { try await channel.leave() } catch { model.error = error }
                         }
                     }
-                    swipeActions?(channel)
+                    swipeActions?.body(channel)
                 }
             }
             if model.hasNext, model.channels.isEmpty == false {
@@ -49,7 +49,7 @@ public struct GroupChannelListView: View {
                 Button("Create Channel", systemImage: "plus") { isCreatingChannel = true }
             }
             if let toolbarItems {
-                ToolbarItem(placement: .topBarLeading) { toolbarItems() }
+                ToolbarItem(placement: .topBarLeading) { AnyView(toolbarItems) }
             }
         }
         .sheet(isPresented: $isCreatingChannel) {
@@ -120,8 +120,8 @@ public extension GroupChannelRow where Accessory == EmptyView {
 
 struct CreateGroupChannelView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.configureGroupChannelCreateParams) private var configureParams
-    @Environment(\.openGroupChannel) private var openGroupChannel
+    @Environment(\.groupChannelCreateParamsConfiguration) private var paramsConfiguration
+    @Environment(GroupChannelNavigation.self) private var navigation: GroupChannelNavigation?
     @State private var name = ""
     @State private var selectedUsers: [User] = []
     @State private var isCreating = false
@@ -156,11 +156,11 @@ struct CreateGroupChannelView: View {
         params.name = name.isEmpty ? nil : name
         params.addUsers(selectedUsers)
         params.operatorUserIds = [SendbirdChat.getCurrentUser()?.userId].compactMap { $0 }
-        configureParams?(params)
+        paramsConfiguration?.configure(params)
         do {
             let channel = try await GroupChannel.createChannel(params: params)
             dismiss()
-            openGroupChannel?(channel)
+            navigation?.open(channel)
         } catch {
             self.error = error
         }

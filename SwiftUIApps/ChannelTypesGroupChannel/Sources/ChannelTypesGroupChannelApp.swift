@@ -32,31 +32,39 @@ struct ChannelTypesSampleView: View {
 
     var body: some View {
         GroupChannelSampleView(title: "Channel Types")
-            .groupChannelListToolbarItems {
-                Menu {
-                    Picker("New Channel Type", selection: $newChannelType) {
-                        ForEach(GroupChannelType.allCases, id: \.self) { type in
-                            Label(type.title, systemImage: type.systemImage)
-                        }
-                    }
-                } label: {
-                    Label("New: \(newChannelType.title)", systemImage: newChannelType.systemImage)
-                        .labelStyle(.titleAndIcon)
-                }
-            }
-            .configureGroupChannelCreateParams { params in
-                newChannelType.apply(to: params)
-            }
-            .groupChannelRowAccessory { item in
-                let type = GroupChannelType(item.channel)
-                Label(type.title, systemImage: type.systemImage)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            .groupChannelListToolbarItems(NewChannelTypeMenu(selection: $newChannelType))
+            .groupChannelCreateParams(configuredBy: newChannelType)
+            .groupChannelRowAccessory(ChannelTypeRowAccessory())
     }
 }
 
-enum GroupChannelType: CaseIterable {
+struct NewChannelTypeMenu: View {
+    @Binding var selection: GroupChannelType
+
+    var body: some View {
+        Menu {
+            Picker("New Channel Type", selection: $selection) {
+                ForEach(GroupChannelType.allCases, id: \.self) { type in
+                    Label(type.title, systemImage: type.systemImage)
+                }
+            }
+        } label: {
+            Label("New: \(selection.title)", systemImage: selection.systemImage)
+                .labelStyle(.titleAndIcon)
+        }
+    }
+}
+
+struct ChannelTypeRowAccessory: ContentProvider {
+    func makeBody(_ item: ChannelItem) -> some View {
+        let type = GroupChannelType(item.channel)
+        Label(type.title, systemImage: type.systemImage)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+    }
+}
+
+enum GroupChannelType: CaseIterable, GroupChannelCreateParamsConfiguring {
     case `private`
     case `public`
     case `super`
@@ -71,7 +79,7 @@ enum GroupChannelType: CaseIterable {
         }
     }
 
-    func apply(to params: GroupChannelCreateParams) {
+    func configure(_ params: GroupChannelCreateParams) {
         switch self {
         case .private:
             params.isPublic = false

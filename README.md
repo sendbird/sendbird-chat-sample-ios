@@ -189,20 +189,32 @@ The collection shows the pending message right away. The sent or failed message 
 
 ### Add a feature to the shared screens
 
-A feature sample adds its views to the shared screens with view modifiers. From [`ReactToMessageGroupChannelApp.swift`](SwiftUIApps/ReactToMessageGroupChannel/Sources/ReactToMessageGroupChannelApp.swift):
+A feature sample adds its views to the shared screens with view modifiers. A modifier for each message or channel takes a `ContentProvider`,
+which makes the view from the message or channel. From [`ReactToMessageGroupChannelApp.swift`](SwiftUIApps/ReactToMessageGroupChannel/Sources/ReactToMessageGroupChannelApp.swift):
 
 ```swift
 GroupChannelSampleView(title: "React to Message") { channel in
     // Messages carry their reactions only when the message list parameters include them.
     GroupChannelView(channel: channel, makeParams: Reactions.messageListParams)
 }
-.messageAccessory { item in
-    ReactionBar(item: item)
-}
-.messageMenuItems { item in
-    ReactionPicker(item: item)
+.messageAccessory(ReactionBarAccessory())
+.messageMenuItems(ReactionPickerMessageMenu())
+
+struct ReactionBarAccessory: ContentProvider {
+    func makeBody(_ item: MessageItem) -> some View {
+        ReactionBar(item: item)
+    }
 }
 ```
+
+Providers are `Equatable` values that store only plain values, such as enums and strings, so the shared screens
+redraw their rows only when a provider changes. The views they return read state and actions from `@Observable` models
+that the sample puts in the environment with `.environment(_:)`. Providers don't store SDK objects, such as
+`GroupChannel` or `BaseMessage`: the SDK updates them in place, so a provider that keeps one compares equal to itself
+after a change, and the change doesn't redraw its views. A view in a channel screen reads the channel from the model in
+the environment, `@Environment(GroupChannelModel.self)` or `@Environment(OpenChannelModel.self)`.
+
+The other modifiers, such as `.groupChannelHeader(_:)`, take the view itself.
 
 ## 📚 Features
 
@@ -297,7 +309,7 @@ The building blocks of the SwiftUI samples. A feature sample is usually one app 
   `@Observable` models of a channel list and a channel, built on the SDK's `GroupChannelCollection` and `MessageCollection`.
 - [`Views`](Modules/SwiftUICommonModule/Sources/Views): the login screen, channel lists, channel screens, the message list and input, members and settings.
 - [`SampleCustomization.swift`](Modules/SwiftUICommonModule/Sources/Views/Customization/SampleCustomization.swift):
-  view modifiers that add a feature to the shared screens, for example `.messageAccessory { item in ReactionBar(item: item) }`.
+  view modifiers that add a feature to the shared screens, for example `.messageAccessory(ReactionBarAccessory())`.
 
 ### [CommonModule](Modules/CommonModule)
 

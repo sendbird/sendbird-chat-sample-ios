@@ -28,19 +28,36 @@ struct iOSTrueGroupChannelApp: App {
 
 struct OnlineStatusChannelView: View {
     let channel: GroupChannel
-    @State private var isShowingOnlineStatus = false
+    @State private var sheet = OnlineStatusSheet()
 
     var body: some View {
         GroupChannelView(channel: channel)
-            .groupChannelHeader {
-                ConnectionStatusBanner()
-            }
-            .groupChannelMenuItems { _ in
-                Button("Online Status", systemImage: "circle.fill") { isShowingOnlineStatus = true }
-            }
-            .sheet(isPresented: $isShowingOnlineStatus) {
+            .groupChannelHeader(ConnectionStatusBanner())
+            .groupChannelMenuItems(OnlineStatusChannelMenu())
+            .environment(sheet)
+            .sheet(isPresented: $sheet.isPresented) {
                 OnlineStatusView(channel: channel)
             }
+    }
+}
+
+@MainActor
+@Observable
+final class OnlineStatusSheet {
+    var isPresented = false
+}
+
+struct OnlineStatusChannelMenu: ContentProvider {
+    func makeBody(_: GroupChannel) -> some View {
+        OnlineStatusButton()
+    }
+}
+
+struct OnlineStatusButton: View {
+    @Environment(OnlineStatusSheet.self) private var sheet
+
+    var body: some View {
+        Button("Online Status", systemImage: "circle.fill") { sheet.isPresented = true }
     }
 }
 

@@ -21,13 +21,15 @@ struct SendVariousTypesOfFileOpenChannelApp: App {
     var body: some Scene {
         WindowGroup {
             OpenChannelSampleView(title: "Send Various Types of File")
-                .openChannelInput {
-                    VariousFilesInput()
-                }
-                .messageAccessory { item in
-                    FileInfoView(item: item)
-                }
+                .openChannelInput(VariousFilesInput())
+                .messageAccessory(FileInfoAccessory())
         }
+    }
+}
+
+struct FileInfoAccessory: ContentProvider {
+    func makeBody(_ item: MessageItem) -> some View {
+        FileInfoView(item: item)
     }
 }
 

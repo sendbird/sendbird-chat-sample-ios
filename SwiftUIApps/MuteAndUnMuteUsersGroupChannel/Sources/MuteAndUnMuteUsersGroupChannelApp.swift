@@ -28,28 +28,45 @@ struct MuteAndUnMuteUsersGroupChannelApp: App {
 
 struct MuteChannelView: View {
     let channel: GroupChannel
-    @State private var isManagingMutes = false
+    @State private var sheet = MuteMembersSheet()
 
     var body: some View {
         GroupChannelView(channel: channel)
-            .groupChannelInput {
-                MutedAwareMessageInput()
-            }
-            .groupChannelMenuItems { channel in
-                if channel.myRole == .operator {
-                    Button("Mute Members", systemImage: "speaker.slash") { isManagingMutes = true }
-                }
-            }
-            .sheet(isPresented: $isManagingMutes) {
+            .groupChannelInput(MutedAwareMessageInput())
+            .groupChannelMenuItems(MuteMembersChannelMenu())
+            .environment(sheet)
+            .sheet(isPresented: $sheet.isPresented) {
                 NavigationStack {
                     MuteMembersView(channel: channel)
                         .toolbar {
                             ToolbarItem(placement: .confirmationAction) {
-                                Button("Done") { isManagingMutes = false }
+                                Button("Done") { sheet.isPresented = false }
                             }
                         }
                 }
             }
+    }
+}
+
+@MainActor
+@Observable
+final class MuteMembersSheet {
+    var isPresented = false
+}
+
+struct MuteMembersChannelMenu: ContentProvider {
+    func makeBody(_ channel: GroupChannel) -> some View {
+        if channel.myRole == .operator {
+            MuteMembersButton()
+        }
+    }
+}
+
+struct MuteMembersButton: View {
+    @Environment(MuteMembersSheet.self) private var sheet
+
+    var body: some View {
+        Button("Mute Members", systemImage: "speaker.slash") { sheet.isPresented = true }
     }
 }
 

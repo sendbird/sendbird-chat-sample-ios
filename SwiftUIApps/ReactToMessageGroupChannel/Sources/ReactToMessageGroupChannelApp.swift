@@ -21,12 +21,20 @@ struct ReactToMessageGroupChannelApp: App {
                 // Messages carry their reactions only when the message list parameters include them.
                 GroupChannelView(channel: channel, makeParams: Reactions.messageListParams)
             }
-            .messageAccessory { item in
-                ReactionBar(item: item)
-            }
-            .messageMenuItems { item in
-                ReactionPicker(item: item)
-            }
+            .messageAccessory(ReactionBarAccessory())
+            .messageMenuItems(ReactionPickerMessageMenu())
         }
+    }
+}
+
+struct ReactionBarAccessory: ContentProvider {
+    func makeBody(_ item: MessageItem) -> some View {
+        ReactionBar(item: item)
+    }
+}
+
+struct ReactionPickerMessageMenu: ContentProvider {
+    func makeBody(_ item: MessageItem) -> some View {
+        ReactionPicker(item: item)
     }
 }

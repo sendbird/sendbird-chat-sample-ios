@@ -48,18 +48,18 @@ struct LocalCachingSampleView: View {
 
     var body: some View {
         GroupChannelSampleView(title: "Local Caching")
-            .groupChannelHeader {
-                OfflineBanner()
-            }
-            .groupChannelMenuItems { channel in
-                ConnectionMenuItems()
-                ClearCachedMessagesButton(channel: channel)
-            }
-            .settingsSections {
-                LocalCacheSection()
-            }
+            .groupChannelHeader(OfflineBanner())
+            .groupChannelMenuItems(CacheChannelMenu())
+            .settingsSections(LocalCacheSection())
             .environment(connection)
             .onAppear { connection.start() }
+    }
+}
+
+struct CacheChannelMenu: ContentProvider {
+    func makeBody(_ channel: GroupChannel) -> some View {
+        ConnectionMenuItems()
+        ClearCachedMessagesButton(channel: channel)
     }
 }
 

@@ -33,14 +33,14 @@ public struct GroupChannelView: View {
                             onDelete: { message in Task { await model.delete(message) } }
                         )
                     }
-                    messageMenuItems?(item)
+                    messageMenuItems?.body(item)
                 }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
-                header?()
+                header.map { AnyView($0) }
                 if let customInput {
-                    customInput()
+                    AnyView(customInput)
                 } else {
                     MessageInputBar(onSendText: model.sendMessage, onSendFile: model.sendFile)
                 }
@@ -83,7 +83,7 @@ private struct MarkAsReadTrigger: Equatable {
 }
 
 /// Adds the channel menu to the toolbar. The screen presents what the menu opens, because a presentation attached
-/// to a toolbar item closes when the toolbar is rebuilt. Add items with `.groupChannelMenuItems { }`.
+/// to a toolbar item closes when the toolbar is rebuilt. Add items with `.groupChannelMenuItems(_:)`.
 struct GroupChannelMenu: ViewModifier {
     let onLeave: () -> Void
     @Environment(GroupChannelModel.self) private var model
@@ -106,7 +106,7 @@ struct GroupChannelMenu: ViewModifier {
                         if channel.myRole == .operator {
                             Button("Rename Channel", systemImage: "pencil") { isRenaming = true }
                         }
-                        extraItems?(channel)
+                        extraItems?.body(channel)
                         Divider()
                         Button("Leave Channel", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { isConfirmingLeave = true }
                         if channel.myRole == .operator {

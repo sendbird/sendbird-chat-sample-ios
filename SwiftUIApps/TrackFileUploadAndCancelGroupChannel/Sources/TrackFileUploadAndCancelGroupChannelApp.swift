@@ -28,9 +28,7 @@ struct TrackFileUploadAndCancelGroupChannelApp: App {
     var body: some Scene {
         WindowGroup {
             GroupChannelSampleView(title: "Track File Upload")
-                .groupChannelInput {
-                    UploadTrackingInput()
-                }
+                .groupChannelInput(UploadTrackingInput())
         }
     }
 }

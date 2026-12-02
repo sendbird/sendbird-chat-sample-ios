@@ -28,20 +28,33 @@ public struct GroupChannelSampleView<ChannelScreen: View>: View {
     }
 }
 
+/// The navigation path of the group channel tab. In the environment, the channel list opens the channel it creates.
+@MainActor
+@Observable
+public final class GroupChannelNavigation {
+    public var path: [ChannelRoute<GroupChannel>] = []
+
+    public init() { }
+
+    public func open(_ channel: GroupChannel) {
+        path.append(ChannelRoute(channel))
+    }
+}
+
 /// Inside `SampleRootView`, so the navigation path goes away with the connected user.
 private struct GroupChannelTabs<ChannelScreen: View>: View {
     let makeQuery: () -> GroupChannelListQuery
     let channelScreen: (GroupChannel) -> ChannelScreen
-    @State private var path: [ChannelRoute<GroupChannel>] = []
+    @State private var navigation = GroupChannelNavigation()
 
     var body: some View {
         TabView {
             Tab("Channels", systemImage: "bubble.left.and.bubble.right") {
-                NavigationStack(path: $path) {
+                NavigationStack(path: $navigation.path) {
                     GroupChannelListView(makeQuery: makeQuery)
                         .navigationDestination(for: ChannelRoute<GroupChannel>.self) { channelScreen($0.channel) }
                 }
-                .environment(\.openGroupChannel) { path.append(ChannelRoute($0)) }
+                .environment(navigation)
             }
             Tab("Settings", systemImage: "gearshape") {
                 SettingsView()

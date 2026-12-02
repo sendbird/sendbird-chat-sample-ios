@@ -16,8 +16,7 @@ import SwiftUICommonModule
 
 @main
 struct MarkAsReadGroupChannelApp: App {
-    /// The swipe action's view goes away when the swipe closes, so its error is shown here.
-    @State private var error: (any Error)?
+    @State private var swipeActionError = SwipeActionError()
 
     init() {
         SampleEnvironment.initializeSendbirdChat()
@@ -28,21 +27,35 @@ struct MarkAsReadGroupChannelApp: App {
             GroupChannelSampleView(title: "Mark As Read") { channel in
                 MarkAsReadChannelView(channel: channel)
             }
-            .groupChannelRowAccessory { item in
-                UnreadCountLabel(item: item)
-            }
-            .groupChannelSwipeActions { channel in
-                MarkAsReadButton(channel: channel) { error = $0 }
-            }
-            .groupChannelListToolbarItems {
-                MarkAllAsReadButton()
-            }
-            .errorAlert($error)
+            .groupChannelRowAccessory(UnreadCountRowAccessory())
+            .groupChannelSwipeActions(MarkAsReadSwipeActions())
+            .groupChannelListToolbarItems(MarkAllAsReadButton())
+            .environment(swipeActionError)
+            .errorAlert($swipeActionError.error)
         }
     }
 }
 
 // MARK: - Channel list
+
+/// The swipe action's view goes away when the swipe closes, so the app shows its error.
+@MainActor
+@Observable
+final class SwipeActionError {
+    var error: (any Error)?
+}
+
+struct UnreadCountRowAccessory: ContentProvider {
+    func makeBody(_ item: ChannelItem) -> some View {
+        UnreadCountLabel(item: item)
+    }
+}
+
+struct MarkAsReadSwipeActions: ContentProvider {
+    func makeBody(_ channel: GroupChannel) -> some View {
+        MarkAsReadButton(channel: channel)
+    }
+}
 
 struct UnreadCountLabel: View {
     let item: ChannelItem
@@ -60,7 +73,7 @@ struct UnreadCountLabel: View {
 /// The SDK resets the channel's unread count once the server confirms, and the list shows it.
 struct MarkAsReadButton: View {
     let channel: GroupChannel
-    let onError: (any Error) -> Void
+    @Environment(SwipeActionError.self) private var swipeActionError
 
     var body: some View {
         Button("Mark as Read", systemImage: "envelope.open") {
@@ -68,7 +81,7 @@ struct MarkAsReadButton: View {
                 do {
                     try await channel.markAsRead()
                 } catch {
-                    onError(error)
+                    swipeActionError.error = error
                 }
             }
         }
@@ -109,9 +122,7 @@ struct MarkAsReadChannelView: View {
 
     var body: some View {
         GroupChannelView(channel: channel)
-            .groupChannelHeader {
-                ReadReceiptBanner()
-            }
+            .groupChannelHeader(ReadReceiptBanner())
     }
 }
 

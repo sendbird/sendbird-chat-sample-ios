@@ -20,13 +20,21 @@ struct AddExtraDataMessageOpenChannelApp: App {
     var body: some Scene {
         WindowGroup {
             OpenChannelSampleView(title: "Add Extra Data to Message")
-                .messageMenuItems { item in
-                    ExtraDataMenuItems(item: item)
-                }
-                .messageAccessory { item in
-                    ExtraDataView(item: item)
-                }
+                .messageMenuItems(ExtraDataMessageMenu())
+                .messageAccessory(ExtraDataAccessory())
         }
+    }
+}
+
+struct ExtraDataMessageMenu: ContentProvider {
+    func makeBody(_ item: MessageItem) -> some View {
+        ExtraDataMenuItems(item: item)
+    }
+}
+
+struct ExtraDataAccessory: ContentProvider {
+    func makeBody(_ item: MessageItem) -> some View {
+        ExtraDataView(item: item)
     }
 }
 

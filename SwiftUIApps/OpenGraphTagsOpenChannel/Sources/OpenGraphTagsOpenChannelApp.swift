@@ -23,10 +23,14 @@ struct OpenGraphTagsOpenChannelApp: App {
     var body: some Scene {
         WindowGroup {
             OpenChannelSampleView(title: "Open Graph Tags")
-                .messageAccessory { item in
-                    LinkPreview(item: item)
-                }
+                .messageAccessory(LinkPreviewAccessory())
         }
+    }
+}
+
+struct LinkPreviewAccessory: ContentProvider {
+    func makeBody(_ item: MessageItem) -> some View {
+        LinkPreview(item: item)
     }
 }
 

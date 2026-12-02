@@ -7,11 +7,11 @@ import SwiftUI
 import PhotosUI
 @preconcurrency import SendbirdChatSDK
 
-/// Add sections with `.settingsSections { }`.
+/// Add sections with `.settingsSections(_:)`.
 public struct SettingsView: View {
     @Environment(ChatSession.self) private var session
     @Environment(\.settingsSections) private var extraSections
-    @Environment(\.willDisconnect) private var willDisconnect
+    @Environment(\.disconnectPreparation) private var disconnectPreparation
     @State private var isEditingProfile = false
     @State private var error: (any Error)?
 
@@ -34,14 +34,14 @@ public struct SettingsView: View {
                     Button("Edit Profile") { isEditingProfile = true }
                 }
 
-                extraSections?()
+                extraSections.map { AnyView($0) }
 
                 Section {
                     Button("Disconnect", role: .destructive) {
                         Task {
-                            guard let willDisconnect else { return await session.disconnect() }
+                            guard let disconnectPreparation else { return await session.disconnect() }
                             do {
-                                try await session.disconnect(willDisconnect: willDisconnect)
+                                try await session.disconnect(willDisconnect: disconnectPreparation.prepareToDisconnect)
                             } catch {
                                 self.error = error
                             }

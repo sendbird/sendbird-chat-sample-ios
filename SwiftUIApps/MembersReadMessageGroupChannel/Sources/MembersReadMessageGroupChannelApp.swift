@@ -28,17 +28,28 @@ struct MembersReadMessageGroupChannelApp: App {
 
 struct ReadMembersChannelView: View {
     let channel: GroupChannel
-    @State private var shownMessage: ShownMessage?
+    @State private var presenter = ReadMembersPresenter()
 
     var body: some View {
         GroupChannelView(channel: channel)
-            .messageAccessory { item in
-                ReadMembersButton(item: item) { shownMessage = $0 }
-            }
-            .sheet(item: $shownMessage) { shown in
+            .messageAccessory(ReadMembersAccessory())
+            .environment(presenter)
+            .sheet(item: $presenter.shownMessage) { shown in
                 ReadMembersView(message: shown.message)
                     .environment(shown.channelModel)
             }
+    }
+}
+
+@MainActor
+@Observable
+final class ReadMembersPresenter {
+    var shownMessage: ShownMessage?
+}
+
+struct ReadMembersAccessory: ContentProvider {
+    func makeBody(_ item: MessageItem) -> some View {
+        ReadMembersButton(item: item)
     }
 }
 
@@ -46,8 +57,8 @@ struct ReadMembersChannelView: View {
 /// channel update, which redraws the views that read `model.channel`. Supergroup channels don't keep read receipts.
 struct ReadMembersButton: View {
     let item: MessageItem
-    let showMembers: (ShownMessage) -> Void
     @Environment(GroupChannelModel.self) private var model
+    @Environment(ReadMembersPresenter.self) private var presenter
 
     var body: some View {
         let message = item.message
@@ -55,7 +66,7 @@ struct ReadMembersButton: View {
             // `includeAllMembers: false` leaves out the current user and the sender.
             let readMembers = model.channel.getReadMembers(message: message, includeAllMembers: false)
             Button {
-                showMembers(ShownMessage(message: message, channelModel: model))
+                presenter.shownMessage = ShownMessage(message: message, channelModel: model)
             } label: {
                 Label(readMembers.isEmpty ? "Not read yet" : "Read by \(readMembers.count)", systemImage: readMembers.isEmpty ? "eye.slash" : "eye")
                     .font(.caption)

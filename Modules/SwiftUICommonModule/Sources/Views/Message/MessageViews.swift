@@ -112,11 +112,11 @@ public struct MessageRow: View {
                             .foregroundStyle(.secondary)
                     }
                     if let customContent {
-                        customContent(item)
+                        customContent.body(item)
                     } else {
                         MessageBubble(item: item)
                     }
-                    accessory?(item)
+                    accessory?.body(item)
                     MessageStatusView(item: item)
                 }
                 if isMine == false {

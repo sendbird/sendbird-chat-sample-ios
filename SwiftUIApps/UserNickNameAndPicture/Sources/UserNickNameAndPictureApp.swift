@@ -29,17 +29,17 @@ struct UserNickNameAndPictureApp: App {
 
 /// Inside `SampleRootView`, so the navigation path goes away with the connected user.
 struct MainView: View {
-    @State private var path: [ChannelRoute<GroupChannel>] = []
+    @State private var navigation = GroupChannelNavigation()
     @State private var isSettingUpProfile = false
 
     var body: some View {
         TabView {
             Tab("Channels", systemImage: "bubble.left.and.bubble.right") {
-                NavigationStack(path: $path) {
+                NavigationStack(path: $navigation.path) {
                     GroupChannelListView()
                         .navigationDestination(for: ChannelRoute<GroupChannel>.self) { GroupChannelView(channel: $0.channel) }
                 }
-                .environment(\.openGroupChannel) { path.append(ChannelRoute($0)) }
+                .environment(navigation)
             }
             Tab("Settings", systemImage: "gearshape") {
                 ProfileView()

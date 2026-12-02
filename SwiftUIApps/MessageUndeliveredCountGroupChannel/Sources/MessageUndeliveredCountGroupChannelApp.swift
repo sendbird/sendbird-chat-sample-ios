@@ -20,10 +20,14 @@ struct MessageUndeliveredCountGroupChannelApp: App {
     var body: some Scene {
         WindowGroup {
             GroupChannelSampleView(title: "Message Undelivered Count")
-                .messageAccessory { item in
-                    DeliveryStatusLabel(item: item)
-                }
+                .messageAccessory(DeliveryStatusAccessory())
         }
+    }
+}
+
+struct DeliveryStatusAccessory: ContentProvider {
+    func makeBody(_ item: MessageItem) -> some View {
+        DeliveryStatusLabel(item: item)
     }
 }
 

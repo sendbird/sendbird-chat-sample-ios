@@ -30,7 +30,7 @@ struct DeleteMessageOpenChannelApp: App {
 struct DeleteMessageChannelView: View {
     let channel: OpenChannel
     @State private var deletions: MessageDeletionModel
-    @State private var pendingDeletion: MessageItem?
+    @State private var presenter = DeleteMessagePresenter()
     @State private var isNoticeVisible = false
     @State private var error: (any Error)?
 
@@ -41,17 +41,14 @@ struct DeleteMessageChannelView: View {
 
     var body: some View {
         OpenChannelView(channel: channel)
-            .messageMenuItems(replacingDefaults: true) { item in
-                DeleteMessageMenuItems(item: item) { pendingDeletion = $0 }
-            }
-            .openChannelHeader { [isNoticeVisible] in
-                DeletionNotice(isVisible: isNoticeVisible)
-            }
+            .messageMenuItems(replacingDefaults: true, DeleteMessageMenu())
+            .openChannelHeader(DeletionNotice(isVisible: isNoticeVisible))
+            .environment(presenter)
             .confirmationDialog(
                 "Delete this message for everyone?",
-                isPresented: $pendingDeletion.isPresent,
+                isPresented: $presenter.pendingDeletion.isPresent,
                 titleVisibility: .visible,
-                presenting: pendingDeletion
+                presenting: presenter.pendingDeletion
             ) { item in
                 Button("Delete for Everyone", role: .destructive) {
                     Task { await delete(item.message) }
@@ -82,11 +79,23 @@ struct DeleteMessageChannelView: View {
     }
 }
 
+@MainActor
+@Observable
+final class DeleteMessagePresenter {
+    var pendingDeletion: MessageItem?
+}
+
+struct DeleteMessageMenu: ContentProvider {
+    func makeBody(_ item: MessageItem) -> some View {
+        DeleteMessageMenuItems(item: item)
+    }
+}
+
 /// Replaces the default items, whose Delete would duplicate the sample's own.
 struct DeleteMessageMenuItems: View {
     let item: MessageItem
-    let onDeleteSentMessage: (MessageItem) -> Void
     @Environment(OpenChannelModel.self) private var model
+    @Environment(DeleteMessagePresenter.self) private var presenter
 
     var body: some View {
         let message = item.message
@@ -96,7 +105,7 @@ struct DeleteMessageMenuItems: View {
         if message.isMine {
             switch message.sendingStatus {
             case .succeeded:
-                Button("Delete", systemImage: "trash", role: .destructive) { onDeleteSentMessage(item) }
+                Button("Delete", systemImage: "trash", role: .destructive) { presenter.pendingDeletion = item }
             case .failed:
                 Button("Resend", systemImage: "arrow.clockwise") { Task { await model.resend(message) } }
                 Button("Delete", systemImage: "trash", role: .destructive) { Task { await model.delete(message) } }

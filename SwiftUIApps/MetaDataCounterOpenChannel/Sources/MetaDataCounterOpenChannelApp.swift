@@ -35,9 +35,7 @@ struct ChannelMetaChannelView: View {
 
     var body: some View {
         OpenChannelView(channel: meta.channel)
-            .openChannelHeader {
-                ChannelMetaHeader()
-            }
+            .openChannelHeader(ChannelMetaHeader())
             .environment(meta)
             .task { await meta.start() }
             .errorAlert($meta.error)

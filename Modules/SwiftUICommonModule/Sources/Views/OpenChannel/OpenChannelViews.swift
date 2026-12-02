@@ -54,7 +54,7 @@ struct OpenChannelListView: View {
                 Button("Create Channel", systemImage: "plus") { isCreatingChannel = true }
             }
             if let toolbarItems {
-                ToolbarItem(placement: .topBarLeading) { toolbarItems() }
+                ToolbarItem(placement: .topBarLeading) { AnyView(toolbarItems) }
             }
         }
         .sheet(isPresented: $isCreatingChannel, onDismiss: { Task { await channels.reload() } }) {
@@ -139,14 +139,14 @@ public struct OpenChannelView: View {
                             onDelete: { message in Task { await model.delete(message) } }
                         )
                     }
-                    messageMenuItems?(item)
+                    messageMenuItems?.body(item)
                 }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
-                header?()
+                header.map { AnyView($0) }
                 if let customInput {
-                    customInput()
+                    AnyView(customInput)
                 } else {
                     MessageInputBar(onSendText: model.sendMessage, onSendFile: model.sendFile)
                 }
@@ -179,7 +179,7 @@ public struct OpenChannelView: View {
 }
 
 /// Adds the channel menu to the toolbar. The screen presents what the menu opens, because a presentation attached
-/// to a toolbar item closes when the toolbar is rebuilt. Add items with `.openChannelMenuItems { }`.
+/// to a toolbar item closes when the toolbar is rebuilt. Add items with `.openChannelMenuItems(_:)`.
 struct OpenChannelMenu: ViewModifier {
     let onExit: () -> Void
     @Environment(OpenChannelModel.self) private var model
@@ -200,7 +200,7 @@ struct OpenChannelMenu: ViewModifier {
                         if isOperator {
                             Button("Rename Channel", systemImage: "pencil") { isRenaming = true }
                         }
-                        extraItems?(channel)
+                        extraItems?.body(channel)
                         Divider()
                         Button("Exit Channel", systemImage: "rectangle.portrait.and.arrow.right") { onExit() }
                         if isOperator {

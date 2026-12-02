@@ -28,26 +28,43 @@ struct AddRemoveOperatorsGroupChannelApp: App {
 
 struct OperatorsChannelView: View {
     let channel: GroupChannel
-    @State private var isManagingOperators = false
+    @State private var sheet = ManageOperatorsSheet()
 
     var body: some View {
         GroupChannelView(channel: channel)
-            .groupChannelHeader {
-                MyRoleBanner()
-            }
-            .groupChannelMenuItems { _ in
-                Button("Manage Operators", systemImage: "person.badge.key") { isManagingOperators = true }
-            }
-            .sheet(isPresented: $isManagingOperators) {
+            .groupChannelHeader(MyRoleBanner())
+            .groupChannelMenuItems(ManageOperatorsChannelMenu())
+            .environment(sheet)
+            .sheet(isPresented: $sheet.isPresented) {
                 NavigationStack {
                     ManageOperatorsView(channel: channel)
                         .toolbar {
                             ToolbarItem(placement: .confirmationAction) {
-                                Button("Done") { isManagingOperators = false }
+                                Button("Done") { sheet.isPresented = false }
                             }
                         }
                 }
             }
+    }
+}
+
+@MainActor
+@Observable
+final class ManageOperatorsSheet {
+    var isPresented = false
+}
+
+struct ManageOperatorsChannelMenu: ContentProvider {
+    func makeBody(_: GroupChannel) -> some View {
+        ManageOperatorsButton()
+    }
+}
+
+struct ManageOperatorsButton: View {
+    @Environment(ManageOperatorsSheet.self) private var sheet
+
+    var body: some View {
+        Button("Manage Operators", systemImage: "person.badge.key") { sheet.isPresented = true }
     }
 }
 

@@ -27,28 +27,39 @@ struct CopyMessageOpenChannelApp: App {
 
 struct CopyMessageChannelView: View {
     let channel: OpenChannel
-    @State private var copyingMessage: MessageItem?
+    @State private var presenter = CopyMessagePresenter()
 
     var body: some View {
         OpenChannelView(channel: channel)
-            .messageMenuItems { item in
-                CopyMenuItem(item: item) { copyingMessage = $0 }
-            }
-            .sheet(item: $copyingMessage) { item in
+            .messageMenuItems(CopyMessageMenu())
+            .environment(presenter)
+            .sheet(item: $presenter.copyingMessage) { item in
                 CopyMessageView(message: item.message, sourceChannel: channel)
             }
     }
 }
 
+@MainActor
+@Observable
+final class CopyMessagePresenter {
+    var copyingMessage: MessageItem?
+}
+
+struct CopyMessageMenu: ContentProvider {
+    func makeBody(_ item: MessageItem) -> some View {
+        CopyMenuItem(item: item)
+    }
+}
+
 struct CopyMenuItem: View {
     let item: MessageItem
-    let onCopy: (MessageItem) -> Void
+    @Environment(CopyMessagePresenter.self) private var presenter
 
     var body: some View {
         let message = item.message
         // The Sendbird docs describe copying the user's own messages.
         if message.isMine, message.sendingStatus == .succeeded, message is UserMessage || message is FileMessage {
-            Button("Copy to Channel", systemImage: "arrowshape.turn.up.right") { onCopy(item) }
+            Button("Copy to Channel", systemImage: "arrowshape.turn.up.right") { presenter.copyingMessage = item }
         }
     }
 }

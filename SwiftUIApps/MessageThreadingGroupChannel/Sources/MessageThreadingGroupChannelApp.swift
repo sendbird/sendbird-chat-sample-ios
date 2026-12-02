@@ -21,12 +21,20 @@ struct MessageThreadingGroupChannelApp: App {
             GroupChannelSampleView(title: "Message Threading") { channel in
                 ThreadedChannelView(channel: channel)
             }
-            .messageAccessory { item in
-                ThreadSummaryButton(item: item)
-            }
-            .messageMenuItems { item in
-                ReplyInThreadMenuItem(item: item)
-            }
+            .messageAccessory(ThreadSummaryAccessory())
+            .messageMenuItems(ReplyInThreadMessageMenu())
         }
+    }
+}
+
+struct ThreadSummaryAccessory: ContentProvider {
+    func makeBody(_ item: MessageItem) -> some View {
+        ThreadSummaryButton(item: item)
+    }
+}
+
+struct ReplyInThreadMessageMenu: ContentProvider {
+    func makeBody(_ item: MessageItem) -> some View {
+        ReplyInThreadMenuItem(item: item)
     }
 }

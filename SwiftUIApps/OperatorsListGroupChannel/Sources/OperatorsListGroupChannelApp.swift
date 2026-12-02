@@ -27,23 +27,42 @@ struct OperatorsListGroupChannelApp: App {
 
 struct OperatorListChannelView: View {
     let channel: GroupChannel
-    @State private var isShowingOperators = false
+    @State private var sheet = OperatorsSheet()
 
     var body: some View {
         GroupChannelView(channel: channel)
-            .groupChannelMenuItems { _ in
-                Button("Operators", systemImage: "person.badge.key") { isShowingOperators = true }
-            }
-            .sheet(isPresented: $isShowingOperators) {
+            .groupChannelMenuItems(OperatorsChannelMenu())
+            .environment(sheet)
+            .sheet(isPresented: $sheet.isPresented) {
                 NavigationStack {
                     OperatorListView(channel: channel)
                         .toolbar {
                             ToolbarItem(placement: .confirmationAction) {
-                                Button("Done") { isShowingOperators = false }
+                                Button("Done") { sheet.isPresented = false }
                             }
                         }
                 }
             }
+    }
+}
+
+@MainActor
+@Observable
+final class OperatorsSheet {
+    var isPresented = false
+}
+
+struct OperatorsChannelMenu: ContentProvider {
+    func makeBody(_: GroupChannel) -> some View {
+        OperatorsButton()
+    }
+}
+
+struct OperatorsButton: View {
+    @Environment(OperatorsSheet.self) private var sheet
+
+    var body: some View {
+        Button("Operators", systemImage: "person.badge.key") { sheet.isPresented = true }
     }
 }
 

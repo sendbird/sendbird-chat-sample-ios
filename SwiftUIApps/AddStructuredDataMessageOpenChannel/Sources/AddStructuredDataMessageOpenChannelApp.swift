@@ -19,13 +19,15 @@ struct AddStructuredDataMessageOpenChannelApp: App {
     var body: some Scene {
         WindowGroup {
             OpenChannelSampleView(title: "Add Structured Data to Message")
-                .openChannelInput {
-                    StructuredDataMessageInput()
-                }
-                .messageAccessory { item in
-                    StructuredDataView(item: item)
-                }
+                .openChannelInput(StructuredDataMessageInput())
+                .messageAccessory(StructuredDataAccessory())
         }
+    }
+}
+
+struct StructuredDataAccessory: ContentProvider {
+    func makeBody(_ item: MessageItem) -> some View {
+        StructuredDataView(item: item)
     }
 }
 

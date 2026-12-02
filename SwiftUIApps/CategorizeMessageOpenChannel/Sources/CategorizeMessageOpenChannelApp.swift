@@ -25,38 +25,68 @@ struct CategorizeMessageOpenChannelApp: App {
 }
 
 struct CategorizeMessageSampleView: View {
-    struct PinnedMessagesSheet: Identifiable {
-        let channel: OpenChannel
-        var id: String { channel.channelURL }
-    }
-
-    @State private var pinnedMessagesSheet: PinnedMessagesSheet?
+    @State private var sheet = PinnedMessagesSheet()
 
     var body: some View {
         OpenChannelSampleView(title: "Categorize Message")
-            .messageMenuItems { item in
-                PinMenuItems(item: item)
-            }
-            .messageAccessory { item in
-                if item.message.isInPinnedCategory {
-                    Label("Pinned", systemImage: "pin.fill")
-                        .font(.caption)
-                        .foregroundStyle(.orange)
-                }
-            }
-            .openChannelMenuItems { channel in
-                Button("Pinned Messages", systemImage: "pin") { pinnedMessagesSheet = PinnedMessagesSheet(channel: channel) }
-            }
-            .sheet(item: $pinnedMessagesSheet) { sheet in
+            .messageMenuItems(PinMessageMenu())
+            .messageAccessory(PinnedCategoryAccessory())
+            .openChannelMenuItems(PinnedMessagesChannelMenu())
+            .environment(sheet)
+            .sheet(item: $sheet.item) { item in
                 NavigationStack {
-                    PinnedMessagesView(channel: sheet.channel)
+                    PinnedMessagesView(channel: item.channel)
                         .toolbar {
                             ToolbarItem(placement: .confirmationAction) {
-                                Button("Done") { pinnedMessagesSheet = nil }
+                                Button("Done") { sheet.item = nil }
                             }
                         }
                 }
             }
+    }
+}
+
+struct PinMessageMenu: ContentProvider {
+    func makeBody(_ item: MessageItem) -> some View {
+        PinMenuItems(item: item)
+    }
+}
+
+struct PinnedCategoryAccessory: ContentProvider {
+    func makeBody(_ item: MessageItem) -> some View {
+        if item.message.isInPinnedCategory {
+            Label("Pinned", systemImage: "pin.fill")
+                .font(.caption)
+                .foregroundStyle(.orange)
+        }
+    }
+}
+
+@MainActor
+@Observable
+final class PinnedMessagesSheet {
+    struct Item: Identifiable {
+        let channel: OpenChannel
+        var id: String { channel.channelURL }
+    }
+
+    var item: Item?
+}
+
+struct PinnedMessagesChannelMenu: ContentProvider {
+    func makeBody(_ channel: OpenChannel) -> some View {
+        PinnedMessagesButton(channel: channel)
+    }
+}
+
+struct PinnedMessagesButton: View {
+    let channel: OpenChannel
+    @Environment(PinnedMessagesSheet.self) private var sheet
+
+    var body: some View {
+        Button("Pinned Messages", systemImage: "pin") {
+            sheet.item = PinnedMessagesSheet.Item(channel: channel)
+        }
     }
 }
 

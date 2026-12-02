@@ -58,3 +58,10 @@ extension PushTokenRegistration: @preconcurrency ConnectionDelegate {
         register()
     }
 }
+
+/// Unregisters the token when the user disconnects in Settings.
+extension PushTokenRegistration: DisconnectPreparing {
+    public func prepareToDisconnect() async throws {
+        try await unregister()
+    }
+}

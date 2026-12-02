@@ -19,13 +19,15 @@ struct MentionUsersInMessageOpenChannelApp: App {
     var body: some Scene {
         WindowGroup {
             OpenChannelSampleView(title: "Mention Users")
-                .openChannelInput {
-                    MentionMessageInput()
-                }
-                .messageAccessory { item in
-                    MentionsView(item: item)
-                }
+                .openChannelInput(MentionMessageInput())
+                .messageAccessory(MentionsAccessory())
         }
+    }
+}
+
+struct MentionsAccessory: ContentProvider {
+    func makeBody(_ item: MessageItem) -> some View {
+        MentionsView(item: item)
     }
 }
 

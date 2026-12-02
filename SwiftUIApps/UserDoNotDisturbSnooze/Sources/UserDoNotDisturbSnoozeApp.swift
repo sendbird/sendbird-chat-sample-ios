@@ -32,13 +32,13 @@ struct UserDoNotDisturbSnoozeApp: App {
     var body: some Scene {
         WindowGroup {
             GroupChannelSampleView(title: "Do Not Disturb")
-                .settingsSections {
-                    DoNotDisturbSection()
-                    SnoozeSection()
-                }
-                .onWillDisconnect { [push = appDelegate.push] in
-                    try await push.registration.unregister()
-                }
+                .settingsSections(
+                    Group {
+                        DoNotDisturbSection()
+                        SnoozeSection()
+                    }
+                )
+                .disconnectPreparation(appDelegate.push.registration)
                 .errorAlert(Bindable(appDelegate.push).error)
         }
     }

@@ -29,27 +29,44 @@ struct MutedAndBannedUsersListGroupChannelApp: App {
 
 struct RestrictedUsersChannelView: View {
     let channel: GroupChannel
-    @State private var isShowingRestrictedUsers = false
+    @State private var sheet = RestrictedUsersSheet()
 
     var body: some View {
         GroupChannelView(channel: channel)
-            .groupChannelMenuItems { channel in
-                if channel.myRole == .operator {
-                    Button("Muted and Banned Users", systemImage: "person.crop.circle.badge.xmark") {
-                        isShowingRestrictedUsers = true
-                    }
-                }
-            }
-            .sheet(isPresented: $isShowingRestrictedUsers) {
+            .groupChannelMenuItems(RestrictedUsersChannelMenu())
+            .environment(sheet)
+            .sheet(isPresented: $sheet.isPresented) {
                 NavigationStack {
                     RestrictedUsersView(channel: channel)
                         .toolbar {
                             ToolbarItem(placement: .confirmationAction) {
-                                Button("Done") { isShowingRestrictedUsers = false }
+                                Button("Done") { sheet.isPresented = false }
                             }
                         }
                 }
             }
+    }
+}
+
+@MainActor
+@Observable
+final class RestrictedUsersSheet {
+    var isPresented = false
+}
+
+struct RestrictedUsersChannelMenu: ContentProvider {
+    func makeBody(_ channel: GroupChannel) -> some View {
+        if channel.myRole == .operator {
+            RestrictedUsersButton()
+        }
+    }
+}
+
+struct RestrictedUsersButton: View {
+    @Environment(RestrictedUsersSheet.self) private var sheet
+
+    var body: some View {
+        Button("Muted and Banned Users", systemImage: "person.crop.circle.badge.xmark") { sheet.isPresented = true }
     }
 }
 

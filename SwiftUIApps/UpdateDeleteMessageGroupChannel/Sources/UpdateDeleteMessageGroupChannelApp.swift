@@ -35,27 +35,36 @@ struct UpdateDeleteMessageGroupChannelApp: App {
 }
 
 struct ModeratedChannelView: View {
-    let channel: GroupChannel
-    @State private var editingMessage: UserMessage?
-    @State private var error: (any Error)?
+    @State private var moderation: OperatorModeration
 
-    var body: some View {
-        GroupChannelView(channel: channel)
-            .messageMenuItems { item in
-                OperatorMessageMenuItems(
-                    message: item.message,
-                    onEdit: { editingMessage = $0 },
-                    onDelete: { message in Task { await delete(message) } }
-                )
-            }
-            // The context menu closes when an item is chosen, so the edit prompt belongs to the channel screen.
-            .textPrompt("Edit Message", item: $editingMessage, initialText: \.message) { message, text in
-                Task { await update(message, text: text) }
-            }
-            .errorAlert($error)
+    init(channel: GroupChannel) {
+        _moderation = State(initialValue: OperatorModeration(channel: channel))
     }
 
-    private func update(_ message: UserMessage, text: String) async {
+    var body: some View {
+        GroupChannelView(channel: moderation.channel)
+            .messageMenuItems(OperatorMessageMenu())
+            .environment(moderation)
+            // The context menu closes when an item is chosen, so the edit prompt belongs to the channel screen.
+            .textPrompt("Edit Message", item: $moderation.editingMessage, initialText: \.message) { message, text in
+                Task { await moderation.update(message, text: text) }
+            }
+            .errorAlert($moderation.error)
+    }
+}
+
+@MainActor
+@Observable
+final class OperatorModeration {
+    let channel: GroupChannel
+    var editingMessage: UserMessage?
+    var error: (any Error)?
+
+    init(channel: GroupChannel) {
+        self.channel = channel
+    }
+
+    func update(_ message: UserMessage, text: String) async {
         do {
             try await channel.updateUserMessage(messageId: message.messageId, params: UserMessageUpdateParams(message: text))
         } catch {
@@ -63,7 +72,7 @@ struct ModeratedChannelView: View {
         }
     }
 
-    private func delete(_ message: BaseMessage) async {
+    func delete(_ message: BaseMessage) async {
         do {
             try await channel.deleteMessage(message)
         } catch {
@@ -72,18 +81,23 @@ struct ModeratedChannelView: View {
     }
 }
 
+struct OperatorMessageMenu: ContentProvider {
+    func makeBody(_ item: MessageItem) -> some View {
+        OperatorMessageMenuItems(message: item.message)
+    }
+}
+
 struct OperatorMessageMenuItems: View {
     let message: BaseMessage
-    let onEdit: (UserMessage) -> Void
-    let onDelete: (BaseMessage) -> Void
     @Environment(GroupChannelModel.self) private var model
+    @Environment(OperatorModeration.self) private var moderation
 
     var body: some View {
         if message.isMine == false, message is AdminMessage == false, model.channel.myRole == .operator {
             if let userMessage = message as? UserMessage {
-                Button("Edit as Operator", systemImage: "pencil") { onEdit(userMessage) }
+                Button("Edit as Operator", systemImage: "pencil") { moderation.editingMessage = userMessage }
             }
-            Button("Delete as Operator", systemImage: "trash", role: .destructive) { onDelete(message) }
+            Button("Delete as Operator", systemImage: "trash", role: .destructive) { Task { await moderation.delete(message) } }
         }
     }
 }

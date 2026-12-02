@@ -28,23 +28,13 @@ struct HideOrArchiveGroupChannelApp: App {
 
 struct HideOrArchiveSampleView: View {
     @State private var isShowingHiddenChannels = false
-    @State private var error: (any Error)?
+    @State private var hiding = ChannelHiding()
 
     var body: some View {
         GroupChannelSampleView(title: "Hide or Archive Channels", makeQuery: Self.unhiddenChannelsQuery)
-            .groupChannelSwipeActions { channel in
-                Button("Hide", systemImage: "eye.slash") {
-                    hide(channel, allowAutoUnhide: true)
-                }
-                .tint(.gray)
-                Button("Archive", systemImage: "archivebox") {
-                    hide(channel, allowAutoUnhide: false)
-                }
-                .tint(.orange)
-            }
-            .groupChannelListToolbarItems {
-                Button("Hidden Channels", systemImage: "archivebox") { isShowingHiddenChannels = true }
-            }
+            .groupChannelSwipeActions(HideSwipeActions())
+            .groupChannelListToolbarItems(HiddenChannelsButton(isShowing: $isShowingHiddenChannels))
+            .environment(hiding)
             .sheet(isPresented: $isShowingHiddenChannels) {
                 NavigationStack {
                     HiddenChannelListView()
@@ -55,7 +45,7 @@ struct HideOrArchiveSampleView: View {
                         }
                 }
             }
-            .errorAlert($error)
+            .errorAlert($hiding.error)
     }
 
     nonisolated static func unhiddenChannelsQuery() -> GroupChannelListQuery {
@@ -66,16 +56,59 @@ struct HideOrArchiveSampleView: View {
             $0.channelHiddenStateFilter = .unhiddenOnly
         }
     }
+}
+
+@MainActor
+@Observable
+final class ChannelHiding {
+    var error: (any Error)?
 
     /// The list's collection removes the channel when the server's channel-hidden event arrives.
-    private func hide(_ channel: GroupChannel, allowAutoUnhide: Bool) {
-        Task {
-            do {
-                try await channel.hide(hidePreviousMessages: false, allowAutoUnhide: allowAutoUnhide)
-            } catch {
-                self.error = error
-            }
+    func hide(_ channel: GroupChannel, allowAutoUnhide: Bool) async {
+        do {
+            try await channel.hide(hidePreviousMessages: false, allowAutoUnhide: allowAutoUnhide)
+        } catch {
+            self.error = error
         }
+    }
+}
+
+struct HideSwipeActions: ContentProvider {
+    func makeBody(_ channel: GroupChannel) -> some View {
+        HideButton(channel: channel)
+        ArchiveButton(channel: channel)
+    }
+}
+
+struct HideButton: View {
+    let channel: GroupChannel
+    @Environment(ChannelHiding.self) private var hiding
+
+    var body: some View {
+        Button("Hide", systemImage: "eye.slash") {
+            Task { await hiding.hide(channel, allowAutoUnhide: true) }
+        }
+        .tint(.gray)
+    }
+}
+
+struct ArchiveButton: View {
+    let channel: GroupChannel
+    @Environment(ChannelHiding.self) private var hiding
+
+    var body: some View {
+        Button("Archive", systemImage: "archivebox") {
+            Task { await hiding.hide(channel, allowAutoUnhide: false) }
+        }
+        .tint(.orange)
+    }
+}
+
+struct HiddenChannelsButton: View {
+    @Binding var isShowing: Bool
+
+    var body: some View {
+        Button("Hidden Channels", systemImage: "archivebox") { isShowing = true }
     }
 }
 

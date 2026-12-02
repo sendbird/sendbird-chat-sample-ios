@@ -23,10 +23,14 @@ struct OpenGraphTagsGroupChannelApp: App {
     var body: some Scene {
         WindowGroup {
             GroupChannelSampleView(title: "Open Graph Tags")
-                .messageAccessory { item in
-                    OGMetaDataView(item: item)
-                }
+                .messageAccessory(OGMetaDataAccessory())
         }
+    }
+}
+
+struct OGMetaDataAccessory: ContentProvider {
+    func makeBody(_ item: MessageItem) -> some View {
+        OGMetaDataView(item: item)
     }
 }
 

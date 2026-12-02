@@ -32,35 +32,59 @@ struct ReportMessageUserOpenChannelApp: App {
 
 struct ReportOpenChannelView: View {
     let channel: OpenChannel
-    @State private var reportTarget: ReportTarget?
+    @State private var presenter = ReportPresenter()
 
     var body: some View {
         OpenChannelView(channel: channel)
-            .messageMenuItems { item in
-                ReportMessageMenuItems(message: item.message, channel: channel) { reportTarget = $0 }
-            }
-            .openChannelMenuItems { channel in
-                Button("Report Channel", systemImage: "exclamationmark.bubble") {
-                    reportTarget = ReportTarget(kind: .channel, channel: channel)
-                }
-            }
-            .reportSheet(target: $reportTarget)
+            .messageMenuItems(ReportMessageMenu())
+            .openChannelMenuItems(ReportChannelMenu())
+            .environment(presenter)
+            .reportSheet(target: $presenter.target)
+    }
+}
+
+@MainActor
+@Observable
+final class ReportPresenter {
+    var target: ReportTarget?
+}
+
+struct ReportMessageMenu: ContentProvider {
+    func makeBody(_ item: MessageItem) -> some View {
+        ReportMessageMenuItems(message: item.message)
+    }
+}
+
+struct ReportChannelMenu: ContentProvider {
+    func makeBody(_ channel: OpenChannel) -> some View {
+        ReportChannelButton(channel: channel)
+    }
+}
+
+struct ReportChannelButton: View {
+    let channel: OpenChannel
+    @Environment(ReportPresenter.self) private var presenter
+
+    var body: some View {
+        Button("Report Channel", systemImage: "exclamationmark.bubble") {
+            presenter.target = ReportTarget(kind: .channel, channel: channel)
+        }
     }
 }
 
 struct ReportMessageMenuItems: View {
     let message: BaseMessage
-    let channel: OpenChannel
-    let onReport: (ReportTarget) -> Void
+    @Environment(OpenChannelModel.self) private var model
+    @Environment(ReportPresenter.self) private var presenter
 
     var body: some View {
         if message.isMine == false, message is AdminMessage == false {
             Button("Report Message", systemImage: "exclamationmark.bubble") {
-                onReport(ReportTarget(kind: .message(message), channel: channel))
+                presenter.target = ReportTarget(kind: .message(message), channel: model.channel)
             }
             if let sender = message.sender {
                 Button("Report \(sender.displayName)", systemImage: "person.crop.circle.badge.exclamationmark") {
-                    onReport(ReportTarget(kind: .user(sender), channel: channel))
+                    presenter.target = ReportTarget(kind: .user(sender), channel: model.channel)
                 }
             }
         }

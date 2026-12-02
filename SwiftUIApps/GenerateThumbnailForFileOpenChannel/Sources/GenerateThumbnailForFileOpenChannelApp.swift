@@ -19,13 +19,15 @@ struct GenerateThumbnailForFileOpenChannelApp: App {
     var body: some Scene {
         WindowGroup {
             OpenChannelSampleView(title: "Generate Thumbnails")
-                .openChannelInput {
-                    ThumbnailMessageInput()
-                }
-                .messageAccessory { item in
-                    ThumbnailsView(item: item)
-                }
+                .openChannelInput(ThumbnailMessageInput())
+                .messageAccessory(ThumbnailsAccessory())
         }
+    }
+}
+
+struct ThumbnailsAccessory: ContentProvider {
+    func makeBody(_ item: MessageItem) -> some View {
+        ThumbnailsView(item: item)
     }
 }
 

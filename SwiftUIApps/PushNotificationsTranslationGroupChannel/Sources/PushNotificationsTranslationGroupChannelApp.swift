@@ -30,12 +30,8 @@ struct PushNotificationsTranslationGroupChannelApp: App {
     var body: some Scene {
         WindowGroup {
             GroupChannelSampleView(title: "Push Translation")
-                .settingsSections {
-                    PreferredLanguagesSection()
-                }
-                .onWillDisconnect { [push = appDelegate.push] in
-                    try await push.registration.unregister()
-                }
+                .settingsSections(PreferredLanguagesSection())
+                .disconnectPreparation(appDelegate.push.registration)
                 .errorAlert(Bindable(appDelegate.push).error)
         }
     }

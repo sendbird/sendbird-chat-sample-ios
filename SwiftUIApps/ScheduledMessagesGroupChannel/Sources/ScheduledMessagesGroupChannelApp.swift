@@ -21,12 +21,8 @@ struct ScheduledMessagesGroupChannelApp: App {
             GroupChannelSampleView(title: "Scheduled Messages") { channel in
                 ScheduledMessagesChannelView(channel: channel)
             }
-            .groupChannelHeader {
-                ScheduledMessagesBar()
-            }
-            .groupChannelInput {
-                ScheduledMessageInputBar()
-            }
+            .groupChannelHeader(ScheduledMessagesBar())
+            .groupChannelInput(ScheduledMessageInputBar())
         }
     }
 }

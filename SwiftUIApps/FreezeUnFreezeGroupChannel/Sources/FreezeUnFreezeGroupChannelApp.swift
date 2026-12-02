@@ -21,11 +21,17 @@ struct FreezeUnFreezeGroupChannelApp: App {
         WindowGroup {
             GroupChannelSampleView(title: "Freeze/Unfreeze Channel") { channel in
                 GroupChannelView(channel: channel)
-                    .groupChannelMenuItems { _ in FreezeMenuItem() }
-                    .groupChannelHeader { FrozenBanner() }
-                    .groupChannelInput { FrozenAwareMessageInput() }
+                    .groupChannelMenuItems(FreezeChannelMenu())
+                    .groupChannelHeader(FrozenBanner())
+                    .groupChannelInput(FrozenAwareMessageInput())
             }
         }
+    }
+}
+
+struct FreezeChannelMenu: ContentProvider {
+    func makeBody(_: GroupChannel) -> some View {
+        FreezeMenuItem()
     }
 }
 

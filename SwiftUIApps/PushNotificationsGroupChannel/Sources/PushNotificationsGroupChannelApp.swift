@@ -29,17 +29,17 @@ struct PushNotificationsGroupChannelApp: App {
     var body: some Scene {
         WindowGroup {
             GroupChannelSampleView(title: "Push Notifications")
-                .settingsSections {
-                    PushSettingsSection(push: appDelegate.push)
-                }
-                .groupChannelMenuItems { _ in
-                    ChannelPushTriggerMenu()
-                }
+                .settingsSections(PushSettingsSection(push: appDelegate.push))
+                .groupChannelMenuItems(PushTriggerChannelMenu())
                 .modifier(OpenTappedNotification(push: appDelegate.push))
-                .onWillDisconnect { [push = appDelegate.push] in
-                    try await push.unregisterForLogout()
-                }
+                .disconnectPreparation(appDelegate.push)
         }
+    }
+}
+
+struct PushTriggerChannelMenu: ContentProvider {
+    func makeBody(_: GroupChannel) -> some View {
+        ChannelPushTriggerMenu()
     }
 }
 
@@ -47,7 +47,7 @@ struct PushNotificationsGroupChannelApp: App {
 
 @MainActor
 @Observable
-final class PushNotificationState {
+final class PushNotificationState: DisconnectPreparing {
     var tokenStatus = "Waiting for the device token…"
     var deviceToken: Data?
     var isRegistered = false
@@ -76,7 +76,7 @@ final class PushNotificationState {
 
     /// Keeps `wantsPush`, so the token is registered again when the next user connects.
     /// Throws when unregistering fails, so the user stays connected instead of leaving the token registered.
-    func unregisterForLogout() async throws {
+    func prepareToDisconnect() async throws {
         guard isRegistered else { return }
         do {
             try await registration.unregister()

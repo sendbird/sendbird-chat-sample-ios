@@ -26,20 +26,25 @@ struct CategorizeMessageGroupChannelApp: App {
             GroupChannelSampleView(title: "Categorize Messages") { channel in
                 CategorizedChannelView(channel: channel)
             }
-            .messageAccessory { item in
-                let message = item.message
-                if let category = MessageCategory(customType: message.customType) {
-                    CategoryLabel(category: category)
-                        .accessibilityElement(children: .combine)
-                }
-            }
-            .messageMenuItems { item in
-                CategoryMenuItems(item: item)
-            }
-            .groupChannelInput {
-                CategorizedMessageInput()
-            }
+            .messageAccessory(CategoryAccessory())
+            .messageMenuItems(CategoryMessageMenu())
+            .groupChannelInput(CategorizedMessageInput())
         }
+    }
+}
+
+struct CategoryAccessory: ContentProvider {
+    func makeBody(_ item: MessageItem) -> some View {
+        if let category = MessageCategory(customType: item.message.customType) {
+            CategoryLabel(category: category)
+                .accessibilityElement(children: .combine)
+        }
+    }
+}
+
+struct CategoryMessageMenu: ContentProvider {
+    func makeBody(_ item: MessageItem) -> some View {
+        CategoryMenuItems(item: item)
     }
 }
 

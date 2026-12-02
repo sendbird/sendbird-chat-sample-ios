@@ -27,23 +27,42 @@ struct OrderedMembersOperatorsGroupChannelApp: App {
 
 struct OrderedMembersChannelView: View {
     let channel: GroupChannel
-    @State private var isShowingMembers = false
+    @State private var sheet = OrderedMembersSheet()
 
     var body: some View {
         GroupChannelView(channel: channel)
-            .groupChannelMenuItems { _ in
-                Button("Ordered Members", systemImage: "list.number") { isShowingMembers = true }
-            }
-            .sheet(isPresented: $isShowingMembers) {
+            .groupChannelMenuItems(OrderedMembersChannelMenu())
+            .environment(sheet)
+            .sheet(isPresented: $sheet.isPresented) {
                 NavigationStack {
                     OrderedMemberListView(channel: channel)
                         .toolbar {
                             ToolbarItem(placement: .confirmationAction) {
-                                Button("Done") { isShowingMembers = false }
+                                Button("Done") { sheet.isPresented = false }
                             }
                         }
                 }
             }
+    }
+}
+
+@MainActor
+@Observable
+final class OrderedMembersSheet {
+    var isPresented = false
+}
+
+struct OrderedMembersChannelMenu: ContentProvider {
+    func makeBody(_: GroupChannel) -> some View {
+        OrderedMembersButton()
+    }
+}
+
+struct OrderedMembersButton: View {
+    @Environment(OrderedMembersSheet.self) private var sheet
+
+    var body: some View {
+        Button("Ordered Members", systemImage: "list.number") { sheet.isPresented = true }
     }
 }
 
