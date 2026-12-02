@@ -38,7 +38,6 @@ struct MentionMessageInput: View {
         VStack(spacing: 0) {
             HStack {
                 Button("Mention", systemImage: "at") { isPickingUsers = true }
-                    .accessibilityIdentifier("mention.pick")
                 ScrollView(.horizontal) {
                     HStack {
                         ForEach(mentionedUsers, id: \.userId) { user in
@@ -47,7 +46,6 @@ struct MentionMessageInput: View {
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 4)
                                 .background(Color.accentColor.opacity(0.15), in: .capsule)
-                                .accessibilityIdentifier("mention.chip.\(user.userId)")
                         }
                     }
                 }
@@ -63,7 +61,6 @@ struct MentionMessageInput: View {
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
                             Button("Done") { isPickingUsers = false }
-                                .accessibilityIdentifier("sheet.done")
                         }
                     }
             }
@@ -100,7 +97,6 @@ struct MentionPickerView: View {
                 .labelStyle(.iconOnly)
                 .font(.title3)
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
-                .accessibilityIdentifier("mention.select.\(user.userId)")
             }
         }
     }
@@ -121,12 +117,10 @@ struct MentionsView: View {
                 Text(message.mentionedUsers.map { "@\($0.displayName)" }.joined(separator: " "))
                     .font(.caption)
                     .foregroundStyle(Color.accentColor)
-                    .accessibilityIdentifier("mentions.\(message.mentionedUsers.map(\.userId).joined(separator: ","))")
                 if mentionsCurrentUser, message.isMine == false {
                     Label("Mentioned you", systemImage: "at.circle.fill")
                         .font(.caption.bold())
                         .foregroundStyle(.orange)
-                        .accessibilityIdentifier("mention.you")
                 }
             }
         }

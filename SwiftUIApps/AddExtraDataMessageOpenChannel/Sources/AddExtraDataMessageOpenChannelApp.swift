@@ -92,7 +92,6 @@ struct ExtraDataView: View {
                     Label(text, systemImage: "tag")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("extraData.\(text)")
                 }
             }
         }

@@ -157,14 +157,12 @@ struct ThreadSummaryView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
-                .accessibilityIdentifier("thread.parent.\(parentText)")
         } else if replyCounts.replyCount(of: message) > 0 {
             let count = replyCounts.replyCount(of: message)
             Button(count == 1 ? "1 reply" : "\(count) replies") {
                 onOpen(OpenThread(parent: message, channelModel: model))
             }
             .font(.caption.bold())
-            .accessibilityIdentifier("thread.replies.\(message.message)")
         }
     }
 }
@@ -189,7 +187,6 @@ struct ThreadView: View {
                     if thread.isParentDeleted {
                         Text("This message was deleted.")
                             .foregroundStyle(.secondary)
-                            .accessibilityIdentifier("thread.parentDeleted")
                     } else {
                         MessageRow(item: MessageItem(message: thread.parent))
                     }
@@ -200,13 +197,11 @@ struct ThreadView: View {
                                 .foregroundStyle(.secondary)
                             Button("Retry") { Task { await thread.load() } }
                                 .font(.caption.bold())
-                                .accessibilityIdentifier("thread.retry")
                         }
                     } else {
                         Text(thread.replyCount == 1 ? "1 reply" : "\(thread.replyCount) replies")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                            .accessibilityIdentifier("thread.replyCount")
                     }
                 }
                 .padding()
@@ -220,7 +215,6 @@ struct ThreadView: View {
                         .frame(maxWidth: .infinity)
                         .padding()
                         .background(.bar)
-                        .accessibilityIdentifier("thread.replyDisabled")
                 } else {
                     MessageInputBar(placeholder: "Reply", onSendText: thread.sendReply)
                 }
@@ -230,7 +224,6 @@ struct ThreadView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
-                        .accessibilityIdentifier("sheet.done")
                 }
             }
             .task { await thread.start() }

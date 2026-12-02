@@ -58,7 +58,6 @@ public struct MessageListView<Row: View>: View {
         .defaultScrollAnchor(.bottom, for: .initialOffset)
         .defaultScrollAnchor(.bottom, for: .sizeChanges)
         .scrollDismissesKeyboard(.interactively)
-        .accessibilityIdentifier("messageList")
         .onScrollGeometryChange(for: CGFloat.self) { geometry in
             geometry.containerSize.height
         } action: { _, height in
@@ -149,7 +148,6 @@ public struct MessageBubble: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("message.\(message.message.isEmpty ? (message as? FileMessage)?.name ?? "" : message.message)")
     }
 }
 
@@ -252,13 +250,11 @@ public struct MessageInputBar<Accessory: View>: View {
                         .labelStyle(.iconOnly)
                         .font(.title2)
                 }
-                .accessibilityIdentifier("messageInput.attach")
             }
 
             TextField(placeholder, text: text, axis: .vertical)
                 .lineLimit(1...5)
                 .textFieldStyle(.roundedBorder)
-                .accessibilityIdentifier("messageInput.text")
 
             accessory
 
@@ -272,7 +268,6 @@ public struct MessageInputBar<Accessory: View>: View {
                     .font(.title2)
             }
             .disabled(text.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            .accessibilityIdentifier("messageInput.send")
         }
         .padding(.horizontal)
         .padding(.vertical, 8)

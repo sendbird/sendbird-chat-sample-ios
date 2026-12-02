@@ -42,7 +42,6 @@ struct CategorizeMessageSampleView: View {
                     Label("Pinned", systemImage: "pin.fill")
                         .font(.caption)
                         .foregroundStyle(.orange)
-                        .accessibilityIdentifier("category.Pinned")
                 }
             }
             .openChannelMenuItems { channel in
@@ -54,7 +53,6 @@ struct CategorizeMessageSampleView: View {
                         .toolbar {
                             ToolbarItem(placement: .confirmationAction) {
                                 Button("Done") { pinnedMessagesSheet = nil }
-                                    .accessibilityIdentifier("sheet.done")
                             }
                         }
                 }
@@ -109,7 +107,6 @@ struct PinnedMessagesView: View {
                 .listRowSeparator(.hidden)
         }
         .listStyle(.plain)
-        .accessibilityIdentifier("pinnedMessagesList")
         .overlay {
             if isLoading {
                 ProgressView()
@@ -118,7 +115,6 @@ struct PinnedMessagesView: View {
                     Label("Couldn't Load Pinned Messages", systemImage: "exclamationmark.triangle")
                 } actions: {
                     Button("Retry") { Task { await load() } }
-                        .accessibilityIdentifier("pinnedMessages.retry")
                 }
             } else if messages.isEmpty {
                 ContentUnavailableView("No Pinned Messages", systemImage: "pin.slash")

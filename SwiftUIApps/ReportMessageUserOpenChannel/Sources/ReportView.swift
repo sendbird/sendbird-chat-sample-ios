@@ -84,7 +84,6 @@ struct ReportView: View {
                             Text("Couldn't load the report categories.").foregroundStyle(.secondary)
                             Spacer()
                             Button("Retry") { Task { await loadCategories() } }
-                                .accessibilityIdentifier("report.retry")
                         }
                     } else {
                         ProgressView().frame(maxWidth: .infinity)
@@ -101,12 +100,10 @@ struct ReportView: View {
                                 }
                             }
                         }
-                        .accessibilityIdentifier("report.category.\(category.name)")
                     }
                 }
                 Section("Description") {
                     TextField("Optional", text: $reportDescription, axis: .vertical)
-                        .accessibilityIdentifier("report.description")
                 }
             }
             .navigationTitle(target.title)
@@ -118,7 +115,6 @@ struct ReportView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Report") { Task { await send() } }
                         .disabled(selectedCategory == nil || isSending)
-                        .accessibilityIdentifier("report.submit")
                 }
             }
             .task { await loadCategories() }

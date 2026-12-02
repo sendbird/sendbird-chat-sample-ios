@@ -51,7 +51,6 @@ struct BanChannelView: View {
                         .toolbar {
                             ToolbarItem(placement: .confirmationAction) {
                                 Button("Done") { isManagingBans = false }
-                                    .accessibilityIdentifier("sheet.done")
                             }
                         }
                 }
@@ -81,7 +80,6 @@ struct BanMembersView: View {
             }
             .pickerStyle(.segmented)
             .padding()
-            .accessibilityIdentifier("ban.page")
 
             switch page {
             case .members:
@@ -147,7 +145,6 @@ struct BannedUserListView<Accessory: View>: View {
                     Spacer()
                     accessory(user)
                 }
-                .accessibilityIdentifier("banned.\(user.userId)")
             }
             if users.hasNext, users.items.isEmpty == false {
                 NextPageRow(id: users.items.count, hasFailed: users.hasFailedNextPage, load: users.loadNextPage)

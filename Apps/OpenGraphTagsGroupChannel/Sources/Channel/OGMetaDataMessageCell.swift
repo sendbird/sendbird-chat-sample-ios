@@ -73,8 +73,6 @@ class OGMetaDataMessageCell: BasicMessageCell {
         ogStackView.addArrangedSubview(descriptionLabel)
         ogStackView.addArrangedSubview(ogImage)
         contentStackView.addArrangedSubview(ogStackView)
-        titleLabel.accessibilityIdentifier = "og.title"
-        urlLabel.accessibilityIdentifier = "og.url"
     }
     
     func updateMessageDetails(

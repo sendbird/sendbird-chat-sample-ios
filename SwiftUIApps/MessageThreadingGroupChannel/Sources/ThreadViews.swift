@@ -61,7 +61,6 @@ struct ThreadSummaryButton: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(threadInfo.replyCount == 1 ? "1 reply" : "\(threadInfo.replyCount) replies")
             .accessibilityAddTraits(.isButton)
-            .accessibilityIdentifier("thread.\(message.message)")
         }
     }
 }
@@ -248,7 +247,6 @@ struct ThreadView: View {
                     if model.isParentDeleted {
                         Text("This message was deleted.")
                             .foregroundStyle(.secondary)
-                            .accessibilityIdentifier("thread.parentDeleted")
                     } else {
                         MessageRow(item: item)
                     }
@@ -260,7 +258,6 @@ struct ThreadView: View {
                             Button("Retry") { Task { await model.load() } }
                                 .font(.caption.bold())
                                 .buttonStyle(.borderless)
-                                .accessibilityIdentifier("thread.retry")
                         }
                         .padding(.vertical, 4)
                     } else {
@@ -268,7 +265,6 @@ struct ThreadView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .padding(.vertical, 4)
-                            .accessibilityIdentifier("thread.replyCount")
                     }
                     Divider()
                 }
@@ -284,7 +280,6 @@ struct ThreadView: View {
                     .frame(maxWidth: .infinity)
                     .padding()
                     .background(.bar)
-                    .accessibilityIdentifier("thread.replyDisabled")
             } else {
                 MessageInputBar(placeholder: "Reply in thread", onSendText: model.sendReply)
             }

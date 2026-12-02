@@ -64,18 +64,15 @@ struct PreferredLanguagesSection: View {
                     }
                 ))
                 .disabled(selection.contains(code) == false && selection.count >= maxLanguageCount)
-                .accessibilityIdentifier("translation.language.\(code)")
             }
             Button("Save Languages") { Task { await save() } }
                 .disabled(isSaving || selection == savedLanguages)
-                .accessibilityIdentifier("translation.save")
         } header: {
             Text("Push Notification Languages")
         } footer: {
             VStack(alignment: .leading) {
                 Text("Choose up to four languages. Notifications use the first one.")
                 Text("Saved: \(savedLanguages.isEmpty ? "none" : savedLanguages.joined(separator: ", "))")
-                    .accessibilityIdentifier("translation.saved")
             }
         }
         .onAppear {

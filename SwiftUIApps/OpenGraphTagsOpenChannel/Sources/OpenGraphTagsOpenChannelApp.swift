@@ -51,7 +51,6 @@ struct LinkPreview: View {
                         Text(title)
                             .font(.subheadline.bold())
                             .lineLimit(2)
-                            .accessibilityIdentifier("og.title")
                     }
                     if let desc = ogMetaData.desc {
                         Text(desc).font(.caption).foregroundStyle(.secondary).lineLimit(3)

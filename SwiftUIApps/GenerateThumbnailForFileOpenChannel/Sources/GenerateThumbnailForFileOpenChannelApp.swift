@@ -57,7 +57,6 @@ struct ThumbnailsView: View {
         if let message = item.message as? FileMessage, let thumbnails = message.thumbnails, thumbnails.isEmpty == false {
             HStack(alignment: .bottom, spacing: 8) {
                 ForEach(thumbnails, id: \.url) { thumbnail in
-                    let maxSize = "\(Int(thumbnail.maxSize.width))x\(Int(thumbnail.maxSize.height))"
                     VStack(spacing: 2) {
                         AsyncImage(url: URL(string: thumbnail.url)) { image in
                             image.resizable().scaledToFit()
@@ -74,7 +73,6 @@ struct ThumbnailsView: View {
                         }
                     }
                     .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("thumbnail.\(maxSize)")
                 }
             }
         }

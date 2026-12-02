@@ -32,7 +32,6 @@ struct OpenChannelListView: View {
                         }
                     }
                 }
-                .accessibilityIdentifier("openChannel.\(channel.displayName)")
             }
             // The first page comes from `.task(id: searchText)`.
             if channels.hasNext, channels.items.isEmpty == false {
@@ -53,7 +52,6 @@ struct OpenChannelListView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("Create Channel", systemImage: "plus") { isCreatingChannel = true }
-                    .accessibilityIdentifier("openChannelList.create")
             }
             if let toolbarItems {
                 ToolbarItem(placement: .topBarLeading) { toolbarItems() }
@@ -84,7 +82,6 @@ struct CreateOpenChannelView: View {
         NavigationStack {
             Form {
                 TextField("Channel Name", text: $name)
-                    .accessibilityIdentifier("createOpenChannel.name")
             }
             .navigationTitle("New Open Channel")
             .navigationBarTitleDisplayMode(.inline)
@@ -95,7 +92,6 @@ struct CreateOpenChannelView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Create") { Task { await create() } }
                         .disabled(name.isEmpty || isCreating)
-                        .accessibilityIdentifier("createOpenChannel.create")
                 }
             }
             .errorAlert($error)
@@ -213,7 +209,6 @@ struct OpenChannelMenu: ViewModifier {
                     } label: {
                         Label("More", systemImage: "ellipsis.circle")
                     }
-                    .accessibilityIdentifier("channel.menu")
                 }
             }
             .sheet(isPresented: $isShowingParticipants) {
@@ -222,7 +217,6 @@ struct OpenChannelMenu: ViewModifier {
                         .toolbar {
                             ToolbarItem(placement: .confirmationAction) {
                                 Button("Done") { isShowingParticipants = false }
-                                    .accessibilityIdentifier("sheet.done")
                             }
                         }
                 }
@@ -275,7 +269,6 @@ public struct ParticipantListView<Accessory: View>: View {
                     Spacer()
                     accessory(user)
                 }
-                .accessibilityIdentifier("participant.\(user.userId)")
             }
             if participants.hasNext, participants.items.isEmpty == false {
                 NextPageRow(id: participants.items.count, hasFailed: participants.hasFailedNextPage, load: participants.loadNextPage)

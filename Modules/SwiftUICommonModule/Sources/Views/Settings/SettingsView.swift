@@ -26,14 +26,12 @@ public struct SettingsView: View {
                         VStack(alignment: .leading) {
                             Text(session.profile?.displayName ?? "")
                                 .font(.headline)
-                                .accessibilityIdentifier("settings.nickname")
                             Text(session.profile?.userId ?? "")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
                     }
                     Button("Edit Profile") { isEditingProfile = true }
-                        .accessibilityIdentifier("settings.editProfile")
                 }
 
                 extraSections?()
@@ -49,7 +47,6 @@ public struct SettingsView: View {
                             }
                         }
                     }
-                    .accessibilityIdentifier("settings.disconnect")
                 }
             }
             .navigationTitle("Settings")
@@ -91,13 +88,11 @@ struct ProfileEditView: View {
                         }
                         .accessibilityLabel("Change Profile Image")
                         .accessibilityValue(previewImage == nil ? "" : "New image selected")
-                        .accessibilityIdentifier("profile.photo")
                         Spacer()
                     }
                 }
                 Section("Nickname") {
                     TextField("Nickname", text: $nickname)
-                        .accessibilityIdentifier("profile.nickname")
                 }
             }
             .navigationTitle("Edit Profile")
@@ -109,7 +104,6 @@ struct ProfileEditView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { Task { await save() } }
                         .disabled(isSaving)
-                        .accessibilityIdentifier("profile.save")
                 }
             }
             .photosPicker(isPresented: $isPhotoPickerPresented, selection: $photo, matching: .images)

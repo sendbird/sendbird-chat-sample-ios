@@ -43,7 +43,6 @@ struct ChannelTypesSampleView: View {
                     Label("New: \(newChannelType.title)", systemImage: newChannelType.systemImage)
                         .labelStyle(.titleAndIcon)
                 }
-                .accessibilityIdentifier("channelType.menu")
             }
             .configureGroupChannelCreateParams { params in
                 newChannelType.apply(to: params)

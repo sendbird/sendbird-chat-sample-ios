@@ -66,7 +66,6 @@ struct OGMetaDataView: View {
             .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 12))
             .clipShape(.rect(cornerRadius: 12))
             .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("og.\(item.message.message)")
         }
     }
 }

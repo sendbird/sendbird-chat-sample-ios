@@ -56,14 +56,12 @@ struct ChannelMetaHeader: View {
             }
             .accessibilityLabel("Like")
             .accessibilityValue("\(meta.likes)")
-            .accessibilityIdentifier("meta.like")
 
             Button("Unlike", systemImage: "heart.slash") {
                 Task { await meta.unlike() }
             }
             .labelStyle(.iconOnly)
             .disabled(meta.likes == 0)
-            .accessibilityIdentifier("meta.unlike")
 
             Spacer()
 
@@ -72,7 +70,6 @@ struct ChannelMetaHeader: View {
             } label: {
                 Label(meta.colorName, systemImage: "paintpalette")
             }
-            .accessibilityIdentifier("meta.color")
         }
         .font(.subheadline)
         .disabled(meta.isUpdating)

@@ -172,7 +172,6 @@ struct PinnedMessageBanner: View {
             .background(.bar)
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("pinnedBanner")
     }
 }
 
@@ -202,7 +201,6 @@ struct PinnedLabel: View {
             Label("Pinned", systemImage: "pin.fill")
                 .font(.caption2)
                 .foregroundStyle(.orange)
-                .accessibilityIdentifier("pinned.\(message.message)")
         }
     }
 }
@@ -236,10 +234,8 @@ struct PinnedMessageListView: View {
                         }
                         .labelStyle(.iconOnly)
                         .buttonStyle(.borderless)
-                        .accessibilityIdentifier("pinnedList.unpin.\(message.message)")
                     }
                     .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("pinnedList.\(message.message)")
                 }
                 if list.hasNext, list.items.isEmpty == false {
                     NextPageRow(id: list.items.count, hasFailed: list.hasFailedNextPage, load: list.loadNextPage)
@@ -257,7 +253,6 @@ struct PinnedMessageListView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
-                        .accessibilityIdentifier("sheet.done")
                 }
             }
             .task(id: pins.pinnedMessageIds) { await list.reload() }

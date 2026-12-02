@@ -66,13 +66,11 @@ struct CategorizedChannelListView: View {
             }
             .pickerStyle(.segmented)
             .listRowSeparator(.hidden)
-            .accessibilityIdentifier("channelList.category")
 
             ForEach(channels.items, id: \.channelURL) { channel in
                 NavigationLink(value: ChannelRoute(channel)) {
                     CategorizedChannelRow(channel: channel)
                 }
-                .accessibilityIdentifier("openChannel.\(channel.displayName)")
             }
             // The first page comes from `.task(id: filter)`.
             if channels.hasNext, channels.items.isEmpty == false {
@@ -93,7 +91,6 @@ struct CategorizedChannelListView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("Create Channel", systemImage: "plus") { isCreatingChannel = true }
-                    .accessibilityIdentifier("openChannelList.create")
             }
         }
         .searchable(text: $filter.searchText, prompt: "Search by channel name")
@@ -142,7 +139,6 @@ struct CategoryBadge: View {
         Label(category, systemImage: "folder")
             .font(.caption)
             .foregroundStyle(.secondary)
-            .accessibilityIdentifier("channelCategory.\(category)")
     }
 }
 
@@ -157,11 +153,9 @@ struct CreateCategorizedChannelView: View {
         NavigationStack {
             Form {
                 TextField("Channel Name", text: $name)
-                    .accessibilityIdentifier("createOpenChannel.name")
                 Picker("Category", selection: $category) {
                     ForEach(ChannelCategory.allCases) { Text($0.rawValue).tag($0) }
                 }
-                .accessibilityIdentifier("createOpenChannel.category")
             }
             .navigationTitle("New Open Channel")
             .navigationBarTitleDisplayMode(.inline)
@@ -172,7 +166,6 @@ struct CreateCategorizedChannelView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Create") { Task { await create() } }
                         .disabled(name.isEmpty || isCreating)
-                        .accessibilityIdentifier("createOpenChannel.create")
                 }
             }
             .errorAlert($error)

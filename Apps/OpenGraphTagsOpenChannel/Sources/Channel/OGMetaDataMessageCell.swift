@@ -18,7 +18,6 @@ class OGMetaDataMessageCell: BasicMessageCell {
         dataLabel.translatesAutoresizingMaskIntoConstraints = false
         dataLabel.font = .systemFont(ofSize: 14)
         dataLabel.numberOfLines = 0
-        dataLabel.accessibilityIdentifier = "ogTitle"
         return dataLabel
     }()
     

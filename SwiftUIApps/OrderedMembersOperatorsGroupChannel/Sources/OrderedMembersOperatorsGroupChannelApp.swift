@@ -40,7 +40,6 @@ struct OrderedMembersChannelView: View {
                         .toolbar {
                             ToolbarItem(placement: .confirmationAction) {
                                 Button("Done") { isShowingMembers = false }
-                                    .accessibilityIdentifier("sheet.done")
                             }
                         }
                 }

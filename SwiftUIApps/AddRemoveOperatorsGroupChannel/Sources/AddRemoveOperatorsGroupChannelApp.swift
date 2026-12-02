@@ -44,7 +44,6 @@ struct OperatorsChannelView: View {
                         .toolbar {
                             ToolbarItem(placement: .confirmationAction) {
                                 Button("Done") { isManagingOperators = false }
-                                    .accessibilityIdentifier("sheet.done")
                             }
                         }
                 }
@@ -68,7 +67,6 @@ struct MyRoleBanner: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 6)
         .background(.bar)
-        .accessibilityIdentifier(isOperator ? "role.operator" : "role.member")
     }
 }
 

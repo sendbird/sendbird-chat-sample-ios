@@ -124,7 +124,6 @@ struct ScheduledMessagesBar: View {
                         .padding(.vertical, 6)
                         .background(.bar)
                 }
-                .accessibilityIdentifier("scheduled.bar")
             }
         }
         .sheet(isPresented: $isShowingList) {
@@ -165,7 +164,6 @@ struct ScheduledMessageInputBar: View {
                 .labelStyle(.iconOnly)
                 .font(.title2)
                 .disabled(trimmedText.isEmpty)
-                .accessibilityIdentifier("messageInput.schedule")
         }
         .sheet(isPresented: $isScheduling) {
             ScheduleMessageView(initialText: trimmedText) { text, date in
@@ -216,7 +214,6 @@ struct ScheduleMessageView: View {
             Form {
                 Section("Message") {
                     TextField("Message", text: $text, axis: .vertical)
-                        .accessibilityIdentifier("schedule.text")
                 }
                 Section {
                     DatePicker(
@@ -224,7 +221,6 @@ struct ScheduleMessageView: View {
                         selection: $date,
                         in: Date.now.addingTimeInterval(Self.earliestDelay)...Date.now.addingTimeInterval(Self.latestDelay)
                     )
-                    .accessibilityIdentifier("schedule.date")
                 } footer: {
                     Text("Scheduled messages can be sent from 5 minutes to 30 days later.")
                 }
@@ -238,7 +234,6 @@ struct ScheduleMessageView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(confirmTitle) { Task { await confirm() } }
                         .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSaving)
-                        .accessibilityIdentifier("schedule.confirm")
                 }
             }
             .errorAlert($error)
@@ -288,7 +283,6 @@ struct ScheduledMessageListView: View {
                             .foregroundStyle(.secondary)
                     }
                     .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("scheduled.\(message.message)")
                     .contextMenu {
                         let canChange = isChangeable(item)
                         if message is UserMessage {
@@ -316,7 +310,6 @@ struct ScheduledMessageListView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
-                        .accessibilityIdentifier("sheet.done")
                 }
             }
             .sheet(item: $editingItem) { item in

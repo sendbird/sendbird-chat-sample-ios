@@ -43,7 +43,6 @@ struct UpdateMessageChannelView: View {
                     Text("Updated \(Date(timeIntervalSince1970: TimeInterval(message.updatedAt) / 1000), format: .dateTime.hour().minute().second())")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("updatedAt.\(message.message)")
                 }
             }
             .textPrompt("Update Message", item: $updatingMessage, initialText: \.message) { message, text in

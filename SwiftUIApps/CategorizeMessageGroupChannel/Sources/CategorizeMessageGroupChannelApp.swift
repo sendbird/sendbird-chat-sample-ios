@@ -31,7 +31,6 @@ struct CategorizeMessageGroupChannelApp: App {
                 if let category = MessageCategory(customType: message.customType) {
                     CategoryLabel(category: category)
                         .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("category.\(message.message)")
                 }
             }
             .messageMenuItems { item in
@@ -93,7 +92,6 @@ struct CategorizedChannelView: View {
                 } label: {
                     Label("Filter", systemImage: filter == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
                 }
-                .accessibilityIdentifier("category.filter")
             }
         }
     }
@@ -115,7 +113,6 @@ struct CategorizedMessageInput: View {
                     }
                 }
                 .pickerStyle(.menu)
-                .accessibilityIdentifier("categoryInput.picker")
                 Spacer()
             }
             .padding(.horizontal)

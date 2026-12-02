@@ -78,7 +78,6 @@ struct CopyMessageView: View {
                         }
                     }
                     .disabled(isCopying)
-                    .accessibilityIdentifier("copyTarget.\(channel.displayName)")
                 }
                 // The first page comes from `.task(id: searchText)`.
                 if channels.hasNext, channels.items.isEmpty == false {

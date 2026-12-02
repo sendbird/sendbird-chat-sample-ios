@@ -70,20 +70,17 @@ struct ProfileView: View {
                         VStack(alignment: .leading) {
                             Text(profile?.nickname.isEmpty == false ? profile?.nickname ?? "" : "No nickname")
                                 .font(.headline)
-                                .accessibilityIdentifier("profile.currentNickname")
                             Text(profile?.userId ?? "")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
                     }
                     Button("Edit Nickname and Image") { isEditing = true }
-                        .accessibilityIdentifier("settings.editProfile")
                 }
                 Section {
                     Button("Disconnect", role: .destructive) {
                         Task { await session.disconnect() }
                     }
-                    .accessibilityIdentifier("settings.disconnect")
                 }
             }
             .navigationTitle("Settings")
@@ -123,14 +120,12 @@ struct ProfileEditor: View {
                     .frame(maxWidth: .infinity)
                     .accessibilityLabel("Choose Profile Image")
                     .accessibilityValue(imageData == nil ? "No new image" : "New image selected")
-                    .accessibilityIdentifier("profile.photo")
                     if let uploadProgress {
                         ProgressView("Uploading", value: uploadProgress)
                     }
                 }
                 Section("Nickname") {
                     TextField("Nickname", text: $nickname)
-                        .accessibilityIdentifier("profile.nickname")
                 }
             }
             .navigationTitle("Nickname and Image")
@@ -142,7 +137,6 @@ struct ProfileEditor: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { Task { await save() } }
                         .disabled(nickname.trimmingCharacters(in: .whitespaces).isEmpty || isSaving)
-                        .accessibilityIdentifier("profile.save")
                 }
             }
             .photosPicker(isPresented: $isPhotoPickerPresented, selection: $photo, matching: .images)

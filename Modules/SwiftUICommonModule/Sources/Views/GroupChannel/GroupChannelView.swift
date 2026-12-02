@@ -115,7 +115,6 @@ struct GroupChannelMenu: ViewModifier {
                     } label: {
                         Label("More", systemImage: "ellipsis.circle")
                     }
-                    .accessibilityIdentifier("channel.menu")
                 }
             }
             .sheet(isPresented: $isShowingMembers) {
@@ -124,7 +123,6 @@ struct GroupChannelMenu: ViewModifier {
                         .toolbar {
                             ToolbarItem(placement: .confirmationAction) {
                                 Button("Done") { isShowingMembers = false }
-                                    .accessibilityIdentifier("sheet.done")
                             }
                         }
                 }
@@ -197,7 +195,6 @@ struct InviteMembersView: View {
                             }
                         }
                         .disabled(selectedUsers.isEmpty || isInviting)
-                        .accessibilityIdentifier("invite.confirm")
                     }
                 }
                 .errorAlert($error)
@@ -239,7 +236,6 @@ public struct MemberListView<Accessory: View>: View {
                     Spacer()
                     accessory(member)
                 }
-                .accessibilityIdentifier("member.\(member.userId)")
             }
             if members.hasNext, members.items.isEmpty == false {
                 NextPageRow(id: members.items.count, hasFailed: members.hasFailedNextPage, load: members.loadNextPage)

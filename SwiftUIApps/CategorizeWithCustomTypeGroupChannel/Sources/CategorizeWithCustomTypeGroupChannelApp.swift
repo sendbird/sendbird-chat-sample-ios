@@ -107,7 +107,6 @@ struct CategorizedChannelListView: View {
                 } label: {
                     Label("Filter", systemImage: filter == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
                 }
-                .accessibilityIdentifier("channelFilter")
 
                 Menu {
                     Picker("Category of New Channels", selection: $newChannelCategory) {
@@ -121,7 +120,6 @@ struct CategorizedChannelListView: View {
                 }
                 .accessibilityLabel("Category of New Channels")
                 .accessibilityValue(newChannelCategory.rawValue)
-                .accessibilityIdentifier("newChannelCategory")
             }
         }
     }

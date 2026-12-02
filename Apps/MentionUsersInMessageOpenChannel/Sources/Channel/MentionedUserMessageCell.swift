@@ -18,7 +18,6 @@ class MentionedUserMessageCell: BasicMessageCell {
         usersLabel.font = .systemFont(ofSize: 12)
         usersLabel.textAlignment = .right
         usersLabel.textColor = .systemBlue
-        usersLabel.accessibilityIdentifier = "mentionedUsers"
         return usersLabel
     }()
     

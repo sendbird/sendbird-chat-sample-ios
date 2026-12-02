@@ -62,22 +62,18 @@ struct DoNotDisturbSection: View {
                 Task { isOn ? await save() : await clear() }
             }))
             .disabled(isLoaded == false)
-            .accessibilityIdentifier("dnd.toggle")
             DatePicker("From", selection: time($start), displayedComponents: .hourAndMinute)
             DatePicker("To", selection: time($end), displayedComponents: .hourAndMinute)
             if savedWindow != nil {
                 Button("Update Schedule") { Task { await save() } }
-                    .accessibilityIdentifier("dnd.update")
             }
             if loadFailed {
                 Button("Retry Loading the Schedule") { Task { await load() } }
-                    .accessibilityIdentifier("dnd.retry")
             }
         } header: {
             Text("Do Not Disturb")
         } footer: {
             Text(savedWindow.map { "Every day from \(format($0.startHour, $0.startMinute)) to \(format($0.endHour, $0.endMinute)) (\(savedTimeZone.identifier))" } ?? "Off")
-                .accessibilityIdentifier("dnd.status")
         }
         .task { await load() }
         .errorAlert($error)
@@ -164,10 +160,8 @@ struct SnoozeSection: View {
                 Task { await setSnooze(isOn) }
             }))
             .disabled(isLoaded == false)
-            .accessibilityIdentifier("snooze.toggle")
             if loadFailed {
                 Button("Retry Loading the Snooze") { Task { await load() } }
-                    .accessibilityIdentifier("snooze.retry")
             }
         } header: {
             Text("Snooze")
@@ -179,7 +173,6 @@ struct SnoozeSection: View {
                     Text("Off")
                 }
             }
-            .accessibilityIdentifier("snooze.status")
         }
         .task { await load() }
         .errorAlert($error)

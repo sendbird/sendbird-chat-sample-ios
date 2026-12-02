@@ -55,9 +55,7 @@ struct LoginView: View {
                     TextField("User ID", text: $userId)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                        .accessibilityIdentifier("login.userId")
                     TextField("Nickname (optional)", text: $nickname)
-                        .accessibilityIdentifier("login.nickname")
                 } footer: {
                     Text("The sample application creates the user when the user ID is new.")
                 }
@@ -75,7 +73,6 @@ struct LoginView: View {
                         }
                     }
                     .disabled(userId.trimmingCharacters(in: .whitespaces).isEmpty || session.state == .connecting)
-                    .accessibilityIdentifier("login.connect")
                 }
             }
             .navigationTitle(title)

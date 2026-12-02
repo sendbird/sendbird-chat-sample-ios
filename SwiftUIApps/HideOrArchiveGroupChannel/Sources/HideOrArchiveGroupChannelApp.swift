@@ -44,7 +44,6 @@ struct HideOrArchiveSampleView: View {
             }
             .groupChannelListToolbarItems {
                 Button("Hidden Channels", systemImage: "archivebox") { isShowingHiddenChannels = true }
-                    .accessibilityIdentifier("hiddenChannels.show")
             }
             .sheet(isPresented: $isShowingHiddenChannels) {
                 NavigationStack {
@@ -52,7 +51,6 @@ struct HideOrArchiveSampleView: View {
                         .toolbar {
                             ToolbarItem(placement: .confirmationAction) {
                                 Button("Done") { isShowingHiddenChannels = false }
-                                    .accessibilityIdentifier("sheet.done")
                             }
                         }
                 }
@@ -97,7 +95,6 @@ struct HiddenChannelListView: View {
                 let channel = item.channel
                 GroupChannelRow(item: item) { HiddenStateLabel(item: $0) }
                     .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("hiddenChannel.\(channel.title)")
                     .swipeActions {
                         // The list's collection removes the channel when the server's channel-changed event arrives.
                         Button("Unhide", systemImage: "eye") {

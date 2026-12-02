@@ -120,7 +120,6 @@ struct UploadTrackingInput: View {
                 .font(.title2)
                 .padding(.leading)
                 .disabled(isUploading || canUpload(megabytes: 10) == false)
-                .accessibilityIdentifier("upload.sendLargeFile")
 
                 // One upload at a time, so the progress above always belongs to the file being sent.
                 MessageInputBar(onSendText: model.sendMessage, onSendFile: isUploading ? nil : { file in send(file) })
@@ -156,7 +155,6 @@ struct UploadProgressView: View {
                 Text(statusText)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("upload.status")
             }
             switch upload.state {
             case .uploading where upload.progress >= 1:
@@ -165,12 +163,10 @@ struct UploadProgressView: View {
             case .uploading:
                 Button("Cancel", role: .cancel) { upload.cancel() }
                     .buttonStyle(.bordered)
-                    .accessibilityIdentifier("upload.cancel")
             default:
                 Button("Close", systemImage: "xmark.circle.fill", action: onClose)
                     .labelStyle(.iconOnly)
                     .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("upload.close")
             }
         }
         .padding(.horizontal)

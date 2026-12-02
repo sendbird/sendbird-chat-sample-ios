@@ -72,7 +72,6 @@ struct FrozenBanner: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 6)
                 .background(.bar)
-                .accessibilityIdentifier("channel.frozen")
         }
     }
 }
@@ -89,7 +88,6 @@ struct FrozenAwareMessageInput: View {
                 .frame(maxWidth: .infinity)
                 .padding()
                 .background(.bar)
-                .accessibilityIdentifier("messageInput.frozen")
         } else {
             MessageInputBar(onSendText: model.sendMessage, onSendFile: model.sendFile)
         }

@@ -45,7 +45,6 @@ public struct NextPageRow<ID: Hashable>: View {
         Group {
             if hasFailed {
                 Button("Retry") { Task { await load() } }
-                    .accessibilityIdentifier("nextPage.retry")
             } else {
                 ProgressView()
                     .task(id: id) { await load() }
@@ -126,10 +125,8 @@ struct TextPromptModifier<Item>: ViewModifier {
     func body(content: Content) -> some View {
         content.alert(title, isPresented: $item.isPresent, presenting: item) { item in
             TextField(title, text: $text)
-                .accessibilityIdentifier("textPrompt.field")
             Button("Cancel", role: .cancel) { }
             Button("OK") { onSubmit(item, text) }
-                .accessibilityIdentifier("textPrompt.ok")
         }
         .onChange(of: item != nil) { _, isPresented in
             if isPresented, let item { text = initialText(item) }

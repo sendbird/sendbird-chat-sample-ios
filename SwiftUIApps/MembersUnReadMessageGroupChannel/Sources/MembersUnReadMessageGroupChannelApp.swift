@@ -62,7 +62,6 @@ struct UnreadMembersButton: View {
                     .font(.caption)
             }
             .buttonStyle(.borderless)
-            .accessibilityIdentifier("unreadMembers.\(message.message)")
         }
     }
 }
@@ -89,7 +88,6 @@ struct UnreadMembersView: View {
                     AvatarView(user: member, size: 32)
                     Text(member.displayName)
                 }
-                .accessibilityIdentifier("unreadMember.\(member.userId)")
             }
             .overlay {
                 if members.isEmpty {
@@ -101,7 +99,6 @@ struct UnreadMembersView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
-                        .accessibilityIdentifier("sheet.done")
                 }
             }
         }

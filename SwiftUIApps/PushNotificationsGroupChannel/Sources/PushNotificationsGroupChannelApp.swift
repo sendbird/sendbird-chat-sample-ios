@@ -166,7 +166,6 @@ struct OpenTappedNotification: ViewModifier {
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
                                 Button("Close") { channel = nil }
-                                    .accessibilityIdentifier("notificationChannel.close")
                             }
                         }
                 }
@@ -226,12 +225,10 @@ struct PushSettingsSection: View {
     var body: some View {
         Section {
             LabeledContent("Device Token", value: push.tokenStatus)
-                .accessibilityIdentifier("push.tokenStatus")
             Toggle("This Device", isOn: Binding(get: { push.isRegistered }, set: { isOn in
                 Task { await setRegistered(isOn) }
             }))
             .disabled(push.deviceToken == nil)
-            .accessibilityIdentifier("push.device")
             Picker("Notify Me About", selection: Binding(get: { triggerOption ?? .all }, set: { option in
                 Task { await setTriggerOption(option) }
             })) {
@@ -240,7 +237,6 @@ struct PushSettingsSection: View {
                 Text("Nothing").tag(PushTriggerOption.off)
             }
             .disabled(triggerOption == nil)
-            .accessibilityIdentifier("push.triggerOption")
         } header: {
             Text("Push Notifications")
         }

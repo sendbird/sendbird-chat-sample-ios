@@ -98,7 +98,6 @@ struct MarkAllAsReadButton: View {
             }
         }
         .disabled(isMarking)
-        .accessibilityIdentifier("channelList.readAll")
         .errorAlert($error)
     }
 }
@@ -134,7 +133,6 @@ struct ReadReceiptBanner: View {
                 .padding(.vertical, 6)
                 .background(.bar)
                 .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("readReceipt")
         }
     }
 

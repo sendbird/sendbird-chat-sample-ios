@@ -41,7 +41,6 @@ struct DeliveryStatusLabel: View {
             Text(statusText)
                 .font(.caption)
                 .foregroundStyle(isDelivered ? Color.accentColor : Color.secondary)
-                .accessibilityIdentifier("delivery.\(message.message)")
         }
     }
 

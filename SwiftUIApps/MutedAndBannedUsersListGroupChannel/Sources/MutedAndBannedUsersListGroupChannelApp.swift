@@ -46,7 +46,6 @@ struct RestrictedUsersChannelView: View {
                         .toolbar {
                             ToolbarItem(placement: .confirmationAction) {
                                 Button("Done") { isShowingRestrictedUsers = false }
-                                    .accessibilityIdentifier("sheet.done")
                             }
                         }
                 }
@@ -165,7 +164,6 @@ struct RestrictedUserListView<Accessory: View>: View {
                     Spacer()
                     accessory(user)
                 }
-                .accessibilityIdentifier("restricted.\(user.userId)")
             }
             if users.hasNext, users.items.isEmpty == false {
                 NextPageRow(id: users.items.count, hasFailed: users.hasFailedNextPage, load: users.loadNextPage)

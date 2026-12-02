@@ -57,7 +57,6 @@ struct ConnectionStatusBanner: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 4)
             .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("connectionStatus")
             .onAppear { model.start() }
     }
 }
@@ -147,7 +146,6 @@ struct OnlineStatusView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
-                        .accessibilityIdentifier("sheet.done")
                 }
             }
         }
@@ -176,6 +174,5 @@ struct OnlineStatusLabel: View {
         }
         .font(.caption)
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("onlineStatus.\(user.userId)")
     }
 }

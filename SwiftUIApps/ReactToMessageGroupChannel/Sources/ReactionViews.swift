@@ -48,7 +48,6 @@ struct ReactionBar: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(pendingKeys.contains(reaction.key))
-                    .accessibilityIdentifier("reaction.\(reaction.key)")
                 }
             }
         }

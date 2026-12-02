@@ -46,7 +46,6 @@ struct MuteChannelView: View {
                         .toolbar {
                             ToolbarItem(placement: .confirmationAction) {
                                 Button("Done") { isManagingMutes = false }
-                                    .accessibilityIdentifier("sheet.done")
                             }
                         }
                 }
@@ -67,7 +66,6 @@ struct MutedAwareMessageInput: View {
                 .frame(maxWidth: .infinity)
                 .padding()
                 .background(.bar)
-                .accessibilityIdentifier("messageInput.muted")
         } else {
             MessageInputBar(onSendText: model.sendMessage, onSendFile: model.sendFile)
         }

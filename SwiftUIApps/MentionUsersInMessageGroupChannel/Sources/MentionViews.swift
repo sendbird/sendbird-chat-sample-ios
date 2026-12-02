@@ -95,7 +95,6 @@ struct MentionSuggestionList: View {
                         .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityIdentifier("mention.suggestion.\(member.userId)")
                 }
                 if members.isEmpty {
                     Text("No matching members")
@@ -130,7 +129,6 @@ struct MentionMessageBubble: View {
                     }
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("message.\(message.message)")
         } else {
             MessageBubble(item: item)
         }
@@ -166,7 +164,6 @@ struct MentionedUsersLabel: View {
                 }
             }
             .font(.caption2)
-            .accessibilityIdentifier("mentions.\(message.message)")
         }
     }
 }
@@ -180,7 +177,6 @@ struct UnreadMentionCountBadge: View {
             Label("\(channel.unreadMentionCount)", systemImage: "at")
                 .font(.caption.bold())
                 .foregroundStyle(.orange)
-                .accessibilityIdentifier("mentionCount.\(channel.title)")
         }
     }
 }

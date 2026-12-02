@@ -120,7 +120,6 @@ struct DeletionNotice: View {
                     .background(.thinMaterial, in: .capsule)
                     .padding(.bottom, 4)
                     .transition(.opacity)
-                    .accessibilityIdentifier("deletionNotice")
             }
         }
         .animation(.default, value: isVisible)

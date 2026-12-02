@@ -47,7 +47,6 @@ struct VariousFilesInput: View {
             }
             .labelStyle(.iconOnly)
             .font(.title2)
-            .accessibilityIdentifier("messageInput.sampleFiles")
             .padding(.leading)
             MessageInputBar(onSendText: model.sendMessage, onSendFile: send)
         }
@@ -86,7 +85,6 @@ struct FileInfoView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .accessibilityValue(status(of: message))
-                .accessibilityIdentifier("fileInfo.\(message.name)")
         }
     }
 

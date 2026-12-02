@@ -71,7 +71,6 @@ struct TypingIndicatorView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal)
                     .padding(.vertical, 4)
-                    .accessibilityIdentifier("typingIndicator")
             }
         }
         .animation(.default, value: typingUserNames)

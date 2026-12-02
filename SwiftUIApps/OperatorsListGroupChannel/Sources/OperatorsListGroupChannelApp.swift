@@ -40,7 +40,6 @@ struct OperatorListChannelView: View {
                         .toolbar {
                             ToolbarItem(placement: .confirmationAction) {
                                 Button("Done") { isShowingOperators = false }
-                                    .accessibilityIdentifier("sheet.done")
                             }
                         }
                 }
@@ -64,7 +63,6 @@ struct OperatorListView: View {
                     Text(user.displayName)
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("operator.\(user.userId)")
             }
             if operators.hasNext, operators.items.isEmpty == false {
                 NextPageRow(id: operators.items.count, hasFailed: operators.hasFailedNextPage, load: operators.loadNextPage)

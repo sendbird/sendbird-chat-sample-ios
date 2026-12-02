@@ -32,7 +32,6 @@ public struct GroupChannelListView: View {
                     }
                     swipeActions?(channel)
                 }
-                .accessibilityIdentifier("channel.\(channel.title)")
             }
             if model.hasNext, model.channels.isEmpty == false {
                 NextPageRow(id: model.channels.count, hasFailed: model.hasFailedNextPage, load: model.loadNextPage)
@@ -48,7 +47,6 @@ public struct GroupChannelListView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("Create Channel", systemImage: "plus") { isCreatingChannel = true }
-                    .accessibilityIdentifier("channelList.create")
             }
             if let toolbarItems {
                 ToolbarItem(placement: .topBarLeading) { toolbarItems() }
@@ -134,7 +132,6 @@ struct CreateGroupChannelView: View {
             UserPickerView(selection: $selectedUsers) {
                 Section("Channel Name") {
                     TextField("Name (optional)", text: $name)
-                        .accessibilityIdentifier("createChannel.name")
                 }
             }
             .navigationTitle("New Channel")
@@ -146,7 +143,6 @@ struct CreateGroupChannelView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Create") { Task { await create() } }
                         .disabled(isCreating)
-                        .accessibilityIdentifier("createChannel.create")
                 }
             }
             .errorAlert($error)
@@ -191,7 +187,6 @@ struct UserPickerView<Header: View>: View {
                 TextField("Search by nickname", text: $searchText)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                    .accessibilityIdentifier("userPicker.search")
                 ForEach(visibleUsers, id: \.userId) { user in
                     Button {
                         toggle(user)
@@ -205,7 +200,6 @@ struct UserPickerView<Header: View>: View {
                             }
                         }
                     }
-                    .accessibilityIdentifier("userPicker.\(user.userId)")
                 }
                 // The first page comes from `.task(id: searchText)`.
                 if users.hasNext, users.items.isEmpty == false {

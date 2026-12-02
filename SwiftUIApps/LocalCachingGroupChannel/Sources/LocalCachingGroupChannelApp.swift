@@ -135,11 +135,9 @@ struct OfflineBanner: View {
             HStack {
                 Label("Offline. Showing cached messages.", systemImage: "wifi.slash")
                     .font(.footnote)
-                    .accessibilityIdentifier("offlineBanner")
                 Spacer()
                 Button("Reconnect") { connection.reconnect() }
                     .font(.footnote.bold())
-                    .accessibilityIdentifier("offlineBanner.reconnect")
             }
             .padding(.horizontal)
             .padding(.vertical, 8)
@@ -183,13 +181,10 @@ struct LocalCacheSection: View {
     var body: some View {
         Section {
             LabeledContent("Local Caching", value: SendbirdChat.isLocalCachingEnabled ? "On" : "Off")
-                .accessibilityIdentifier("cache.enabled")
             LabeledContent("Cached Data Size", value: cachedDataSize.formatted(.byteCount(style: .file)))
-                .accessibilityIdentifier("cache.size")
                 .onAppear(perform: updateSize)
             Button("Clear Cached Data", role: .destructive) { Task { await clearCachedData() } }
                 .disabled(clearState == .clearing)
-                .accessibilityIdentifier("cache.clear")
         } header: {
             Text("Local Cache")
         } footer: {
@@ -198,10 +193,8 @@ struct LocalCacheSection: View {
                 EmptyView()
             case .clearing:
                 Text("Clearing cached data…")
-                    .accessibilityIdentifier("cache.clearing")
             case .cleared:
                 Text("Cached data cleared.")
-                    .accessibilityIdentifier("cache.cleared")
             }
         }
         .errorAlert($error)

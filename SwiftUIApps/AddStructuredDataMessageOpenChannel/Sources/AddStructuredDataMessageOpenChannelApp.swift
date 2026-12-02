@@ -79,7 +79,6 @@ struct StructuredDataView: View {
             Text(style.description)
                 .font(.system(size: Double(style.fontSize) ?? 14))
                 .foregroundStyle(Color(hex: style.color) ?? .secondary)
-                .accessibilityIdentifier("structuredData.\(style.description)")
         }
     }
 }
