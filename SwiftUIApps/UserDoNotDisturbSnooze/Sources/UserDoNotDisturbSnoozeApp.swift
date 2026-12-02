@@ -294,7 +294,13 @@ extension SendbirdChat {
     static func snoozePeriod() async throws -> SnoozePeriod {
         try await withSendbirdResult { completion in
             getSnoozePeriod { isEnabled, startTimestamp, endTimestamp, error in
-                completion(error == nil ? SnoozePeriod(isEnabled: isEnabled, startTimestamp: startTimestamp, endTimestamp: endTimestamp) : nil, error)
+                // For a user who has never snoozed, the SDK fails to read the server's response and returns
+                // `unknownError` with snoozing off, so treat that error as off.
+                if let error, error.code != ChatError.unknownError.rawValue {
+                    completion(nil, error)
+                } else {
+                    completion(SnoozePeriod(isEnabled: isEnabled, startTimestamp: startTimestamp, endTimestamp: endTimestamp), nil)
+                }
             }
         }
     }

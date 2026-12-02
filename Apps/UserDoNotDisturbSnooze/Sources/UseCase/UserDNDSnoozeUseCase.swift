@@ -61,7 +61,9 @@ class UserDNDSnoozeUseCase {
     
     func getSnooze(completion: @escaping (Result<Bool, SBError>) -> Void) {
         SendbirdChat.getSnoozePeriod { enabled, _, endTimestamp, error in
-            if let error = error {
+            // For a user who has never snoozed, the SDK fails to read the server's response and returns
+            // `unknownError` with snoozing off, so treat that error as off.
+            if let error = error, error.code != ChatError.unknownError.rawValue {
                 completion(.failure(error))
                 return
             }
