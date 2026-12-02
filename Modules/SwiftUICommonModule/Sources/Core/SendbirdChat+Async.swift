@@ -19,7 +19,7 @@ public func withSendbirdResult<T>(
     isolation: isolated (any Actor)? = #isolation,
     _ operation: (@escaping (T?, SBError?) -> Void) -> Void
 ) async throws -> T {
-    try await withCheckedThrowingContinuation(isolation: isolation) { (continuation: CheckedContinuation<UncheckedBox<T>, Error>) in
+    try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<UncheckedBox<T>, Error>) in
         operation { result, error in
             if let error {
                 continuation.resume(throwing: error)
@@ -36,7 +36,7 @@ public func withSendbirdCompletion(
     isolation: isolated (any Actor)? = #isolation,
     _ operation: (@escaping (SBError?) -> Void) -> Void
 ) async throws {
-    try await withCheckedThrowingContinuation(isolation: isolation) { (continuation: CheckedContinuation<Void, Error>) in
+    try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
         operation { error in
             if let error {
                 continuation.resume(throwing: error)
