@@ -1,6 +1,7 @@
 //
 //  ReportView.swift
 //  ReportMessageUserGroupChannelSwiftUI
+//  The same file is in ReportMessageUserOpenChannel, so that each sample builds on its own. Change both.
 //
 
 import SwiftUI
