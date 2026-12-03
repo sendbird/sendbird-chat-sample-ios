@@ -38,7 +38,9 @@ public struct GroupChannelView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
-                header.map { AnyView($0) }
+                // Without a shape, taps on a header without a background, even on its buttons, can reach the
+                // message list behind the inset.
+                header.map { AnyView($0).contentShape(.rect) }
                 if let customInput {
                     AnyView(customInput)
                 } else {
