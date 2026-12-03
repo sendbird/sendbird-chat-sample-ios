@@ -34,7 +34,6 @@ class GroupChannelViewController: UIViewController {
         return messageInputView
     }()
     
-    private weak var messageInputBottomConstraint: NSLayoutConstraint?
     
     private lazy var titleLabel: UILabel = {
         let titleLabel = UILabel()
@@ -76,12 +75,6 @@ class GroupChannelViewController: UIViewController {
         return imagePickerRouter
     }()
     
-    private lazy var keyboardObserver: KeyboardObserver = {
-        let keyboardObserver = KeyboardObserver()
-        keyboardObserver.delegate = self
-        return keyboardObserver
-    }()
-    
     init(channel: GroupChannel, timestampStorage: TimestampStorage) {
         self.channel = channel
         self.timestampStorage = timestampStorage
@@ -107,27 +100,20 @@ class GroupChannelViewController: UIViewController {
         
         view.addSubview(messageInputView)
         messageInputView.translatesAutoresizingMaskIntoConstraints = false
-        messageInputBottomConstraint = messageInputView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
         NSLayoutConstraint.activate([
             messageInputView.topAnchor.constraint(equalTo: tableView.bottomAnchor),
             messageInputView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             messageInputView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            messageInputView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
-            messageInputView.heightAnchor.constraint(equalToConstant: 50),
-            messageInputBottomConstraint
-        ].compactMap { $0 })
+            messageInputView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
+            messageInputView.heightAnchor.constraint(equalToConstant: 50)
+        ])
         
         setupNavigation()
         
         typingIndicatorUseCase.delegate = self
+        subTitleLabel.text = typingIndicatorUseCase.currentTypingStatus
         
         messageListUseCase.loadInitialMessages()
-    }
-    
-    override func viewWillAppear(_ animated: Bool) {
-        super.viewWillAppear(animated)
-
-        keyboardObserver.add()
     }
     
     override func viewDidAppear(_ animated: Bool) {
@@ -138,8 +124,7 @@ class GroupChannelViewController: UIViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-
-        keyboardObserver.remove()
+        typingIndicatorUseCase.endTyping()
     }
     
     private func setupNavigation() {
@@ -154,19 +139,6 @@ class GroupChannelViewController: UIViewController {
         stackView.alignment = .center
         stackView.axis = .vertical
         navigationItem.titleView = stackView
-    }
-        
-    private func setupTableView() {
-        tableView.delegate = self
-        tableView.dataSource = self
-        tableView.register(BasicMessageCell.self)
-        tableView.register(BasicFileCell.self)
-        
-        tableView.rowHeight = UITableView.automaticDimension
-        tableView.estimatedRowHeight = 140.0
-        
-        let longPress = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPress(sender:)))
-        tableView.addGestureRecognizer(longPress)
     }
     
     @objc private func handleLongPress(sender: UILongPressGestureRecognizer) {
@@ -230,7 +202,6 @@ extension GroupChannelViewController: UITableViewDelegate {
 
 extension GroupChannelViewController: GroupChannelMessageListUseCaseDelegate {
     
-
     func groupChannelMessageListUseCase(_ useCase: GroupChannelMessageListUseCase, didReceiveError error: SBError) {
         presentAlert(error: error)
     }
@@ -270,12 +241,12 @@ extension GroupChannelViewController: GroupChannelTypingIndicatorUseCaseDelegate
     }
 }
 
-
 // MARK: - MessageInputViewDelegate
 
 extension GroupChannelViewController: MessageInputViewDelegate {
     
     func messageInputView(_ messageInputView: MessageInputView, didTouchUserMessageButton sender: UIButton, message: String) {
+        typingIndicatorUseCase.endTyping()
         targetMessageForScrolling = userMessageUseCase.sendMessage(message) { [weak self] result in
             switch result {
             case .success(let sendedMessage):
@@ -291,34 +262,19 @@ extension GroupChannelViewController: MessageInputViewDelegate {
     }
     
     func messageInputView(_ messageInputView: MessageInputView, didStartTyping sender: UITextField) {
-        typingIndicatorUseCase.startTyping()
+        // UIKit ignores adding the same target and action again.
+        sender.addTarget(self, action: #selector(messageTextDidChange(_:)), for: .editingChanged)
+    }
+    
+    @objc private func messageTextDidChange(_ sender: UITextField) {
+        if sender.text?.isEmpty ?? true {
+            typingIndicatorUseCase.endTyping()
+        } else {
+            typingIndicatorUseCase.startTyping()
+        }
     }
     
     func messageInputView(_ messageInputView: MessageInputView, didEndTyping sender: UITextField) {
         typingIndicatorUseCase.endTyping()
     }
 }
-
-// MARK: - KeyboardObserverDelegate
-
-extension GroupChannelViewController: KeyboardObserverDelegate {
-    
-    func keyboardObserver(_ keyboardObserver: KeyboardObserver, willShowKeyboardWith keyboardInfo: KeyboardInfo) {
-        let keyboardHeight = keyboardInfo.height - view.safeAreaInsets.bottom
-        messageInputBottomConstraint?.constant = -keyboardHeight
-        
-        keyboardInfo.animate { [weak self] in
-            self?.view.layoutIfNeeded()
-        }
-    }
-    
-    func keyboardObserver(_ keyboardObserver: KeyboardObserver, willHideKeyboardWith keyboardInfo: KeyboardInfo) {
-        messageInputBottomConstraint?.constant = keyboardInfo.height
-        
-        keyboardInfo.animate { [weak self] in
-            self?.view.layoutIfNeeded()
-        }
-    }
-    
-}
-

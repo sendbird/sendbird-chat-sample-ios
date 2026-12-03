@@ -29,9 +29,9 @@ class GroupChannelMemberCell: BasicChannelMemberCell {
     
     public weak var delegate: GroupChannelMemberCellDelegate?
     
-    private lazy var addRemoveOperatorButton: UIButton = {
+    private lazy var muteButton: UIButton = {
         let button = UIButton(type: .system)
-        button.addTarget(self, action: #selector(addRemoveOperatorAction), for: .touchUpInside)
+        button.addTarget(self, action: #selector(muteAction), for: .touchUpInside)
         return button
     }()
     
@@ -39,6 +39,7 @@ class GroupChannelMemberCell: BasicChannelMemberCell {
         super.prepareForReuse()
         useCase = nil
         member = nil
+        muteButton.isEnabled = true
     }
     
     public override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
@@ -55,7 +56,7 @@ class GroupChannelMemberCell: BasicChannelMemberCell {
         let emptyView = UIView()
         emptyView.translatesAutoresizingMaskIntoConstraints = false
         contentStackView.addArrangedSubview(emptyView)
-        contentStackView.addArrangedSubview(addRemoveOperatorButton)
+        contentStackView.addArrangedSubview(muteButton)
     }
     
     func update(member: Member, useCase: MuteAndUnmuteUseCase) {
@@ -63,16 +64,17 @@ class GroupChannelMemberCell: BasicChannelMemberCell {
         self.member = member
         configure(with: member)
         let buttonTitle = useCase.isMuted(user: member) ? "Unmute" : "Mute"
-        addRemoveOperatorButton.setTitle(buttonTitle, for: .normal)
+        muteButton.setTitle(buttonTitle, for: .normal)
     }
     
-    @objc func addRemoveOperatorAction() {
+    @objc func muteAction() {
         guard let useCase = useCase, let member = member else {
             return
         }
+        muteButton.isEnabled = false
         
         if useCase.isMuted(user: member) {
-            useCase.Unmute(user: member) { [weak self] result in
+            useCase.unmute(user: member) { [weak self] result in
                 self?.handle(result: result, member: member)
             }
         } else {
@@ -83,6 +85,7 @@ class GroupChannelMemberCell: BasicChannelMemberCell {
     }
     
     private func handle(result: Result<Void, SBError>, member: Member) {
+        muteButton.isEnabled = true
         switch result {
         case .success():
             delegate?.groupChannelMemberCell(cell: self, didUpdateMember: member)

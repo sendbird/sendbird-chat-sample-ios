@@ -60,10 +60,22 @@ extension OpenChannelViewController {
     }
     
     private func likeChannel() {
-        metaDataCounterUseCase.addMetaDataCounter { [weak self] result in
+        metaDataCounterUseCase.getMetaDataCounter { [weak self] result in
             switch result {
-            case .success:
-                self?.presentAlert(title: "Success", message: "Like added", closeHandler: nil)
+            case .success(let counters):
+                let completion: (Result<[String: Int], SBError>) -> Void = { result in
+                    switch result {
+                    case .success(let counters):
+                        self?.presentAlert(title: "Success", message: "Like added. Likes: \(counters["likes"] ?? 0)", closeHandler: nil)
+                    case .failure(let error):
+                        self?.presentAlert(error: error)
+                    }
+                }
+                if counters["likes"] == nil {
+                    self?.metaDataCounterUseCase.addMetaDataCounter(completion: completion)
+                } else {
+                    self?.metaDataCounterUseCase.increaseMetaDataCounter(completion: completion)
+                }
             case .failure(let error):
                 self?.presentAlert(error: error)
             }
@@ -71,11 +83,23 @@ extension OpenChannelViewController {
     }
      
     private func addBackground() {
-        metaDataCounterUseCase.addMetaData { [weak self] result in
+        metaDataCounterUseCase.getMetaData { [weak self] result in
             switch result {
-            case .success(let data):
-                if let hexString = data["color"] {
-                    self?.view.backgroundColor = UIColor(hexString: hexString)
+            case .success(let metaData):
+                let completion: (Result<[String: String], SBError>) -> Void = { result in
+                    switch result {
+                    case .success(let data):
+                        if let hexString = data["color"] {
+                            self?.view.backgroundColor = UIColor(hexString: hexString)
+                        }
+                    case .failure(let error):
+                        self?.presentAlert(error: error)
+                    }
+                }
+                if let color = metaData["color"] {
+                    self?.metaDataCounterUseCase.updateMetaData(color: color == "#0000FF" ? "#808080" : "#0000FF", completion: completion)
+                } else {
+                    self?.metaDataCounterUseCase.addMetaData(completion: completion)
                 }
             case .failure(let error):
                 self?.presentAlert(error: error)

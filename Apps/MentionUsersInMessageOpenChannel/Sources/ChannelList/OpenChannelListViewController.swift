@@ -24,6 +24,16 @@ final class OpenChannelListViewController: UIViewController {
         return tableView
     }()
     
+    private lazy var searchController: UISearchController = {
+        let searchController = UISearchController(searchResultsController: nil)
+        searchController.searchResultsUpdater = self
+        searchController.obscuresBackgroundDuringPresentation = false
+        searchController.searchBar.placeholder = "Search by channel name"
+        return searchController
+    }()
+
+    private var pendingSearch: DispatchWorkItem?
+
     private lazy var createChannelBarButton = UIBarButtonItem(
         title: "Create",
         style: .plain,
@@ -67,6 +77,8 @@ final class OpenChannelListViewController: UIViewController {
     
     private func setupNavigation() {
         navigationItem.rightBarButtonItem = createChannelBarButton
+        navigationItem.searchController = searchController
+        navigationItem.hidesSearchBarWhenScrolling = false
     }
     
     @objc private func refreshTableView() {
@@ -96,13 +108,9 @@ extension OpenChannelListViewController: UITableViewDataSource {
         let cell = tableView.dequeueReusableCell(withIdentifier: "OpenChannelListCell", for: indexPath)
         let channel = useCase.channels[indexPath.row]
         
-        if #available(iOS 14.0, *) {
-            var content = cell.defaultContentConfiguration()
-            content.text = channel.name
-            cell.contentConfiguration = content
-        } else {
-            cell.textLabel?.text = channel.name
-        }
+        var content = cell.defaultContentConfiguration()
+        content.text = channel.name
+        cell.contentConfiguration = content
         
         cell.accessoryType = .disclosureIndicator
         
@@ -170,4 +178,23 @@ extension OpenChannelListViewController: OpenChannelListUseCaseDelegate {
         }
     }
     
+}
+
+// MARK: - UISearchResultsUpdating
+
+extension OpenChannelListViewController: UISearchResultsUpdating {
+
+    func updateSearchResults(for searchController: UISearchController) {
+        let text = searchController.searchBar.text ?? ""
+        pendingSearch?.cancel()
+        guard text != useCase.channelNameFilter else { return }
+
+        let search = DispatchWorkItem { [weak self] in
+            self?.useCase.channelNameFilter = text
+            self?.useCase.reloadChannels()
+        }
+        pendingSearch = search
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: search)
+    }
+
 }

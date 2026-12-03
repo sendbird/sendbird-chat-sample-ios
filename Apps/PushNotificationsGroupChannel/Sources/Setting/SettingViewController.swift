@@ -32,6 +32,8 @@ public final class SettingViewController: UIViewController {
         
         let switchButton = UISwitch()
         switchButton.translatesAutoresizingMaskIntoConstraints = false
+        switchButton.accessibilityLabel = "Push Notifications"
+        switchButton.isOn = PushNotificationUseCase.isPushEnabled
         switchButton.addTarget(self, action: #selector(switchControlValueChanged(_:)), for: .valueChanged)
         
         let switchLabel = UILabel()
@@ -81,7 +83,15 @@ public final class SettingViewController: UIViewController {
     }
     
     @objc private func switchControlValueChanged(_ sender: UISwitch) {
-        usecase.setPushNotification(enable: sender.isOn)
+        usecase.setPushNotification(enable: sender.isOn) { [weak self] result in
+            switch result {
+            case .success:
+                self?.presentAlert(title: "Success", message: sender.isOn ? "Push notifications turned on" : "Push notifications turned off")
+            case .failure(let error):
+                sender.setOn(!sender.isOn, animated: true)
+                self?.presentAlert(error: error)
+            }
+        }
     }
     
     @objc private func didTouchEditUserProfileButton(_ sender: Any) {
@@ -92,8 +102,10 @@ public final class SettingViewController: UIViewController {
     }
     
     @objc private func didTouchLogoutButton(_ sender: UIButton) {
-        UserConnectionUseCase.shared.logout { [weak self] in
-            self?.dismiss(animated: true)
+        usecase.unregisterBeforeLogout { [weak self] in
+            UserConnectionUseCase.shared.logout { [weak self] in
+                self?.dismiss(animated: true)
+            }
         }
     }
     

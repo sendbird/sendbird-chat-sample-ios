@@ -16,10 +16,10 @@ open class OpenChannelUserMessageUseCase {
         self.channel = channel
     }
     
-    open func sendMessage(_ message: String, completion: @escaping (Result<UserMessage, SBError>) -> Void) -> UserMessage? {
+    open func sendMessage(_ message: String, completion: @escaping (Result<UserMessage, SendMessageFailure>) -> Void) -> UserMessage? {
         return channel.sendUserMessage(message) { message, error in
             if let error = error {
-                completion(.failure(error))
+                completion(.failure(SendMessageFailure(error: error, failedMessage: message)))
                 return
             }
             
@@ -29,10 +29,12 @@ open class OpenChannelUserMessageUseCase {
         }
     }
     
-    open func resendMessage(_ message: UserMessage, completion: @escaping (Result<BaseMessage, SBError>) -> Void) {
-        channel.resendUserMessage(message) { message, error in
+    /// Returns the pending message that replaces the failed one until sending ends.
+    @discardableResult
+    open func resendMessage(_ message: UserMessage, completion: @escaping (Result<BaseMessage, SendMessageFailure>) -> Void) -> UserMessage? {
+        return channel.resendUserMessage(message) { message, error in
             if let error = error {
-                completion(.failure(error))
+                completion(.failure(SendMessageFailure(error: error, failedMessage: message)))
                 return
             }
             

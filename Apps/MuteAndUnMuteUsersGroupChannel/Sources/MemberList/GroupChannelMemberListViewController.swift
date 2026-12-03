@@ -72,7 +72,8 @@ extension GroupMemberListViewController: UITableViewDataSource {
     }
     
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        if channel.myRole == .operator {
+        let member = useCase.members[indexPath.row]
+        if channel.myRole == .operator, member.userId != SendbirdChat.getCurrentUser()?.userId {
             let cell: GroupChannelMemberCell = tableView.dequeueReusableCell(for: indexPath)
             cell.update(member: useCase.members[indexPath.row], useCase: muteUnmuteUseCase)
             cell.delegate = self

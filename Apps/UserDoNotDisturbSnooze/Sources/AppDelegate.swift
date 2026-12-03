@@ -11,75 +11,50 @@ import CommonModule
 import UserNotifications
 
 @main
-class AppDelegate: UIResponder, UIApplicationDelegate {
-
-    var window: UIWindow?
+class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterDelegate {
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         EnvironmentUseCase.initializeSendbirdSDK(applicationId: .sample)
         BaseAppearance.apply()
-        window = UIWindow(frame: UIScreen.main.bounds)
-        window?.backgroundColor = .systemBackground
-        window?.rootViewController = createLoginViewController()
-        window?.makeKeyAndVisible()
-        
+
+        UNUserNotificationCenter.current().delegate = self
+        UserConnectionUseCase.shared.shouldRegisterPushToken = { PushNotificationUseCase.isPushEnabled }
         registerForPushNotifications()
-        
+
         return true
     }
-    
-    private func createLoginViewController() -> LoginViewController {
-        return LoginViewController(didConnectUser: { [weak self] _ in
-            self?.presentMainViewController()
-        })
-    }
-    
-    private func presentMainViewController() {
-        let tabBarController = UITabBarController()
-        tabBarController.setViewControllers([
-            UINavigationController(rootViewController: GroupChannelListViewController()),
-            UINavigationController(rootViewController: SettingViewController())
-        ], animated: false)
-        tabBarController.modalPresentationStyle = .fullScreen
-        window?.rootViewController?.present(tabBarController, animated: true)
-    }
-    
+
     private func registerForPushNotifications() {
-      UNUserNotificationCenter.current()
-        .requestAuthorization(options: [.alert, .sound, .badge]) { [weak self] granted, _ in
+        Task { @MainActor in
+            let granted = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false
             guard granted else { return }
-            self?.getNotificationSettings()
+            UIApplication.shared.registerForRemoteNotifications()
         }
     }
-    
-    private func getNotificationSettings() {
-      UNUserNotificationCenter.current().getNotificationSettings { settings in
-          guard settings.authorizationStatus == .authorized else { return }
-          DispatchQueue.main.async {
-            UIApplication.shared.registerForRemoteNotifications()
-          }
-      }
-    }
 
-    
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         PushNotificationUseCase().registerPushToken(deviceToken: deviceToken)
     }
-    
-    func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable : Any], fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
-        let alertMsg = (userInfo["aps"] as! NSDictionary)["alert"] as! NSDictionary
-        print("Alert Message:", alertMsg)
-        let payload = userInfo["sendbird"] as! NSDictionary
-        print("User Info payload:", payload)
-        // Implement your custom way to parse payload
-        if (application.applicationState == .inactive) {
-            // Receiving a notification while your app is inactive.
-        } else {
-            // Receiving a notification while your app is in either foreground or background.
-        }
 
-        completionHandler(UIBackgroundFetchResult.newData)
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        print("APNs registration failed:", error)
+    }
+
+    // MARK: - UNUserNotificationCenterDelegate
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        [.banner, .list, .sound, .badge]
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        let userInfo = response.notification.request.content.userInfo
+        // Sendbird puts its data under the "sendbird" key. Other notifications don't have it.
+        guard let payload = userInfo["sendbird"] as? [String: Any] else { return }
+        // Lets Sendbird count the notifications that users open.
+        SendbirdChat.markPushNotificationAsClicked(remoteNotificationPayload: userInfo)
+        print("Sendbird payload:", payload)
+        // Implement your custom way to handle the payload, for example open the channel
+        // whose URL is in `payload["channel"]["channel_url"]`.
     }
 
 }
-

@@ -41,6 +41,8 @@ open class GroupChannelMessageListUseCase: NSObject {
     
     deinit {
         messageCollection?.dispose()
+        // The leave event can arrive after this screen closed, and a disposed collection no longer reports it.
+        GroupChannelSettingUseCase.didHandleLeave(of: channel.channelURL)
     }
     
     open func loadInitialMessages() {
@@ -66,7 +68,17 @@ open class GroupChannelMessageListUseCase: NSObject {
         }
         
         guard let messages = messages else { return }
-        self.messages = messages
+        // The handlers return only sent messages. The collection keeps the unsent ones apart:
+        // failed messages, and pending messages that wait for auto resend.
+        let unsentMessages = ((messageCollection?.failedMessages ?? []) + (messageCollection?.pendingMessages ?? []))
+            .filter(includesUnsentMessage)
+        self.messages = (messages + unsentMessages).sorted { $0.createdAt < $1.createdAt }
+    }
+    
+    /// The collection keeps every unsent message of the channel, without the filters of its `MessageListParams`.
+    /// Override it to show only the unsent messages that match those filters.
+    open func includesUnsentMessage(_ message: BaseMessage) -> Bool {
+        true
     }
         
     open func loadPreviousMessages() {
@@ -152,14 +164,28 @@ open class GroupChannelMessageListUseCase: NSObject {
     }
                 
     private func replaceMessages(_ newMessages: [BaseMessage]) {
+        var updatedMessages = messages
         newMessages.forEach { newMessage in
-            if let index = messages.firstIndex(where: {
-                $0.messageId == newMessage.messageId
-                || $0.requestId == newMessage.requestId
-            }) {
-                messages[index] = newMessage
+            if let index = updatedMessages.firstIndex(where: { isSameMessage($0, newMessage) }) {
+                updatedMessages[index] = newMessage
+            } else {
+                let index = updatedMessages.firstIndex { $0.createdAt > newMessage.createdAt } ?? updatedMessages.endIndex
+                updatedMessages.insert(newMessage, at: index)
             }
         }
+        messages = updatedMessages
+    }
+    
+    private func removeMessages(_ removedMessages: [BaseMessage]) {
+        messages = messages.filter { oldMessage in
+            removedMessages.contains { isSameMessage(oldMessage, $0) } == false
+        }
+    }
+    
+    /// Pending and failed messages have no message ID (0) yet, so they are matched by their request ID.
+    private func isSameMessage(_ lhs: BaseMessage, _ rhs: BaseMessage) -> Bool {
+        if lhs.messageId != 0, lhs.messageId == rhs.messageId { return true }
+        return lhs.requestId.isEmpty == false && lhs.requestId == rhs.requestId
     }
     
     private func notifyChangeMessages() {
@@ -179,32 +205,36 @@ extension GroupChannelMessageListUseCase: MessageCollectionDelegate {
     }
     
     open func messageCollection(_ collection: MessageCollection, context: MessageContext, channel: GroupChannel, updatedMessages: [BaseMessage]) {
+        // A canceled file upload comes as an update, but the message is no longer sent, so remove it.
+        if context.source == .localMessageCanceled {
+            removeMessages(updatedMessages)
+            return
+        }
         replaceMessages(updatedMessages)
     }
    
     open func messageCollection(_ collection: MessageCollection, context: MessageContext, channel: GroupChannel, deletedMessages: [BaseMessage]) {
-        switch context.sendingStatus {
-        case .succeeded:
-            self.messages = self.messages.filter { oldMessage in
-                deletedMessages.map { $0.messageId }.contains(oldMessage.messageId) == false
-            }
-        case .failed:
-            // Remove the failed message from your data source.
-            print("[GroupChannelMessageListUseCase] failed deletedMessages: \(deletedMessages)")
-        default:
-            print("[GroupChannelMessageListUseCase] default deletedMessages: \(deletedMessages)")
-        }
+        // Also unsent messages that were sent while newer messages aren't loaded (`hasNext`).
+        // `removeFailed(messages:)` sends no event.
+        removeMessages(deletedMessages)
     }
 
-    open func messageCollection(_ collection: MessageCollection, context: MessageContext, updatedChannel channel: GroupChannel) {
+    open func messageCollection(_ collection: MessageCollection, channelContext: ChannelContext, updatedChannel channel: GroupChannel) {
         // Change the chat view with the updated channel information.
         self.channel = channel
         delegate?.groupChannelMessageListUseCase(self, didUpdateChannel: channel)
     }
 
-    open func messageCollection(_ collection: MessageCollection, context: MessageContext, deletedChannel channelURL: String) {
-        // This is called when a channel was deleted. So the current chat view should be cleared.
+    open func messageCollection(_ collection: MessageCollection, channelContext: ChannelContext, deletedChannel channelURL: String) {
+        // This is called when the channel was deleted, or when the current user is no longer a member of it.
+        // So the current chat view should be cleared.
         guard channel.channelURL == channelURL else { return }
+        // When the current user leaves the channel from this screen, the screen closes itself after `leave` succeeds.
+        // A removal for another reason, like leaving on another device or a ban, still notifies the delegate.
+        if GroupChannelSettingUseCase.leavingChannelURLs.contains(channelURL) {
+            GroupChannelSettingUseCase.didHandleLeave(of: channelURL)
+            return
+        }
         delegate?.groupChannelMessageListUseCase(self, didDeleteChannel: channel)
     }
 

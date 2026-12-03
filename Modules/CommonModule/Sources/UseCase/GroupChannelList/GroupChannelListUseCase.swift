@@ -21,45 +21,49 @@ open class GroupChannelListUseCase: NSObject {
     
     public var channels: [GroupChannel] = []
     
-    private var channelListCollection: GroupChannelCollection?
+    private(set) var channelListCollection: GroupChannelCollection?
+    
+    var channelsFromEvents: [String: GroupChannel] = [:]
     
     public override init() {
         super.init()
+        SendbirdChat.addChannelDelegate(self, identifier: description)
+    }
+    
+    deinit {
+        SendbirdChat.removeChannelDelegate(forIdentifier: description)
+        channelListCollection?.dispose()
     }
     
     open func reloadChannels() {
         channelListCollection?.dispose()
         channelListCollection = createGroupChannelListCollection()
-        channelListCollection?.loadMore { [weak self] channels, error in
-            guard let self = self else { return }
-            
-            if let error = error {
-                self.delegate?.groupChannelListUseCase(self, didReceiveError: error)
-                return
-            }
-            
-            guard let channels = channels else { return }
-            self.channels = channels
-            self.delegate?.groupChannelListUseCase(self, didUpdateChannels: self.channels)
-        }
+        channelsFromEvents = [:]
+        loadNextPage()
     }
     
     open func loadNextPage() {
         guard let channelListCollection = channelListCollection,
               channelListCollection.hasNext else { return }
         
-        channelListCollection.loadMore { [weak self] channels, error in
-            guard let self = self else { return }
+        channelListCollection.loadMore { [weak self] _, error in
+            guard let self = self, channelListCollection === self.channelListCollection else { return }
             
             if let error = error {
                 self.delegate?.groupChannelListUseCase(self, didReceiveError: error)
                 return
             }
 
-            guard let channels = channels else { return }
-            self.channels.append(contentsOf: channels)
-            self.delegate?.groupChannelListUseCase(self, didUpdateChannels: self.channels)
+            self.updateChannels(from: channelListCollection)
         }
+    }
+    
+    func updateChannels(from collection: GroupChannelCollection) {
+        guard collection === channelListCollection else { return }
+        let listedURLs = Set(collection.channelList.map(\.channelURL))
+        channelsFromEvents = channelsFromEvents.filter { listedURLs.contains($0.key) == false }
+        channels = collection.sortedChannelList(adding: Array(channelsFromEvents.values))
+        delegate?.groupChannelListUseCase(self, didUpdateChannels: channels)
     }
         
     open func createGroupChannelListCollection() -> GroupChannelCollection? {
@@ -92,26 +96,15 @@ open class GroupChannelListUseCase: NSObject {
 extension GroupChannelListUseCase: GroupChannelCollectionDelegate {
     
     open func channelCollection(_ collection: GroupChannelCollection, context: ChannelContext, addedChannels channels: [GroupChannel]) {
-        self.channels.insert(contentsOf: channels, at: 0)
-        self.delegate?.groupChannelListUseCase(self, didUpdateChannels: self.channels)
+        updateChannels(from: collection)
     }
     
     open func channelCollection(_ collection: GroupChannelCollection, context: ChannelContext, updatedChannels channels: [GroupChannel]) {
-        let updatedChannels = channels
-        
-        self.channels = self.channels.map { channel in
-            updatedChannels.first(where: { $0.channelURL == channel.channelURL }) ?? channel
-        }
-        
-        self.delegate?.groupChannelListUseCase(self, didUpdateChannels: self.channels)
+        updateChannels(from: collection)
     }
     
-    public func channelCollection(_ collection: GroupChannelCollection, context: ChannelContext, deletedChannelURLs: [String]) {
-        self.channels = self.channels.filter {
-            deletedChannelURLs.contains($0.channelURL) == false
-        }
-
-        self.delegate?.groupChannelListUseCase(self, didUpdateChannels: self.channels)
+    open func channelCollection(_ collection: GroupChannelCollection, context: ChannelContext, deletedChannelURLs: [String]) {
+        updateChannels(from: collection)
     }
     
 }

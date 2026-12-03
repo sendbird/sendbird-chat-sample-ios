@@ -39,7 +39,7 @@ class AddExtraDataMessageCell: BasicMessageCell {
     ) {
         configure(with: message)
         var metaString = [String]()
-        if let metaArray = message.metaArrays {
+        if let metaArray = message.metaArrays, metaArray.isEmpty == false {
             for data in metaArray {
                 let values = data.value.joined(separator: ",")
                 let key = data.key

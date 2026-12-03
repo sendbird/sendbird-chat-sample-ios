@@ -84,10 +84,15 @@ class OGMetaDataMessageCell: BasicMessageCell {
             urlLabel.text = metaData.url
             titleLabel.text = metaData.title
             descriptionLabel.text = metaData.desc
+            ogImage.kf.cancelDownloadTask()
+            ogImage.image = nil
             if let imageData =  metaData.defaultImage,
-                let urlString = imageData.url,
+                let urlString = imageData.secureURL ?? imageData.url,
                let imageURL = URL(string: urlString) {
+                ogImage.isHidden = false
                 ogImage.kf.setImage(with: imageURL, placeholder: CommonModuleAsset.imgDefaultProfileImage1.image)
+            } else {
+                ogImage.isHidden = true
             }
         } else {
             ogStackView.isHidden = true

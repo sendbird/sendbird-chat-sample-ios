@@ -28,37 +28,29 @@ class HideArchiveChannelListUsecase: NSObject {
         super.init()
     }
     
+    deinit {
+        channelListCollection?.dispose()
+    }
+    
     func reloadChannels() {
         channelListCollection?.dispose()
         channelListCollection = createGroupChannelListCollection()
-        channelListCollection?.loadMore { [weak self] channels, error in
-            guard let self = self else { return }
-            
-            if let error = error {
-                self.delegate?.groupChannelListUseCase(self, didReceiveError: error)
-                return
-            }
-            
-            guard let channels = channels else { return }
-            self.channels = channels
-            self.delegate?.groupChannelListUseCase(self, didUpdateChannels: self.channels)
-        }
+        loadNextPage()
     }
     
     func loadNextPage() {
         guard let channelListCollection = channelListCollection,
               channelListCollection.hasNext else { return }
         
-        channelListCollection.loadMore { [weak self] channels, error in
-            guard let self = self else { return }
+        channelListCollection.loadMore { [weak self] _, error in
+            guard let self = self, channelListCollection === self.channelListCollection else { return }
             
             if let error = error {
                 self.delegate?.groupChannelListUseCase(self, didReceiveError: error)
                 return
             }
 
-            guard let channels = channels else { return }
-            self.channels.append(contentsOf: channels)
+            self.channels = channelListCollection.channelList
             self.delegate?.groupChannelListUseCase(self, didUpdateChannels: self.channels)
         }
     }
@@ -77,30 +69,25 @@ class HideArchiveChannelListUsecase: NSObject {
     }
 }
 
-// MARK: - BaseChannelDelegate
+// MARK: - GroupChannelCollectionDelegate
 
 extension HideArchiveChannelListUsecase:  GroupChannelCollectionDelegate {
     
+    // A channel unhidden by `unhide()`, or by a new message when it was hidden with `allowAutoUnhide`
+    // (not an archived one), is deleted from this hidden-only collection.
+    
     func channelCollection(_ collection: GroupChannelCollection, context: ChannelContext, addedChannels channels: [GroupChannel]) {
-        self.channels.insert(contentsOf: channels, at: 0)
+        self.channels = collection.channelList
         self.delegate?.groupChannelListUseCase(self, didUpdateChannels: self.channels)
     }
     
     func channelCollection(_ collection: GroupChannelCollection, context: ChannelContext, updatedChannels channels: [GroupChannel]) {
-        let updatedChannels = channels
-        
-        self.channels = self.channels.map { channel in
-            updatedChannels.first(where: { $0.channelURL == channel.channelURL }) ?? channel
-        }
-        
+        self.channels = collection.channelList
         self.delegate?.groupChannelListUseCase(self, didUpdateChannels: self.channels)
     }
     
     func channelCollection(_ collection: GroupChannelCollection, context: ChannelContext, deletedChannelURLs: [String]) {
-        self.channels = self.channels.filter {
-            deletedChannelURLs.contains($0.channelURL) == false
-        }
-
+        self.channels = collection.channelList
         self.delegate?.groupChannelListUseCase(self, didUpdateChannels: self.channels)
     }
 }

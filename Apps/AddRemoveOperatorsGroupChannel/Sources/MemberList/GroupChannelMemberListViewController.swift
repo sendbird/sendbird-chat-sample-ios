@@ -30,9 +30,15 @@ class GroupMemberListViewController: UIViewController {
         return tableView
     }()
     
+    private let delegateIdentifier = UUID().uuidString
+    
     init(channel: GroupChannel) {
         self.channel = channel
         super.init(nibName: nil, bundle: nil)
+    }
+    
+    deinit {
+        SendbirdChat.removeChannelDelegate(forIdentifier: delegateIdentifier)
     }
     
     required init?(coder: NSCoder) {
@@ -45,6 +51,13 @@ class GroupMemberListViewController: UIViewController {
         setupNavigation()
         setupTableView()
         useCase.loadNextPage()
+        // On operator updates, also by other operators, the SDK updates only `channel.members`,
+        // not the members loaded by the query, so the list loads them again.
+        SendbirdChat.addChannelDelegate(self, identifier: delegateIdentifier)
+    }
+    
+    private func reloadMembers() {
+        useCase.resetAndLoad()
     }
     
     private func setupNavigation() {
@@ -102,7 +115,7 @@ extension GroupMemberListViewController: UITableViewDelegate {
 
 extension GroupMemberListViewController: GroupChannelMemberCellDelegate {
     func groupChannelMemberCell(cell: GroupChannelMemberCell, didUpdateOperators: [Member]) {
-        useCase.resetAndLoad()
+        reloadMembers()
         presentAlert(title: "Operators", message: "Add/Remove Operators successful", closeHandler: nil)
     }
     
@@ -120,5 +133,14 @@ extension GroupMemberListViewController: GroupChannelMemberListUseCaseDelegate {
     
     func groupChannelMemberListUseCase(_ useCase: GroupChannelMemberListUseCase, didUpdateMembers members: [Member]) {
         tableView.reloadData()
+    }
+}
+
+// MARK: - GroupChannelDelegate
+
+extension GroupMemberListViewController: GroupChannelDelegate {
+    func channelDidUpdateOperators(_ channel: BaseChannel) {
+        guard channel.channelURL == self.channel.channelURL else { return }
+        reloadMembers()
     }
 }

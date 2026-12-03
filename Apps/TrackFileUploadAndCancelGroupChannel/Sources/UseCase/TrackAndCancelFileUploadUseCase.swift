@@ -44,7 +44,7 @@ class TrackAndCancelFileUploadUseCase: GroupChannelFileMessageUseCase {
         fileMessageParams.thumbnailSizes = [.make(maxWidth: 320.0, maxHeight: 320.0)]
         
         currentFileMessage = channel.sendFileMessage(params: fileMessageParams) { [weak self] requestId, bytesSent, totalBytesSent, totalBytesExpectedToSend in
-            guard let self = self else { return }
+            guard let self = self, totalBytesExpectedToSend > 0 else { return }
             let uploadProgress: Float = Float(totalBytesSent) / Float(totalBytesExpectedToSend)
             self.delegate?.trackAndCancelFileUploadUseCase(self, fileProgress: uploadProgress)
 
@@ -71,12 +71,14 @@ class TrackAndCancelFileUploadUseCase: GroupChannelFileMessageUseCase {
         return currentFileMessage
     }
     
-    func cancelUpload() {
+    /// When the upload already finished, the file is sent anyway and `completion` gets `false`.
+    func cancelUpload(completion: @escaping (_ canceled: Bool) -> Void) {
         guard let requestId = currentFileMessage?.requestId else {
+            completion(false)
             return
         }
-        GroupChannel.cancelUploadingFileMessage(requestId: requestId) { result, error in
-            // Handle error and success
+        GroupChannel.cancelUploadingFileMessage(requestId: requestId) { canceled, _ in
+            completion(canceled)
         }
     }
 }

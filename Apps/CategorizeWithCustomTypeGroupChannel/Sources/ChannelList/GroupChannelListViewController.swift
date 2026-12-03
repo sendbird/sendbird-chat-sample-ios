@@ -69,13 +69,22 @@ final class GroupChannelListViewController: UIViewController {
     }
         
     @objc private func didTouchCreatChannelButton() {
-        let userSelectionViewController = UserSelectionViewController(didSelectUsers: { sender, users in
-            let createGroupChannelViewController = CreateGroupChannelViewController(users: users)
+        let userSelectionViewController = UserSelectionViewController(didSelectUsers: { [weak self] sender, users in
+            let createGroupChannelViewController = CreateGroupChannelViewController(users: users) { [weak self] channel in
+                self?.openChannel(channel)
+            }
             sender.navigationController?.pushViewController(createGroupChannelViewController, animated: true)
         })
         let navigation = UINavigationController(rootViewController: userSelectionViewController)
         
         present(navigation, animated: true)
+    }
+    
+    private func openChannel(_ channel: GroupChannel) {
+        let channelViewController = GroupChannelViewController(channel: channel, timestampStorage: timestampStorage)
+        channelViewController.hidesBottomBarWhenPushed = true
+        
+        navigationController?.pushViewController(channelViewController, animated: true)
     }
     
 }
@@ -106,11 +115,7 @@ extension GroupChannelListViewController: UITableViewDelegate {
     public func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
         
-        let channel = useCase.channels[indexPath.row]
-        let channelViewController = GroupChannelViewController(channel: channel, timestampStorage: timestampStorage)
-        channelViewController.hidesBottomBarWhenPushed = true
-        
-        navigationController?.pushViewController(channelViewController, animated: true)
+        openChannel(useCase.channels[indexPath.row])
     }
     
     func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {

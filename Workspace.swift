@@ -16,6 +16,7 @@ extension Workspace {
             name: "Samples",
             projects: [
                 "Apps/**",
+                "SwiftUIApps/**",
                 "Modules/**+"
             ],
             schemes: []

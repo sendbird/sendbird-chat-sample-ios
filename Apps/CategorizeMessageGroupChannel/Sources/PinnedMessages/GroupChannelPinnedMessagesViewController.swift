@@ -120,7 +120,6 @@ extension GroupChannelPinnedMessagesViewController: UITableViewDelegate {
 
 extension GroupChannelPinnedMessagesViewController: GroupChannelMessageListUseCaseDelegate {
 
-
     func groupChannelMessageListUseCase(_ useCase: GroupChannelMessageListUseCase, didReceiveError error: SBError) {
         presentAlert(error: error)
     }
@@ -140,9 +139,7 @@ extension GroupChannelPinnedMessagesViewController: GroupChannelMessageListUseCa
         tableView.scrollToRow(at: focusMessageIndexPath, at: .bottom, animated: false)
     }
 
-    func groupChannelMessageListUseCase(_ useCase: GroupChannelMessageListUseCase, didUpdateChannel channel: GroupChannel) {
-        title = channel.name
-    }
+    func groupChannelMessageListUseCase(_ useCase: GroupChannelMessageListUseCase, didUpdateChannel channel: GroupChannel) {}
 
     func groupChannelMessageListUseCase(_ useCase: GroupChannelMessageListUseCase, didDeleteChannel channel: GroupChannel) {
         presentAlert(title: "This channel has been deleted", message: nil) { [weak self] in

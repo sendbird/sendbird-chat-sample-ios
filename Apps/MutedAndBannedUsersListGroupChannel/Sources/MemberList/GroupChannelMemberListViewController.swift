@@ -1,6 +1,6 @@
 //
 //  GroupChannelMemberListViewController.swift
-//  BasicGroupChannel
+//  MutedAndBannedUsersListGroupChannel
 //
 //  Created by Ernest Hong on 2022/03/04.
 //
@@ -18,6 +18,8 @@ class GroupMemberListViewController: UIViewController {
         useCase.delegate = self
         return useCase
     }()
+    
+    private lazy var restrictUserUseCase = RestrictUserUseCase(channel: channel)
     
     private lazy var tableView: UITableView = {
         let tableView = UITableView(frame: .zero, style: .plain)
@@ -79,6 +81,37 @@ extension GroupMemberListViewController: UITableViewDataSource {
 // MARK: - UITableViewDelegate
 
 extension GroupMemberListViewController: UITableViewDelegate {
+    
+    func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
+        let member = useCase.members[indexPath.row]
+        guard channel.myRole == .operator, member.userId != SendbirdChat.getCurrentUser()?.userId else { return nil }
+        
+        let muteAction = UIContextualAction(style: .normal, title: "Mute") { [weak self] _, _, completion in
+            self?.restrictUserUseCase.mute(user: member) { result in
+                self?.handle(result, successMessage: "\(member.nickname) is muted.", completion: completion)
+            }
+        }
+        
+        let banAction = UIContextualAction(style: .destructive, title: "Ban") { [weak self] _, _, completion in
+            self?.restrictUserUseCase.ban(user: member) { result in
+                self?.handle(result, successMessage: "\(member.nickname) is banned.", completion: completion)
+            }
+        }
+        
+        return UISwipeActionsConfiguration(actions: member.isMuted ? [banAction] : [banAction, muteAction])
+    }
+    
+    private func handle(_ result: Result<Void, SBError>, successMessage: String, completion: (Bool) -> Void) {
+        switch result {
+        case .success:
+            completion(true)
+            useCase.resetAndLoad()
+            presentAlert(title: "Success", message: successMessage)
+        case .failure(let error):
+            completion(false)
+            presentAlert(error: error)
+        }
+    }
     
     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
         if scrollView.contentOffset.y >= (scrollView.contentSize.height - scrollView.frame.size.height) {

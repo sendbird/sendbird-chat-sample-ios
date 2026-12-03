@@ -31,17 +31,20 @@ extension GroupChannelViewController {
             )
         }
         
-        alert.addAction(
-            UIAlertAction(title: "Update", style: .default) { [weak self] _ in
-                self?.presentUpdateUserMessageAlert(for: message)
-            }
-        )
-        
-        alert.addAction(
-            UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
-                self?.deleteMessage(message)
-            }
-        )
+        // Only sent messages have a message ID to update or delete.
+        if message.sendingStatus == .succeeded {
+            alert.addAction(
+                UIAlertAction(title: "Update", style: .default) { [weak self] _ in
+                    self?.presentUpdateUserMessageAlert(for: message)
+                }
+            )
+            
+            alert.addAction(
+                UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
+                    self?.deleteMessage(message)
+                }
+            )
+        }
         
         alert.addAction(
             UIAlertAction(title: "Cancel", style: .cancel)
@@ -52,7 +55,7 @@ extension GroupChannelViewController {
     
     private func presentUpdateUserMessageAlert(for message: UserMessage) {
         presentTextFieldAlert(title: "Update message", message: "Enter new text", defaultTextFieldMessage: message.message) { [weak self] editedMessage in
-            self?.userMessageUseCase.updateMessage(message, to: editedMessage) { result in
+            self?.updateDeleteMessageUseCase.updateMessage(message, to: editedMessage) { result in
                 switch result {
                 case .success:
                     break
@@ -64,13 +67,10 @@ extension GroupChannelViewController {
     }
     
     private func deleteMessage(_ message: BaseMessage) {
-        userMessageUseCase.deleteMessage(message) { [weak self] result in
+        updateDeleteMessageUseCase.deleteMessage(message) { [weak self] result in
             switch result {
             case .success:
-                guard let index = self?.messageListUseCase.messages.firstIndex(of: message) else {
-                    return
-                }
-                self?.messageListUseCase.messages.remove(at: index)
+                // The message collection reports the deleted message and the list removes it.
                 break
             case .failure(let error):
                 self?.presentAlert(error: error)
@@ -89,11 +89,13 @@ extension GroupChannelViewController {
             )
         }
         
-        alert.addAction(
-            UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
-                self?.deleteMessage(message)
-            }
-        )
+        if message.sendingStatus == .succeeded {
+            alert.addAction(
+                UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
+                    self?.deleteMessage(message)
+                }
+            )
+        }
         
         alert.addAction(
             UIAlertAction(title: "Cancel", style: .cancel)

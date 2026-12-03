@@ -40,9 +40,12 @@ class MessageUndeliveredStatusCell: BasicMessageCell {
     ) {
         configure(with: message)
         let currentUserId = UserConnectionUseCase.shared.currentUser?.userId
-        if message.sender?.userId == currentUserId {
+        // Only the current user's sent messages have a delivery status.
+        if message.sender?.userId == currentUserId,
+           message.sendingStatus == .succeeded,
+           let status = undeliveredCountUseCase.getUndeliveredMessageStatus(for: message) {
             unReadStatusLabel.isHidden = false
-            unReadStatusLabel.text = undeliveredCountUseCase.getUndeliveredMessageStatus(for: message)
+            unReadStatusLabel.text = status
         } else {
             unReadStatusLabel.isHidden = true
         }

@@ -11,12 +11,42 @@ import SendbirdChatSDK
 extension GroupChannelViewController {
     
     func handleLongPress(for message: BaseMessage) {
-        guard message.sender?.userId == SendbirdChat.getCurrentUser()?.userId else { return }
+        let isMine = message.sender?.userId == SendbirdChat.getCurrentUser()?.userId
         
-        if let userMessage = message as? UserMessage {
+        if isMine, let userMessage = message as? UserMessage {
             presentEditUserMessageAlert(for: userMessage)
-        } else if let fileMessage = message as? FileMessage {
+        } else if isMine, let fileMessage = message as? FileMessage {
             presentEditFileMessageAlert(for: fileMessage)
+        } else if message.sendingStatus == .succeeded {
+            // Any member of the channel can pin a message, including the messages of other members.
+            presentPinMessageAlert(for: message)
+        }
+    }
+    
+    private func presentPinMessageAlert(for message: BaseMessage) {
+        let alert = UIAlertController(title: "Choose action for message", message: message.message, preferredStyle: .actionSheet)
+        addPinAction(to: alert, for: message)
+        alert.addAction(
+            UIAlertAction(title: "Cancel", style: .cancel)
+        )
+        present(alert, animated: true)
+    }
+    
+    /// Only sent messages have a message ID to pin.
+    private func addPinAction(to alert: UIAlertController, for message: BaseMessage) {
+        guard message.sendingStatus == .succeeded else { return }
+        if isPinned(message) {
+            alert.addAction(
+                UIAlertAction(title: "Unpin", style: .default) { [weak self] _ in
+                    self?.unpinMessage(messageId: message.messageId)
+                }
+            )
+        } else {
+            alert.addAction(
+                UIAlertAction(title: "Pin", style: .default) { [weak self] _ in
+                    self?.pinMessage(messageId: message.messageId)
+                }
+            )
         }
     }
     
@@ -37,20 +67,7 @@ extension GroupChannelViewController {
             }
         )
         
-        if channel.pinnedMessageIds?.contains(message.messageId) ?? false {
-            alert.addAction(
-                UIAlertAction(title: "Unpin", style: .default) { [weak self] _ in
-                    self?.unpinMessage(messageId: message.messageId)
-                }
-            )
-        }else{
-            alert.addAction(
-                UIAlertAction(title: "Pin", style: .default) { [weak self] _ in
-                    self?.pinMessage(messageId: message.messageId)
-                }
-            )
-        }
-       
+        addPinAction(to: alert, for: message)
         
         alert.addAction(
             UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
@@ -99,6 +116,8 @@ extension GroupChannelViewController {
                 }
             )
         }
+        
+        addPinAction(to: alert, for: message)
         
         alert.addAction(
             UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in

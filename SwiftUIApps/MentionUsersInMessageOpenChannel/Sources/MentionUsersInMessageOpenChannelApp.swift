@@ -1,0 +1,130 @@
+//
+//  MentionUsersInMessageOpenChannelApp.swift
+//  MentionUsersInMessageOpenChannelSwiftUI
+//
+//  Mentions participants in a message with `mentionedUsers` and `mentionType = .users`,
+//  and highlights the messages that mention the current user.
+//
+
+import SwiftUI
+import SwiftUICommonModule
+@preconcurrency import SendbirdChatSDK
+
+@main
+struct MentionUsersInMessageOpenChannelApp: App {
+    init() {
+        SampleEnvironment.initializeSendbirdChat()
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            OpenChannelSampleView(title: "Mention Users")
+                .openChannelInput(MentionMessageInput())
+                .messageAccessory(MentionsAccessory())
+        }
+    }
+}
+
+struct MentionsAccessory: ContentProvider {
+    func makeBody(_ item: MessageItem) -> some View {
+        MentionsView(item: item)
+    }
+}
+
+struct MentionMessageInput: View {
+    @Environment(OpenChannelModel.self) private var model
+    @State private var mentionedUsers: [User] = []
+    @State private var isPickingUsers = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Button("Mention", systemImage: "at") { isPickingUsers = true }
+                ScrollView(.horizontal) {
+                    HStack {
+                        ForEach(mentionedUsers, id: \.userId) { user in
+                            Text("@\(user.displayName)")
+                                .font(.caption)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(Color.accentColor.opacity(0.15), in: .capsule)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal)
+            .padding(.top, 8)
+            MessageInputBar(onSendText: send, onSendFile: model.sendFile)
+        }
+        .background(.bar)
+        .sheet(isPresented: $isPickingUsers) {
+            NavigationStack {
+                MentionPickerView(channel: model.channel, selection: $mentionedUsers)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { isPickingUsers = false }
+                        }
+                    }
+            }
+        }
+    }
+
+    private func send(_ text: String) async {
+        let params = UserMessageCreateParams(message: text)
+        params.mentionType = .users
+        // Setting the users, not only their IDs, lets the pending message show its mentions.
+        params.mentionedUsers = mentionedUsers
+        mentionedUsers = []
+        await model.sendMessage(params: params)
+    }
+}
+
+/// Only participants of an open channel receive its messages. The SDK leaves the current user out of
+/// the mentioned user IDs it sends.
+struct MentionPickerView: View {
+    let channel: OpenChannel
+    @Binding var selection: [User]
+
+    var body: some View {
+        ParticipantListView(title: "Mention", source: { .participants(of: channel) }) { user in
+            let isSelected = selection.contains { $0.userId == user.userId }
+            if user.userId != SendbirdChat.getCurrentUser()?.userId {
+                Button(user.displayName, systemImage: isSelected ? "checkmark.circle.fill" : "circle") {
+                    if isSelected {
+                        selection.removeAll { $0.userId == user.userId }
+                    } else {
+                        selection.append(user)
+                    }
+                }
+                .labelStyle(.iconOnly)
+                .font(.title3)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+    }
+}
+
+struct MentionsView: View {
+    let item: MessageItem
+
+    private var message: BaseMessage { item.message }
+
+    private var mentionsCurrentUser: Bool {
+        message.mentionedUsers.contains { $0.userId == SendbirdChat.getCurrentUser()?.userId }
+    }
+
+    var body: some View {
+        if message.mentionedUsers.isEmpty == false {
+            HStack(spacing: 6) {
+                Text(message.mentionedUsers.map { "@\($0.displayName)" }.joined(separator: " "))
+                    .font(.caption)
+                    .foregroundStyle(Color.accentColor)
+                if mentionsCurrentUser, message.isMine == false {
+                    Label("Mentioned you", systemImage: "at.circle.fill")
+                        .font(.caption.bold())
+                        .foregroundStyle(.orange)
+                }
+            }
+        }
+    }
+}

@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import CommonModule
 import SendbirdChatSDK
 
 class GenerateThumbnailFileMessageUseCase {
@@ -31,7 +32,7 @@ class GenerateThumbnailFileMessageUseCase {
         self.channel = channel
     }
 
-    open func sendFile(_ mediaFile: MediaFile, completion: @escaping (Result<BaseMessage, SBError>) -> Void) -> FileMessage? {
+    open func sendFile(_ mediaFile: MediaFile, completion: @escaping (Result<BaseMessage, SendMessageFailure>) -> Void) -> FileMessage? {
         let fileMessageParams = FileMessageCreateParams(file: mediaFile.data)
         
         fileMessageParams.fileName = mediaFile.name
@@ -44,7 +45,7 @@ class GenerateThumbnailFileMessageUseCase {
 
         let fileMessage = channel.sendFileMessage(params: fileMessageParams) { [weak self] message, error in
             if let error = error {
-                completion(.failure(error))
+                completion(.failure(SendMessageFailure(error: error, failedMessage: message)))
                 return
             }
             
@@ -62,16 +63,20 @@ class GenerateThumbnailFileMessageUseCase {
         return fileMessage
     }
     
-    open func resendMessage(_ message: FileMessage, completion: @escaping (Result<BaseMessage, SBError>) -> Void) {
-        guard let binaryData = cachedDatasForResending[message.requestId] else { return }
+    /// Returns the pending message that replaces the failed one until sending ends.
+    @discardableResult
+    open func resendMessage(_ message: FileMessage, completion: @escaping (Result<BaseMessage, SendMessageFailure>) -> Void) -> FileMessage? {
+        guard let binaryData = cachedDatasForResending[message.requestId] else { return nil }
         
-        channel.resendFileMessage(message, binaryData: binaryData) { message, error in
+        return channel.resendFileMessage(message, binaryData: binaryData) { [weak self] message, error in
             if let error = error {
-                completion(.failure(error))
+                completion(.failure(SendMessageFailure(error: error, failedMessage: message)))
                 return
             }
             
             guard let message = message else { return }
+            
+            self?.cachedDatasForResending.removeValue(forKey: message.requestId)
             
             completion(.success(message))
         }

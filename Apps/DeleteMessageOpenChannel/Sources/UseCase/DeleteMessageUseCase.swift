@@ -15,13 +15,10 @@ final class DeleteMessageUseCase {
     
     init(channel: OpenChannel) {
         self.channel = channel
-        subscribeToDeleteMessageDelegate()
-    }
-    
-    private func subscribeToDeleteMessageDelegate() {
-        SendbirdChat.addChannelDelegate(self, identifier: "[DELETE_MESSAGE_DELEGATE]")
     }
 
+    /// Every participant, including the current user,
+    /// receives `channel(_:messageWasDeleted:)`, which `OpenChannelMessageListUseCase` handles to remove the message.
     func deleteMessage(_ message: BaseMessage, completion: @escaping (Result<Void, SBError>) -> Void) {
         channel.deleteMessage(message) { error in
             if let error = error {
@@ -31,11 +28,5 @@ final class DeleteMessageUseCase {
             
             completion(.success(()))
         }
-    }
-}
-
-extension DeleteMessageUseCase: OpenChannelDelegate {
-    func channel(_ channel: BaseChannel, messageWasDeleted messageId: Int64) {
-        // Refresh or show indicator that message been deleted
     }
 }

@@ -13,15 +13,21 @@ import SendbirdChatSDK
 class ScheduledMessageCell : BasicMessageCell{
     override func configure(with message: BaseMessage) {
         super.configure(with: message)
-        let date = "Scheduled for \(Date.sbu_from(message.createdAt).sbu_toString(format:.yyyyMMddhhmm))"
-        messageLabel.text = "\(date)\n\(message.message)"
+        messageLabel.text = "\(message.scheduledDescription)\n\(message.message)"
     }
 }
 
 class ScheduledFileMessageCell: BasicFileCell{
     override func configure(with message: FileMessage) {
         super.configure(with: message)
-        let date = "Scheduled for \(Date.sbu_from(message.createdAt).sbu_toString(format:.yyyyMMddhhmm))"
-        messageLabel.text = "\(date)\n\(message.message)"
+        messageLabel.text = "\(message.scheduledDescription)\n\(message.name)"
+    }
+}
+
+extension BaseMessage {
+    /// `scheduledInfo.scheduledAt` is a Unix timestamp in milliseconds.
+    var scheduledDescription: String {
+        guard let scheduledAt = scheduledInfo?.scheduledAt else { return "Scheduled" }
+        return "Scheduled for \(Date.sbu_from(scheduledAt).sbu_toString(format:.yyyyMMddhhmm))"
     }
 }

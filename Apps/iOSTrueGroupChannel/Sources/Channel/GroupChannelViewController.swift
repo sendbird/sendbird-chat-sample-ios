@@ -34,8 +34,6 @@ class GroupChannelViewController: UIViewController {
         return messageInputView
     }()
     
-    private weak var messageInputBottomConstraint: NSLayoutConstraint?
-
     var targetMessageForScrolling: BaseMessage?
     
     let channel: GroupChannel
@@ -66,12 +64,6 @@ class GroupChannelViewController: UIViewController {
         return imagePickerRouter
     }()
     
-    private lazy var keyboardObserver: KeyboardObserver = {
-        let keyboardObserver = KeyboardObserver()
-        keyboardObserver.delegate = self
-        return keyboardObserver
-    }()
-    
     init(channel: GroupChannel, timestampStorage: TimestampStorage) {
         self.channel = channel
         self.timestampStorage = timestampStorage
@@ -97,15 +89,13 @@ class GroupChannelViewController: UIViewController {
         
         view.addSubview(messageInputView)
         messageInputView.translatesAutoresizingMaskIntoConstraints = false
-        messageInputBottomConstraint = messageInputView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
         NSLayoutConstraint.activate([
             messageInputView.topAnchor.constraint(equalTo: tableView.bottomAnchor),
             messageInputView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             messageInputView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            messageInputView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
-            messageInputView.heightAnchor.constraint(equalToConstant: 50),
-            messageInputBottomConstraint
-        ].compactMap { $0 })
+            messageInputView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
+            messageInputView.heightAnchor.constraint(equalToConstant: 50)
+        ])
         
         setupNavigation()
         
@@ -115,7 +105,6 @@ class GroupChannelViewController: UIViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         userConnectionUseCase.checkUserConnectionStatus()
-        keyboardObserver.add()
     }
     
     override func viewDidAppear(_ animated: Bool) {
@@ -124,12 +113,6 @@ class GroupChannelViewController: UIViewController {
         messageListUseCase.markAsRead()
     }
 
-    override func viewWillDisappear(_ animated: Bool) {
-        super.viewWillDisappear(animated)
-
-        keyboardObserver.remove()
-    }
-    
     private func setupNavigation() {
         title = channel.name
         navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Setting", style: .plain, target: self, action: #selector(didTouchSettingButton))
@@ -196,7 +179,6 @@ extension GroupChannelViewController: UITableViewDelegate {
 
 extension GroupChannelViewController: GroupChannelMessageListUseCaseDelegate {
     
-
     func groupChannelMessageListUseCase(_ useCase: GroupChannelMessageListUseCase, didReceiveError error: SBError) {
         presentAlert(error: error)
     }
@@ -249,31 +231,9 @@ extension GroupChannelViewController: MessageInputViewDelegate {
     
 }
 
-// MARK: - KeyboardObserverDelegate
-
-extension GroupChannelViewController: KeyboardObserverDelegate {
-    
-    func keyboardObserver(_ keyboardObserver: KeyboardObserver, willShowKeyboardWith keyboardInfo: KeyboardInfo) {
-        let keyboardHeight = keyboardInfo.height - view.safeAreaInsets.bottom
-        messageInputBottomConstraint?.constant = -keyboardHeight
-        
-        keyboardInfo.animate { [weak self] in
-            self?.view.layoutIfNeeded()
-        }
-    }
-    
-    func keyboardObserver(_ keyboardObserver: KeyboardObserver, willHideKeyboardWith keyboardInfo: KeyboardInfo) {
-        messageInputBottomConstraint?.constant = keyboardInfo.height
-        
-        keyboardInfo.animate { [weak self] in
-            self?.view.layoutIfNeeded()
-        }
-    }
-    
-}
-
 extension GroupChannelViewController: iOSTrueUseCaseDelegate {
     func userConnection(_ useCase: iOSTrueUseCase, didUpdateUserStatus isOnline: Bool) {
+        navigationItem.prompt = isOnline ? "You are online" : "You are offline"
         if !isOnline {
             presentAlert(title: "User Status", message: "User is Offline. Please check your connection", closeHandler: nil)
         }

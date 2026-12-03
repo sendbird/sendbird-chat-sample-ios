@@ -34,7 +34,6 @@ class GroupChannelViewController: UIViewController {
         return messageInputView
     }()
     
-    private weak var messageInputBottomConstraint: NSLayoutConstraint?
     
     var targetMessageForScrolling: BaseMessage?
     
@@ -43,8 +42,23 @@ class GroupChannelViewController: UIViewController {
     private let timestampStorage: TimestampStorage
     var showPinnedMessages:Bool = false{
         didSet{
+            if showPinnedMessages {
+                loadPinnedMessages()
+            }
             tableView.reloadData()
         }
+    }
+    
+    /// All pinned messages of the channel, loaded with a `PinnedMessageListQuery`.
+    /// They can be older than the messages loaded in the table.
+    private var pinnedMessages: [BaseMessage] = []
+    
+    private var displayedMessages: [BaseMessage] {
+        showPinnedMessages ? pinnedMessages : messageListUseCase.messages
+    }
+    
+    func isPinned(_ message: BaseMessage) -> Bool {
+        channel.pinnedMessageIds?.contains(message.messageId) ?? false
     }
     
     public private(set) lazy var messageListUseCase: GroupChannelMessageListUseCase = {
@@ -63,12 +77,6 @@ class GroupChannelViewController: UIViewController {
         let imagePickerRouter = ImagePickerRouter(target: self, sourceTypes: [.photoLibrary, .photoCamera, .videoCamera])
         imagePickerRouter.delegate = self
         return imagePickerRouter
-    }()
-    
-    private lazy var keyboardObserver: KeyboardObserver = {
-        let keyboardObserver = KeyboardObserver()
-        keyboardObserver.delegate = self
-        return keyboardObserver
     }()
     
     init(channel: GroupChannel, timestampStorage: TimestampStorage) {
@@ -96,37 +104,23 @@ class GroupChannelViewController: UIViewController {
         
         view.addSubview(messageInputView)
         messageInputView.translatesAutoresizingMaskIntoConstraints = false
-        messageInputBottomConstraint = messageInputView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
         NSLayoutConstraint.activate([
             messageInputView.topAnchor.constraint(equalTo: tableView.bottomAnchor),
             messageInputView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             messageInputView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            messageInputView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
-            messageInputView.heightAnchor.constraint(equalToConstant: 50),
-            messageInputBottomConstraint
-        ].compactMap { $0 })
+            messageInputView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
+            messageInputView.heightAnchor.constraint(equalToConstant: 50)
+        ])
         
         setupNavigation()
         
         messageListUseCase.loadInitialMessages()
     }
     
-    override func viewWillAppear(_ animated: Bool) {
-        super.viewWillAppear(animated)
-        
-        keyboardObserver.add()
-    }
-    
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         
         messageListUseCase.markAsRead()
-    }
-    
-    override func viewWillDisappear(_ animated: Bool) {
-        super.viewWillDisappear(animated)
-        
-        keyboardObserver.remove()
     }
     
     private func setupNavigation() {
@@ -140,7 +134,7 @@ class GroupChannelViewController: UIViewController {
         let touchPoint = sender.location(in: tableView)
         guard let indexPath = tableView.indexPathForRow(at: touchPoint) else { return }
         
-        let message = messageListUseCase.messages[indexPath.row]
+        let message = displayedMessages[indexPath.row]
         
         handleLongPress(for: message)
     }
@@ -152,22 +146,12 @@ class GroupChannelViewController: UIViewController {
 extension GroupChannelViewController: UITableViewDataSource {
     
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        if showPinnedMessages {
-            return messageListUseCase.messages.filter({ channel.pinnedMessageIds?.contains($0.messageId) ?? true }).count
-        }else{
-            return messageListUseCase.messages.count
-        }
+        displayedMessages.count
     }
     
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        let messages:[BaseMessage]
-        if showPinnedMessages {
-            messages = messageListUseCase.messages.filter({channel.pinnedMessageIds?.contains($0.messageId) ?? true })
-        }else{
-            messages =  messageListUseCase.messages
-        }
-        let message = messages[indexPath.row]
-        let isPinned = channel.pinnedMessageIds?.contains(message.messageId) ?? false
+        let message = displayedMessages[indexPath.row]
+        let isPinned = isPinned(message)
         if let fileMessage = message as? FileMessage {
             let cell: PinFileCell = tableView.dequeueReusableCell(for: indexPath)
             cell.configure(with: fileMessage, isPinned: isPinned)
@@ -226,7 +210,11 @@ extension GroupChannelViewController: GroupChannelMessageListUseCaseDelegate {
     }
     
     func groupChannelMessageListUseCase(_ useCase: GroupChannelMessageListUseCase, didUpdateChannel channel: GroupChannel) {
+        // A pin or an unpin updates `pinnedMessageIds` of the channel, then the collection reports the channel update.
         title = channel.name
+        if showPinnedMessages {
+            loadPinnedMessages()
+        }
         tableView.reloadData()
     }
     
@@ -259,39 +247,16 @@ extension GroupChannelViewController: MessageInputViewDelegate {
     
 }
 
-// MARK: - KeyboardObserverDelegate
-
-extension GroupChannelViewController: KeyboardObserverDelegate {
-    
-    func keyboardObserver(_ keyboardObserver: KeyboardObserver, willShowKeyboardWith keyboardInfo: KeyboardInfo) {
-        let keyboardHeight = keyboardInfo.height - view.safeAreaInsets.bottom
-        messageInputBottomConstraint?.constant = -keyboardHeight
-        
-        keyboardInfo.animate { [weak self] in
-            self?.view.layoutIfNeeded()
-        }
-    }
-    
-    func keyboardObserver(_ keyboardObserver: KeyboardObserver, willHideKeyboardWith keyboardInfo: KeyboardInfo) {
-        messageInputBottomConstraint?.constant = keyboardInfo.height
-        
-        keyboardInfo.animate { [weak self] in
-            self?.view.layoutIfNeeded()
-        }
-    }
-    
-}
-
 //MARK: -PinUnpinMessage
 
 extension GroupChannelViewController{
+    // The completion only reports the result of the request. `pinnedMessageIds` changes when
+    // the pin event arrives, and the message collection then calls `didUpdateChannel`.
     func pinMessage(messageId:Int64){
         channel.pinMessage(messageId: messageId, completionHandler: {[weak self] error in
             if let error = error {
                 self?.presentAlert(error: error)
-                return
             }
-            self?.tableView.reloadData()
         })
     }
     
@@ -299,10 +264,24 @@ extension GroupChannelViewController{
         channel.unpinMessage(messageId: messageId, completionHandler: {[weak self] error in
             if let error = error{
                 self?.presentAlert(error: error)
-                return
             }
-            self?.tableView.reloadData()
         })
     }
+    
+    func loadPinnedMessages() {
+        let query = channel.createPinnedMessageListQuery { params in
+            params.limit = 50
+        }
+        query?.loadNextPage { [weak self] pinnedMessages, error in
+            guard let self else { return }
+            if let error {
+                self.presentAlert(error: error)
+                return
+            }
+            self.pinnedMessages = pinnedMessages?.compactMap(\.message) ?? []
+            if self.showPinnedMessages {
+                self.tableView.reloadData()
+            }
+        }
+    }
 }
-

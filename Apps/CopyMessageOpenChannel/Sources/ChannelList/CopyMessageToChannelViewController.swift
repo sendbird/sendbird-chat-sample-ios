@@ -29,6 +29,16 @@ final class CopyMessageToChannelViewController: UIViewController {
         return tableView
     }()
     
+    private lazy var searchBar: UISearchBar = {
+        let searchBar = UISearchBar()
+        searchBar.placeholder = "Search by channel name"
+        searchBar.delegate = self
+        searchBar.sizeToFit()
+        return searchBar
+    }()
+
+    private var pendingSearch: DispatchWorkItem?
+
     weak var delegate: CopyMessageToChannelViewControllerDelegate?
     
     private let message: BaseMessage
@@ -39,6 +49,12 @@ final class CopyMessageToChannelViewController: UIViewController {
         return useCase
     }()
     
+    /// The SDK doesn't report the user's own new messages back to the device
+    /// that sent them, so a copy into the current channel would not show up there: the list leaves it out.
+    private var targetChannels: [OpenChannel] {
+        useCase.channels.filter { $0.channelURL != message.channelURL }
+    }
+
     init(with message: BaseMessage) {
         self.message = message
         super.init(nibName: nil, bundle: nil)
@@ -62,6 +78,7 @@ final class CopyMessageToChannelViewController: UIViewController {
             tableView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
             tableView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
         ])
+        tableView.tableHeaderView = searchBar
         
         useCase.reloadChannels()
     }
@@ -76,20 +93,16 @@ final class CopyMessageToChannelViewController: UIViewController {
 extension CopyMessageToChannelViewController: UITableViewDataSource {
     
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        useCase.channels.count
+        targetChannels.count
     }
     
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: "OpenChannelListCell", for: indexPath)
-        let channel = useCase.channels[indexPath.row]
+        let channel = targetChannels[indexPath.row]
         
-        if #available(iOS 14.0, *) {
-            var content = cell.defaultContentConfiguration()
-            content.text = channel.name
-            cell.contentConfiguration = content
-        } else {
-            cell.textLabel?.text = channel.name
-        }
+        var content = cell.defaultContentConfiguration()
+        content.text = channel.name
+        cell.contentConfiguration = content
         
         cell.accessoryType = .disclosureIndicator
         
@@ -101,10 +114,15 @@ extension CopyMessageToChannelViewController: UITableViewDataSource {
 // MARK: - UITableViewDelegate
 
 extension CopyMessageToChannelViewController: UITableViewDelegate {
+
+    func tableView(_ tableView: UITableView, willDisplay cell: UITableViewCell, forRowAt indexPath: IndexPath) {
+        guard indexPath.row == targetChannels.count - 1 else { return }
+        useCase.loadNextPage()
+    }
     
     public func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
-        let channel = useCase.channels[indexPath.row]
+        let channel = targetChannels[indexPath.row]
         delegate?.didSelect(channel: channel, forMessage: message)
         self.dismiss(animated: true, completion: nil)
     }
@@ -127,4 +145,20 @@ extension CopyMessageToChannelViewController: OpenChannelListUseCaseDelegate {
         }
     }
     
+}
+
+// MARK: - UISearchBarDelegate
+
+extension CopyMessageToChannelViewController: UISearchBarDelegate {
+
+    func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
+        pendingSearch?.cancel()
+        let search = DispatchWorkItem { [weak self] in
+            self?.useCase.channelNameFilter = searchText
+            self?.useCase.reloadChannels()
+        }
+        pendingSearch = search
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: search)
+    }
+
 }

@@ -39,15 +39,13 @@ class StructuredDataMessageCell: BasicMessageCell {
     ) {
         configure(with: message)
         let data = message.data
-        if data.isEmpty {
+        guard data.isEmpty == false,
+              let structuredData = try? JSONDecoder().decode([String: String].self, from: Data(data.utf8)) else {
             categorizeLabel.isHidden = true
-        } else {
-            let dictionary = try? JSONDecoder().decode([String: String].self, from: Data(data.utf8))
-            if let structuredData = dictionary {
-                categorizeLabel.isHidden = false
-                categorizeLabel.text = structuredData["description"]
-                categorizeLabel.textColor = UIColor(hexString: structuredData["color"] ?? "#6a0dad")
-            }
+            return
         }
+        categorizeLabel.isHidden = false
+        categorizeLabel.text = structuredData["description"]
+        categorizeLabel.textColor = UIColor(hexString: structuredData["color"] ?? "#6a0dad")
     }
 }

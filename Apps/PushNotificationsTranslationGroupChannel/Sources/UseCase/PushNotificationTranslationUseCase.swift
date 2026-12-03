@@ -11,28 +11,21 @@ import SendbirdChatSDK
 
 class PushNotificationTranslationUseCase {
     
-    func updatePreferredLanguages(for user: User, completion: @escaping(Result<Void, SBError>) -> Void) {
-        let preferredLanguages = ["fr", "de", "es"]
-        
-        SendbirdChat.updateCurrentUserInfo(preferredLanguages: preferredLanguages, completionHandler: { error in
-            guard error == nil, let languages = user.preferredLanguages else {
-                completion(.failure(error!))
+    /// At most four. When a message is in none of them, Sendbird translates its push notification into the first one.
+    static let preferredLanguages = ["fr", "de", "es"]
+    
+    var currentPreferredLanguages: [String] {
+        SendbirdChat.getCurrentUser()?.preferredLanguages ?? []
+    }
+    
+    func updatePreferredLanguages(completion: @escaping (Result<[String], SBError>) -> Void) {
+        SendbirdChat.updateCurrentUserInfo(preferredLanguages: Self.preferredLanguages, completionHandler: { error in
+            if let error = error {
+                completion(.failure(error))
                 return
             }
-
-            var isUpdatedSuccessfully = true
-
-            for language in languages {
-                if !preferredLanguages.contains(language) {
-                    isUpdatedSuccessfully = false
-                    break
-                }
-            }
-
-            if isUpdatedSuccessfully == true {
-                completion(.success(()))
-            }
+            // The SDK updates the current user with the saved languages before calling back.
+            completion(.success(SendbirdChat.getCurrentUser()?.preferredLanguages ?? []))
         })
-
     }
 }

@@ -8,7 +8,6 @@
 import UIKit
 import CommonModule
 import SendbirdChatSDK
-import MobileCoreServices
 
 class CreateGroupChannelViewController: UIViewController {
     
@@ -34,7 +33,6 @@ class CreateGroupChannelViewController: UIViewController {
         return channelEditView
     }()
     
-
     init(users: [User], didCreateChannel: DidCreateChannelHandler? = nil) {
         self.users = users
         self.didCreateChannel = didCreateChannel

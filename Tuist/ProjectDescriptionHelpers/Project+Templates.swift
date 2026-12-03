@@ -8,7 +8,10 @@ import ProjectDescription
 extension Project {
     
     /// Helper function to create the Project for this ExampleApp
-    public static func app(name: String) -> Project {
+    /// - Parameters:
+    ///   - name: The feature name, also the folder name in `Apps`.
+    ///   - entitlements: The entitlements file in the app folder, for example to receive push notifications.
+    public static func app(name: String, entitlements: String? = nil) -> Project {
         Project(
             name: name,
             organizationName: "Sendbird",
@@ -16,6 +19,7 @@ extension Project {
                 makeAppTarget(
                     name: name,
                     platform: .iOS,
+                    entitlements: entitlements,
                     dependencies: [
                         .project(
                             target: "CommonModule",
@@ -27,16 +31,97 @@ extension Project {
         )
     }
 
+    /// Helper function to create the Project for a SwiftUI sample app.
+    ///
+    /// The app lives in `SwiftUIApps/{name}` and its target is named `{name}SwiftUI`,
+    /// so it never clashes with the UIKit sample of the same feature in `Apps/{name}`.
+    /// - Parameters:
+    ///   - name: The feature name, also the folder name in `SwiftUIApps`.
+    ///   - hasResources: Whether the sample bundles files from its `Resources` folder.
+    ///     Git doesn't keep empty folders, so samples without resources have no such folder.
+    ///   - entitlements: The entitlements file in the app folder, for example to receive push notifications.
+    public static func swiftUIApp(name: String, hasResources: Bool = false, entitlements: String? = nil) -> Project {
+        let targetName = "\(name)SwiftUI"
+        let infoPlist: [String: InfoPlist.Value] = [
+            "CFBundleShortVersionString": "1.0",
+            "CFBundleVersion": "1",
+            "CFBundleDisplayName": .string(name),
+            "UILaunchScreen": .dictionary([:]),
+            "UIApplicationSceneManifest": .dictionary([
+                "UIApplicationSupportsMultipleScenes": .boolean(false),
+            ]),
+            "NSCameraUsageDescription": "Take a photo to send it in a channel.",
+            "NSPhotoLibraryUsageDescription": "Choose a photo to send it in a channel.",
+        ]
+
+        return Project(
+            name: targetName,
+            organizationName: "Sendbird",
+            targets: [
+                Target(
+                    name: targetName,
+                    platform: .iOS,
+                    product: .app,
+                    bundleId: "com.sendbird.chat.swiftui.\(name)",
+                    deploymentTarget: .iOS(targetVersion: swiftUIDeploymentTarget, devices: .iphone),
+                    infoPlist: .extendingDefault(with: infoPlist),
+                    sources: [.glob(.relativeToManifest("Sources/**"))],
+                    resources: hasResources ? [.glob(pattern: .relativeToManifest("Resources/**"))] : nil,
+                    entitlements: entitlements.map { .relativeToManifest($0) },
+                    dependencies: [
+                        .project(
+                            target: "SwiftUICommonModule",
+                            path: .relativeToRoot("Modules/SwiftUICommonModule")
+                        )
+                    ],
+                    settings: .settings(
+                        base: SettingsDictionary()
+                            .automaticCodeSigning(devTeam: "RM4A5PXTUX")
+                            .merging(swiftUISwiftSettings),
+                        defaultSettings: .recommended
+                    )
+                )
+            ]
+        )
+    }
+
+    /// The minimum iOS version of the UIKit samples and `CommonModule`.
+    public static let uiKitDeploymentTarget = "16.0"
+
+    /// The minimum iOS version of the SwiftUI samples. They use SwiftUI APIs added in iOS 18, such as
+    /// `onScrollGeometryChange(for:of:action:)`.
+    public static let swiftUIDeploymentTarget = "18.0"
+
+    /// Swift 6 language mode with complete concurrency checking for the SwiftUI samples.
+    public static let swiftUISwiftSettings: SettingsDictionary = [
+        "SWIFT_VERSION": "6.0",
+        "SWIFT_STRICT_CONCURRENCY": "complete",
+        "ENABLE_USER_SCRIPT_SANDBOXING": "YES",
+    ]
+
     // MARK: - Private
-    
+
     /// Helper function to create the application target and the unit test target.
-    private static func makeAppTarget(name: String, platform: Platform, dependencies: [TargetDependency]) -> Target {
+    private static func makeAppTarget(name: String, platform: Platform, entitlements: String?, dependencies: [TargetDependency]) -> Target {
         let platform: Platform = platform
         let infoPlist: [String: InfoPlist.Value] = [
             "CFBundleShortVersionString": "1.0",
             "CFBundleVersion": "1",
-            "UIMainStoryboardFile": "Main",
             "UILaunchStoryboardName": "LaunchScreen",
+            "UIApplicationSceneManifest": .dictionary([
+                "UIApplicationSupportsMultipleScenes": .boolean(false),
+                "UISceneConfigurations": .dictionary([
+                    "UIWindowSceneSessionRoleApplication": .array([
+                        .dictionary([
+                            "UISceneConfigurationName": "Default Configuration",
+                            "UISceneDelegateClassName": "$(PRODUCT_MODULE_NAME).SceneDelegate",
+                        ])
+                    ])
+                ])
+            ]),
+            "NSCameraUsageDescription": "Take a photo or a video to send it in a channel.",
+            "NSMicrophoneUsageDescription": "Record a video with sound to send it in a channel.",
+            "NSPhotoLibraryUsageDescription": "Choose a photo or a video to send it in a channel.",
         ]
 
         let mainTarget = Target(
@@ -44,10 +129,11 @@ extension Project {
             platform: platform,
             product: .app,
             bundleId: "com.sendbird.chat.\(name)",
-            deploymentTarget: .iOS(targetVersion: "13.0", devices: .iphone),
+            deploymentTarget: .iOS(targetVersion: uiKitDeploymentTarget, devices: .iphone),
             infoPlist: .extendingDefault(with: infoPlist),
             sources: [.glob(.relativeToManifest("Sources/**"))],
             resources: [.glob(pattern: .relativeToManifest("Resources/**"))],
+            entitlements: entitlements.map { .relativeToManifest($0) },
             dependencies: dependencies,
             settings: .settings(
                 base: SettingsDictionary().automaticCodeSigning(devTeam: "RM4A5PXTUX"),

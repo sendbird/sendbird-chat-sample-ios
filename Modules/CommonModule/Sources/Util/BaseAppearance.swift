@@ -14,10 +14,7 @@ public struct BaseAppearance {
         tabBarAppearance.configureWithDefaultBackground()
         tabBarAppearance.backgroundColor = .secondarySystemBackground
         UITabBar.appearance().standardAppearance = tabBarAppearance
-        
-        if #available(iOS 15.0, *) {
-            UITabBar.appearance().scrollEdgeAppearance = tabBarAppearance
-        }
+        UITabBar.appearance().scrollEdgeAppearance = tabBarAppearance
     }
     
 }

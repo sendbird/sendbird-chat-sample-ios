@@ -20,9 +20,15 @@ class GroupChannelOperatorListViewController: UITableViewController {
         return useCase
     }()
         
+    private let delegateIdentifier = UUID().uuidString
+    
     init(channel: GroupChannel) {
         self.channel = channel
         super.init(nibName: nil, bundle: nil)
+    }
+    
+    deinit {
+        SendbirdChat.removeChannelDelegate(forIdentifier: delegateIdentifier)
     }
     
     required init?(coder: NSCoder) {
@@ -34,6 +40,7 @@ class GroupChannelOperatorListViewController: UITableViewController {
         tableView.register(BasicChannelMemberCell.self)
         setupNavigation()
         useCase.loadNextPage()
+        SendbirdChat.addChannelDelegate(self, identifier: delegateIdentifier)
     }
     
     private func setupNavigation() {
@@ -74,6 +81,16 @@ extension GroupChannelOperatorListViewController: GroupChannelOperatorListUseCas
     }
     
     func groupChannelOperatorListUseCase(_ useCase: GroupChannelOperatorListUseCase, didUpdateOperators operators: [User]) {
+        tableView.reloadData()
+    }
+}
+
+// MARK: - GroupChannelDelegate
+
+extension GroupChannelOperatorListViewController: GroupChannelDelegate {
+    func channelDidUpdateOperators(_ channel: BaseChannel) {
+        guard channel.channelURL == self.channel.channelURL else { return }
+        useCase.reload()
         tableView.reloadData()
     }
 }

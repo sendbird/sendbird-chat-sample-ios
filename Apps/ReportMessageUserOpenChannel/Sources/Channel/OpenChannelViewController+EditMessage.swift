@@ -11,6 +11,9 @@ import SendbirdChatSDK
 extension OpenChannelViewController {
     
     func presentEditMessageAlert(for message: BaseMessage) {
+        // Admin messages have no sender to report.
+        guard message is AdminMessage == false else { return }
+        
         guard message.sender?.userId == SendbirdChat.getCurrentUser()?.userId else {
             presentReportingMessageAlert(for: message)
             return
@@ -60,32 +63,20 @@ extension OpenChannelViewController {
             )
         }
         
-        alert.addAction(
-            UIAlertAction(title: "Update", style: .default) { [weak self] _ in
-                self?.presentUpdateUserMessageAlert(for: message)
-            }
-        )
+        // Only sent messages have a message ID to update or delete.
+        if message.sendingStatus == .succeeded {
+            alert.addAction(
+                UIAlertAction(title: "Update", style: .default) { [weak self] _ in
+                    self?.presentUpdateUserMessageAlert(for: message)
+                }
+            )
         
-        alert.addAction(
-            UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
-                self?.deleteMessage(message)
-            }
-        )
-        
-        alert.addAction(
-            UIAlertAction(title: "Report this message", style: .destructive) { [weak self] _ in
-                self?.reportMessage(message)
-            }
-        )
-        
-        let user = message.sender
-        let reportUserString = String(format: "Report %@", user?.userId ?? "User")
-        alert.addAction(
-            UIAlertAction(title: reportUserString, style: .destructive) { [weak self] _ in
-                guard let user = user else { return }
-                self?.reportUser(user)
-            }
-        )
+            alert.addAction(
+                UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
+                    self?.deleteMessage(message)
+                }
+            )
+        }
         
         alert.addAction(
             UIAlertAction(title: "Cancel", style: .cancel)
@@ -129,11 +120,14 @@ extension OpenChannelViewController {
     private func presentEditFileMessageAlert(for message: FileMessage) {
         let alert = UIAlertController(title: "Choose action for message", message: message.name, preferredStyle: .actionSheet)
         
-        alert.addAction(
-            UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
-                self?.deleteMessage(message)
-            }
-        )
+        // Only sent messages have a message ID to delete.
+        if message.sendingStatus == .succeeded {
+            alert.addAction(
+                UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
+                    self?.deleteMessage(message)
+                }
+            )
+        }
         
         alert.addAction(
             UIAlertAction(title: "Cancel", style: .cancel)
@@ -143,25 +137,29 @@ extension OpenChannelViewController {
     }
     
     private func resend(_ message: UserMessage) {
-        userMessageUseCase.resendMessage(message) { [weak self] result in
+        let pendingMessage = userMessageUseCase.resendMessage(message) { [weak self] result in
             switch result {
-            case .success:
-                break
-            case .failure(let error):
-                self?.presentAlert(error: error)
+            case .success(let message):
+                self?.messageListUseCase.didSuccessSendMessage(message)
+            case .failure(let failure):
+                self?.messageListUseCase.didFailSendMessage(failure.failedMessage)
+                self?.presentAlert(error: failure.error)
             }
         }
+        messageListUseCase.didStartResendMessage(pendingMessage)
     }
     
     private func resend(_ message: FileMessage) {
-        fileMessageUseCase.resendMessage(message) { [weak self] result in
+        let pendingMessage = fileMessageUseCase.resendMessage(message) { [weak self] result in
             switch result {
-            case .success:
-                break
-            case .failure(let error):
-                self?.presentAlert(error: error)
+            case .success(let message):
+                self?.messageListUseCase.didSuccessSendMessage(message)
+            case .failure(let failure):
+                self?.messageListUseCase.didFailSendMessage(failure.failedMessage)
+                self?.presentAlert(error: failure.error)
             }
         }
+        messageListUseCase.didStartResendMessage(pendingMessage)
     }
     
 }

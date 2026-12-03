@@ -16,16 +16,20 @@ class AddExtraDataToMessageUseCase {
         self.channel = channel
     }
     
-    func addExtraDataToMessage(_ message: BaseMessage) {
-        channel.createMessageMetaArrayKeys(message: message, keys: ["referees", "games"]) { [weak self] _, error in
-            guard error == nil else { return }
-            let valuesToAdd = [
-                "referees": ["John"],
-                "games": ["soccer"]
-            ]
-            self?.channel.addMessageMetaArrayValues(message: message, keyValues: valuesToAdd) { _, _ in
-                // Update message
+    /// Every participant receives the updated message with `channel(_:didUpdate:)`.
+    /// Adding values creates the keys that don't exist yet.
+    func addExtraDataToMessage(_ message: BaseMessage, completion: @escaping (Result<BaseMessage, SBError>) -> Void) {
+        let valuesToAdd = [
+            MessageMetaArray(key: "referees", value: ["John"]),
+            MessageMetaArray(key: "games", value: ["soccer"])
+        ]
+        channel.addMessageMetaArrayValues(message: message, metaArrays: valuesToAdd) { message, error in
+            if let error = error {
+                completion(.failure(error))
+                return
             }
+            guard let message = message else { return }
+            completion(.success(message))
         }
     }
 }

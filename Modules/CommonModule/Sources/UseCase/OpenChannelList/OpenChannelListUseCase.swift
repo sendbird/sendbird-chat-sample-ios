@@ -13,7 +13,7 @@ public protocol OpenChannelListUseCaseDelegate: AnyObject {
     func openChannelListUseCase(_ openChannelListUseCase: OpenChannelListUseCase, didReceiveError error: SBError)
 }
 
-// MARK: - GroupChannelListUseCase
+// MARK: - OpenChannelListUseCase
 
 open class OpenChannelListUseCase: NSObject {
     
@@ -22,6 +22,9 @@ open class OpenChannelListUseCase: NSObject {
     public var channels: [OpenChannel] = []
     
     private lazy var channelListQuery: OpenChannelListQuery = createOpenChannelListQuery()
+
+    /// Lists only the channels whose name contains this text. Call `reloadChannels()` after changing it.
+    public var channelNameFilter: String = ""
     
     public override init() {
         super.init()
@@ -29,12 +32,15 @@ open class OpenChannelListUseCase: NSObject {
         SendbirdChat.addChannelDelegate(self, identifier: self.description)
     }
     
+    deinit {
+        SendbirdChat.removeChannelDelegate(forIdentifier: description)
+    }
+    
     open func reloadChannels() {
-        guard channelListQuery.isLoading == false else { return }
-        
-        channelListQuery = createOpenChannelListQuery()
-        channelListQuery.loadNextPage { [weak self] channels, error in
-            guard let self = self else { return }
+        let query = createOpenChannelListQuery()
+        channelListQuery = query
+        query.loadNextPage { [weak self] channels, error in
+            guard let self = self, query === self.channelListQuery else { return }
             
             if let error = error {
                 self.delegate?.openChannelListUseCase(self, didReceiveError: error)
@@ -50,8 +56,9 @@ open class OpenChannelListUseCase: NSObject {
     open func loadNextPage() {
         guard channelListQuery.isLoading == false, channelListQuery.hasNext else { return }
         
-        channelListQuery.loadNextPage { [weak self] channels, error in
-            guard let self = self else { return }
+        let query = channelListQuery
+        query.loadNextPage { [weak self] channels, error in
+            guard let self = self, query === self.channelListQuery else { return }
             
             if let error = error {
                 self.delegate?.openChannelListUseCase(self, didReceiveError: error)
@@ -65,8 +72,12 @@ open class OpenChannelListUseCase: NSObject {
     }
         
     open func createOpenChannelListQuery() -> OpenChannelListQuery {
+        let channelNameFilter = channelNameFilter
         let channelListQuery = OpenChannel.createOpenChannelListQuery {
             $0.limit = 20
+            if channelNameFilter.isEmpty == false {
+                $0.channelNameFilter = channelNameFilter
+            }
         }
         return channelListQuery
     }
@@ -93,9 +104,10 @@ open class OpenChannelListUseCase: NSObject {
 
 }
 
-// MARK: - BaseChannelDelegate
+// MARK: - OpenChannelDelegate
 
-extension OpenChannelListUseCase: BaseChannelDelegate {
+/// `addChannelDelegate(_:identifier:)` registers a delegate only for the channel types whose delegate protocol it adopts.
+extension OpenChannelListUseCase: OpenChannelDelegate {
     
     open func channelWasDeleted(_ channelURL: String, channelType: ChannelType) {
         guard channelType == .open else { return }

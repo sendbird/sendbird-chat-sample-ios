@@ -27,8 +27,19 @@ final class GroupChannelTypingIndicatorUseCase: GroupChannelDelegate {
         subscribeToTypingIndicatorDelegate()
     }
     
+    private let delegateIdentifier = UUID().uuidString
+    
+    deinit {
+        SendbirdChat.removeChannelDelegate(forIdentifier: delegateIdentifier)
+    }
+    
     private func subscribeToTypingIndicatorDelegate() {
-        SendbirdChat.addChannelDelegate(self, identifier: "[TYPING_INDICATOR_DELEGATE]")
+        SendbirdChat.addChannelDelegate(self, identifier: delegateIdentifier)
+    }
+    
+    /// The SDK keeps the typing users locally.
+    var currentTypingStatus: String {
+        getTypingStatusString(for: channel.getTypingUsers())
     }
     
     func startTyping() {
@@ -72,6 +83,6 @@ final class GroupChannelTypingIndicatorUseCase: GroupChannelDelegate {
     }
     
     private func getUsername(user: User) -> String {
-        return user.nickname
+        user.nickname.isEmpty ? user.userId : user.nickname
     }
 }

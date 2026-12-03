@@ -1,6 +1,6 @@
 //
 //  GroupChannelOperatorListUseCase.swift
-//  OperatorListGroupChannel
+//  OperatorsListGroupChannel
 //
 //  Created by Yogesh Veeraraj on 03.04.22.
 //  Copyright © 2022 Sendbird. All rights reserved.
@@ -14,7 +14,7 @@ protocol GroupChannelOperatorListUseCaseDelegate: AnyObject {
     func groupChannelOperatorListUseCase(_ useCase: GroupChannelOperatorListUseCase, didUpdateOperators operators: [User])
 }
 
- class GroupChannelOperatorListUseCase {
+class GroupChannelOperatorListUseCase {
     
     weak var delegate: GroupChannelOperatorListUseCaseDelegate?
     
@@ -28,13 +28,20 @@ protocol GroupChannelOperatorListUseCaseDelegate: AnyObject {
         self.channel = channel
     }
     
+    func reload() {
+        operators = []
+        operatorListQuery = channel.createOperatorListQuery()
+        loadNextPage()
+    }
+    
     func loadNextPage() {
         guard let operatorListQuery = operatorListQuery,
               operatorListQuery.isLoading == false,
               operatorListQuery.hasNext else { return }
         
         operatorListQuery.loadNextPage { [weak self] users, error in
-            guard let self = self else { return }
+            // Ignores a page of a query replaced by `reload()` while it was loading.
+            guard let self = self, operatorListQuery === self.operatorListQuery else { return }
             
             if let error = error {
                 self.delegate?.groupChannelOperatorListUseCase(

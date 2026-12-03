@@ -32,6 +32,7 @@ public class ScheduledMessageInputView: UIView {
         sendFileMessageButton.setImage(CommonModuleAsset.imgBtnSendFileMsgPressed.image, for: .highlighted)
         sendFileMessageButton.addTarget(self, action: #selector(didTouchSendFileMessageButton), for: .touchUpInside)
         sendFileMessageButton.addGestureRecognizer(UILongPressGestureRecognizer(target:self, action: #selector(didLongPressFileButton)))
+        sendFileMessageButton.accessibilityLabel = "Attach File"
         return sendFileMessageButton
     }()
     
@@ -56,6 +57,8 @@ public class ScheduledMessageInputView: UIView {
         sendUserMessageButton.setImage(CommonModuleAsset.imgBtnSendUserMsgPressed.image, for: .normal)
         sendUserMessageButton.addTarget(self, action: #selector(didTouchUserMessageButton), for: .touchUpInside)
         sendUserMessageButton.addGestureRecognizer(UILongPressGestureRecognizer(target: self, action: #selector(didLongPressMessageButton)))
+        sendUserMessageButton.accessibilityLabel = "Send"
+        sendUserMessageButton.accessibilityHint = "Touch and hold to schedule the message."
         return sendUserMessageButton
     }()
     
@@ -116,15 +119,17 @@ public class ScheduledMessageInputView: UIView {
         delegate?.messageInputView(self, didTouchUserMessageButton: sender, message: message)
     }
     
-    @objc private func didLongPressMessageButton(_ sender: UIButton){
+    @objc private func didLongPressMessageButton(_ gesture: UILongPressGestureRecognizer){
+        guard gesture.state == .began else { return }
         guard let message = textField.text else { return }
         guard !message.isEmpty else { return }
         textField.text = ""
-        delegate?.messageInputView(self, didLongPressMessageButton: sender, message: message)
+        delegate?.messageInputView(self, didLongPressMessageButton: sendUserMessageButton, message: message)
     }
     
-    @objc private func didLongPressFileButton(_ sender:UIButton){
-        delegate?.messageInputView(self, didLongPressFileMessageButton: sender)
+    @objc private func didLongPressFileButton(_ gesture: UILongPressGestureRecognizer){
+        guard gesture.state == .began else { return }
+        delegate?.messageInputView(self, didLongPressFileMessageButton: sendFileMessageButton)
     }
     
 }

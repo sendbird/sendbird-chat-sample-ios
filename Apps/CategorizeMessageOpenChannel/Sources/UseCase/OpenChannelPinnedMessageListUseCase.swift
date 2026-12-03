@@ -10,17 +10,26 @@ import Foundation
 import CommonModule
 import SendbirdChatSDK
 
+/// Paging builds new params without the custom type filter, so this list turns paging off.
 class OpenChannelPinnedMessageListUseCase: OpenChannelMessageListUseCase {
     override func createMessageListParams() -> MessageListParams {
         let params = MessageListParams()
         params.isInclusive = true
         params.previousResultSize = 100
-        params.nextResultSize = 100
+        params.nextResultSize = 0
         params.includeParentMessageInfo = true
         params.replyType = .all
         params.customType = "Pinned"
         params.includeThreadInfo = true
         params.includeMetaArray = true
         return params
+    }
+
+    override func loadPreviousMessages() { }
+
+    override func loadNextMessages() { }
+
+    override func didSucceedReconnection() {
+        loadInitialMessages()
     }
 }

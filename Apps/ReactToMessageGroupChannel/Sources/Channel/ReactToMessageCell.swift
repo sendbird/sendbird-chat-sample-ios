@@ -39,8 +39,8 @@ class ReactToMessageCell: BasicMessageCell {
     ) {
         configure(with: message)
         let reactions = message.reactions.map {
-            $0.key
+            "\($0.key) \($0.count)"
         }
-        reactionLabel.text = reactions.joined(separator: " ")
+        reactionLabel.text = reactions.joined(separator: "  ")
     }
 }

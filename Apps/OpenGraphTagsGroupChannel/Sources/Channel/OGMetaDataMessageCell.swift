@@ -1,6 +1,6 @@
 //
 //  OGMetaDataMessageCell.swift
-//  OpenGraphTagsOpenChannel
+//  OpenGraphTagsGroupChannel
 //
 //  Created by Yogesh Veeraraj on 08.05.22.
 //  Copyright © 2022 Sendbird. All rights reserved.
@@ -84,10 +84,15 @@ class OGMetaDataMessageCell: BasicMessageCell {
             urlLabel.text = metaData.url
             titleLabel.text = metaData.title
             descriptionLabel.text = metaData.desc
-            if let imageData =  metaData.defaultImage,
-                let urlString = imageData.url,
+            ogImage.kf.cancelDownloadTask()
+            ogImage.image = nil
+            if let imageData = metaData.defaultImage,
+               let urlString = imageData.secureURL ?? imageData.url,
                let imageURL = URL(string: urlString) {
+                ogImage.isHidden = false
                 ogImage.kf.setImage(with: imageURL, placeholder: CommonModuleAsset.imgDefaultProfileImage1.image)
+            } else {
+                ogImage.isHidden = true
             }
         } else {
             ogStackView.isHidden = true

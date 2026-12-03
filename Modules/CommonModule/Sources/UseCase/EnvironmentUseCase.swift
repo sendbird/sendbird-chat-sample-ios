@@ -17,7 +17,7 @@ public class EnvironmentUseCase {
         var rawValue: String {
             switch self {
             case .sample:
-                return "DE295D7F-DCE0-4D86-8F22-D551FD00ADCC"
+                return "9636C4B7-4F4E-4024-A076-B531C21EF4AF"
             case .custom(let value):
                 return value
             }
@@ -25,10 +25,12 @@ public class EnvironmentUseCase {
     }
     
     public static func initializeSendbirdSDK(applicationId: ApplicationId) {
+        // Covers every Sendbird SDK layer, including the auth SDK's connection layer.
+        SendbirdLogger.setLevel(.error)
+
         let initParams = InitParams(
             applicationId: applicationId.rawValue,
             isLocalCachingEnabled: true,
-            logLevel: .error,
             appVersion: "1.0.0"
         )
         SendbirdChat.initialize(params: initParams)

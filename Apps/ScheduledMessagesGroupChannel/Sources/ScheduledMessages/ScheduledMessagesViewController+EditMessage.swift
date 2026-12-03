@@ -70,7 +70,7 @@ extension ScheduledMessagesViewController{
     }
     
     private func presentEditFileMessageAlert(for message: FileMessage) {
-        let alert = UIAlertController(title: "Choose action for message", message: message.message, preferredStyle: .actionSheet)
+        let alert = UIAlertController(title: "Choose action for message", message: message.name, preferredStyle: .actionSheet)
         
         alert.addAction(
             UIAlertAction(title: "Send now", style: .default) { [weak self] _ in

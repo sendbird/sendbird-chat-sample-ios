@@ -26,7 +26,7 @@ final class MuteAndUnmuteUseCase {
         })
     }
     
-    func Unmute(user: Member, completion: @escaping(Result<Void, SBError>) -> Void) {
+    func unmute(user: Member, completion: @escaping(Result<Void, SBError>) -> Void) {
         channel.unmuteUser(userId: user.userId, completionHandler: { error in
             guard let error = error else {
                 completion(.success(()))

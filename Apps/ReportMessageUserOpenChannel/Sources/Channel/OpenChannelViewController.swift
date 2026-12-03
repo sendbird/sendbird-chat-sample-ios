@@ -34,8 +34,6 @@ class OpenChannelViewController: UIViewController {
         return messageInputView
     }()
     
-    private weak var messageInputBottomConstraint: NSLayoutConstraint?
-
     var targetMessageForScrolling: BaseMessage?
     private var isInitialLoad = true
     
@@ -65,12 +63,6 @@ class OpenChannelViewController: UIViewController {
         return imagePickerRouter
     }()
     
-    private lazy var keyboardObserver: KeyboardObserver = {
-        let keyboardObserver = KeyboardObserver()
-        keyboardObserver.delegate = self
-        return keyboardObserver
-    }()
-    
     init(channel: OpenChannel) {
         self.channel = channel
         super.init(nibName: nil, bundle: nil)
@@ -95,15 +87,13 @@ class OpenChannelViewController: UIViewController {
         
         view.addSubview(messageInputView)
         messageInputView.translatesAutoresizingMaskIntoConstraints = false
-        messageInputBottomConstraint = messageInputView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
         NSLayoutConstraint.activate([
             messageInputView.topAnchor.constraint(equalTo: tableView.bottomAnchor),
             messageInputView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             messageInputView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            messageInputView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
-            messageInputView.heightAnchor.constraint(equalToConstant: 50),
-            messageInputBottomConstraint
-        ].compactMap { $0 })
+            messageInputView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
+            messageInputView.heightAnchor.constraint(equalToConstant: 50)
+        ])
         
         setupNavigation()
         
@@ -113,15 +103,22 @@ class OpenChannelViewController: UIViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
 
-        keyboardObserver.add()
         messageListUseCase.addEventObserver()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
 
-        keyboardObserver.remove()
         messageListUseCase.removeEventObserver()
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+
+        // A user can be in up to 10 open channels at a time.
+        if isMovingFromParent {
+            channel.exit(completionHandler: nil)
+        }
     }
     
     private func setupNavigation() {
@@ -267,10 +264,10 @@ extension OpenChannelViewController: MessageInputViewDelegate {
             case .success(let message):
                 self?.targetMessageForScrolling = message
                 self?.messageListUseCase.didSuccessSendMessage(message)
-            case .failure(let error):
+            case .failure(let failure):
                 self?.targetMessageForScrolling = nil
-                self?.messageListUseCase.didFailSendMessage(sendingMessage)
-                self?.presentAlert(error: error)
+                self?.messageListUseCase.didFailSendMessage(failure.failedMessage)
+                self?.presentAlert(error: failure.error)
             }
         }
         
@@ -282,29 +279,6 @@ extension OpenChannelViewController: MessageInputViewDelegate {
     
     func messageInputView(_ messageInputView: MessageInputView, didTouchSendFileMessageButton sender: UIButton) {
         presentAttachFileAlert()
-    }
-    
-}
-
-// MARK: - KeyboardObserverDelegate
-
-extension OpenChannelViewController: KeyboardObserverDelegate {
-    
-    func keyboardObserver(_ keyboardObserver: KeyboardObserver, willShowKeyboardWith keyboardInfo: KeyboardInfo) {
-        let keyboardHeight = keyboardInfo.height - self.view.safeAreaInsets.bottom
-        messageInputBottomConstraint?.constant = -keyboardHeight
-        
-        keyboardInfo.animate { [weak self] in
-            self?.view.layoutIfNeeded()
-        }
-    }
-    
-    func keyboardObserver(_ keyboardObserver: KeyboardObserver, willHideKeyboardWith keyboardInfo: KeyboardInfo) {
-        messageInputBottomConstraint?.constant = keyboardInfo.height
-        
-        keyboardInfo.animate { [weak self] in
-            self?.view.layoutIfNeeded()
-        }
     }
     
 }

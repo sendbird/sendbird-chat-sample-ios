@@ -33,7 +33,7 @@ open class GroupChannelMemberListUseCase {
               memberListQuery.hasNext else { return }
         
         memberListQuery.loadNextPage { [weak self] members, error in
-            guard let self = self else { return }
+            guard let self = self, memberListQuery === self.memberListQuery else { return }
             
             if let error = error {
                 self.delegate?.groupChannelMemberListUseCase(self, didReceiveError: error)
@@ -48,6 +48,7 @@ open class GroupChannelMemberListUseCase {
     open func resetAndLoad() {
         members = []
         memberListQuery = channel.createMemberListQuery()
+        delegate?.groupChannelMemberListUseCase(self, didUpdateMembers: members)
         loadNextPage()
     }
 }

@@ -1,6 +1,6 @@
 //
 //  GroupChannelMemberListViewController.swift
-//  BasicGroupChannel
+//  BanUnBanUserGroupChannel
 //
 //  Created by Ernest Hong on 2022/03/04.
 //
@@ -45,6 +45,20 @@ class GroupMemberListViewController: UIViewController {
         setupNavigation()
         setupTableView()
         useCase.loadNextPage()
+        loadBannedUsers()
+    }
+    
+    /// Banned users are no longer members, so they are listed in a separate section.
+    private func loadBannedUsers() {
+        guard channel.myRole == .operator else { return }
+        banUnBanUseCase.loadBannedUsers { [weak self] result in
+            switch result {
+            case .success:
+                self?.tableView.reloadData()
+            case .failure(let error):
+                self?.presentAlert(error: error)
+            }
+        }
     }
     
     private func setupNavigation() {
@@ -67,14 +81,34 @@ class GroupMemberListViewController: UIViewController {
 // MARK: - UITableViewDataSource
 
 extension GroupMemberListViewController: UITableViewDataSource {
+    private enum Section: Int {
+        case members
+        case bannedUsers
+    }
+    
+    func numberOfSections(in tableView: UITableView) -> Int {
+        channel.myRole == .operator ? 2 : 1
+    }
+    
+    func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
+        guard channel.myRole == .operator else { return nil }
+        return Section(rawValue: section) == .bannedUsers ? "Banned Users" : "Members"
+    }
+    
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        useCase.members.count
+        Section(rawValue: section) == .bannedUsers ? banUnBanUseCase.bannedUsers.count : useCase.members.count
     }
     
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        if channel.myRole == .operator {
+        let isMyRow = Section(rawValue: indexPath.section) == .members
+            && useCase.members[indexPath.row].userId == SendbirdChat.getCurrentUser()?.userId
+        if channel.myRole == .operator, isMyRow == false {
             let cell: GroupChannelMemberCell = tableView.dequeueReusableCell(for: indexPath)
-            cell.update(member: useCase.members[indexPath.row], useCase: banUnBanUseCase)
+            if Section(rawValue: indexPath.section) == .bannedUsers {
+                cell.update(user: banUnBanUseCase.bannedUsers[indexPath.row], isBanned: true, useCase: banUnBanUseCase)
+            } else {
+                cell.update(user: useCase.members[indexPath.row], isBanned: false, useCase: banUnBanUseCase)
+            }
             cell.delegate = self
             return cell
         } else {
@@ -100,8 +134,9 @@ extension GroupMemberListViewController: UITableViewDelegate {
 // MARK: - GroupChannelMemberCellDelegate
 
 extension GroupMemberListViewController: GroupChannelMemberCellDelegate {
-    func groupChannelMemberCell(cell: GroupChannelMemberCell, didUpdateMember: Member) {
+    func groupChannelMemberCell(cell: GroupChannelMemberCell, didUpdateUser: User) {
         useCase.resetAndLoad()
+        loadBannedUsers()
         presentAlert(title: "User", message: "Ban/UnBan successful", closeHandler: nil)
     }
     

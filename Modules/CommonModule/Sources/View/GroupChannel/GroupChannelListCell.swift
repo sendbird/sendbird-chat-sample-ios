@@ -21,15 +21,10 @@ open class GroupChannelListCell: UITableViewCell {
     }
         
     open func configure(with channel: GroupChannel) {
-        if #available(iOS 14.0, *) {
-            var content = defaultContentConfiguration()
-            content.text = channel.name
-            content.secondaryText = channel.lastMessage?.message
-            contentConfiguration = content
-        } else {
-            textLabel?.text = channel.name
-            detailTextLabel?.text = channel.lastMessage?.message
-        }
+        var content = defaultContentConfiguration()
+        content.text = channel.name
+        content.secondaryText = channel.lastMessage?.message
+        contentConfiguration = content
     }
     
 }

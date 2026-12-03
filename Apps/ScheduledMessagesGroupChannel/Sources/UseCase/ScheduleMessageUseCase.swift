@@ -8,6 +8,7 @@
 
 import Foundation
 import SendbirdChatSDK
+import CommonModule
 
 final class ScheduleMesssageUseCase{
     
@@ -26,8 +27,11 @@ final class ScheduleMesssageUseCase{
         })
     }
     
-    func scheduleFileMessage(_ scheduleAt: Int64, _ file: Data, completion: @escaping (SBError) -> Void){
-        let params = ScheduledFileMessageCreateParams(scheduledAt: scheduleAt, file: file)
+    func scheduleFileMessage(_ scheduleAt: Int64, _ file: ImagePickerMediaFile, completion: @escaping (SBError) -> Void){
+        let params = ScheduledFileMessageCreateParams(scheduledAt: scheduleAt, file: file.data)
+        params.fileName = file.name
+        params.mimeType = file.mimeType
+        params.fileSize = UInt(file.data.count)
         channel.createScheduledFileMessage(params: params, completionHandler: {_, error in
             if let error = error{
                 completion(error)
@@ -54,6 +58,7 @@ final class ScheduleMesssageUseCase{
     func getScheduledMessages(onMessageRetrieved: @escaping(Result<[BaseMessage],SBError>) -> Void){
         let params = ScheduledMessageListQueryParams{ builder in
             builder.scheduledStatusOptions = .pending
+            builder.order = .scheduledAt
         }
         let query = SendbirdChat.createScheduledMessageListQuery(channelURL: channel.channelURL, params: params)
         let messsages = [BaseMessage]()

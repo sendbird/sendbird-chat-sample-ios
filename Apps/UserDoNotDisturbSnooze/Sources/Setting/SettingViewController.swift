@@ -7,7 +7,6 @@
 
 import UIKit
 import CommonModule
-import SwiftUI
 
 public final class SettingViewController: UIViewController {
     
@@ -33,6 +32,8 @@ public final class SettingViewController: UIViewController {
         
         let switchButton = UISwitch()
         switchButton.translatesAutoresizingMaskIntoConstraints = false
+        switchButton.accessibilityLabel = "Push Notifications"
+        switchButton.isOn = PushNotificationUseCase.isPushEnabled
         switchButton.addTarget(self, action: #selector(switchControlValueChanged(_:)), for: .valueChanged)
         
         let switchLabel = UILabel()
@@ -44,22 +45,34 @@ public final class SettingViewController: UIViewController {
         return stackView
     }()
     
+    private lazy var dndSwitch: UISwitch = {
+        let switchButton = UISwitch()
+        switchButton.translatesAutoresizingMaskIntoConstraints = false
+        switchButton.accessibilityLabel = "Do not disturb"
+        switchButton.addTarget(self, action: #selector(dndControlValueChanged(_:)), for: .valueChanged)
+        return switchButton
+    }()
+    
     private lazy var dndSwitchView: UIView = {
         let stackView = UIStackView()
         stackView.axis = .horizontal
         stackView.spacing = 16.0
-        
-        let switchButton = UISwitch()
-        switchButton.translatesAutoresizingMaskIntoConstraints = false
-        switchButton.addTarget(self, action: #selector(dndControlValueChanged(_:)), for: .valueChanged)
         
         let switchLabel = UILabel()
         switchLabel.translatesAutoresizingMaskIntoConstraints = false
         switchLabel.text = "Do not disturb"
         
         stackView.addArrangedSubview(switchLabel)
-        stackView.addArrangedSubview(switchButton)
+        stackView.addArrangedSubview(dndSwitch)
         return stackView
+    }()
+    
+    private lazy var snoozeSwitch: UISwitch = {
+        let switchButton = UISwitch()
+        switchButton.translatesAutoresizingMaskIntoConstraints = false
+        switchButton.accessibilityLabel = "Snooze"
+        switchButton.addTarget(self, action: #selector(snoozeControlValueChanged(_:)), for: .valueChanged)
+        return switchButton
     }()
     
     private lazy var snoozeSwitchView: UIView = {
@@ -67,20 +80,14 @@ public final class SettingViewController: UIViewController {
         stackView.axis = .horizontal
         stackView.spacing = 16.0
         
-        let switchButton = UISwitch()
-        switchButton.translatesAutoresizingMaskIntoConstraints = false
-        switchButton.addTarget(self, action: #selector(snoozeControlValueChanged(_:)), for: .valueChanged)
-        
         let switchLabel = UILabel()
         switchLabel.translatesAutoresizingMaskIntoConstraints = false
         switchLabel.text = "Snooze"
         
         stackView.addArrangedSubview(switchLabel)
-        stackView.addArrangedSubview(switchButton)
+        stackView.addArrangedSubview(snoozeSwitch)
         return stackView
     }()
-    
-    
     
     private lazy var logoutButton: UIButton = {
         let logoutButton = UIButton(frame: .zero)
@@ -121,11 +128,33 @@ public final class SettingViewController: UIViewController {
         stackView.addArrangedSubview(pushSwitchView)
         stackView.addArrangedSubview(dndSwitchView)
         stackView.addArrangedSubview(snoozeSwitchView)
-
+        
+        loadDNDAndSnoozeSettings()
+    }
+    
+    private func loadDNDAndSnoozeSettings() {
+        dndSnoozeUseCase.getDND { [weak self] result in
+            if case .success(let isEnabled) = result {
+                self?.dndSwitch.setOn(isEnabled, animated: false)
+            }
+        }
+        dndSnoozeUseCase.getSnooze { [weak self] result in
+            if case .success(let isEnabled) = result {
+                self?.snoozeSwitch.setOn(isEnabled, animated: false)
+            }
+        }
     }
     
     @objc private func switchControlValueChanged(_ sender: UISwitch) {
-        usecase.setPushNotification(enable: sender.isOn)
+        usecase.setPushNotification(enable: sender.isOn) { [weak self] result in
+            switch result {
+            case .success:
+                self?.presentAlert(title: "Success", message: sender.isOn ? "Push notifications turned on" : "Push notifications turned off")
+            case .failure(let error):
+                sender.setOn(!sender.isOn, animated: true)
+                self?.presentAlert(error: error)
+            }
+        }
     }
     
     @objc private func snoozeControlValueChanged(_ sender: UISwitch) {
@@ -134,7 +163,7 @@ public final class SettingViewController: UIViewController {
             case .success:
                 self?.presentAlert(title: "Success", message: "Snooze succeeded", closeHandler: nil)
             case .failure(let error):
-                sender.setOn(false, animated: true)
+                sender.setOn(!sender.isOn, animated: true)
                 self?.presentAlert(error: error)
             }
         }
@@ -146,7 +175,7 @@ public final class SettingViewController: UIViewController {
             case .success:
                 self?.presentAlert(title: "Success", message: "DND succeeded", closeHandler: nil)
             case .failure(let error):
-                sender.setOn(false, animated: true)
+                sender.setOn(!sender.isOn, animated: true)
                 self?.presentAlert(error: error)
             }
         }
@@ -160,8 +189,10 @@ public final class SettingViewController: UIViewController {
     }
     
     @objc private func didTouchLogoutButton(_ sender: UIButton) {
-        UserConnectionUseCase.shared.logout { [weak self] in
-            self?.dismiss(animated: true)
+        usecase.unregisterBeforeLogout { [weak self] in
+            UserConnectionUseCase.shared.logout { [weak self] in
+                self?.dismiss(animated: true)
+            }
         }
     }
     

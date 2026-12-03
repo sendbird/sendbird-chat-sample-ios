@@ -12,7 +12,7 @@ import SendbirdChatSDK
 import UIKit
 
 class AddStructuredDataUseCase: OpenChannelUserMessageUseCase {
-    override func sendMessage(_ message: String, completion: @escaping (Result<UserMessage, SBError>) -> Void) -> UserMessage? {
+    override func sendMessage(_ message: String, completion: @escaping (Result<UserMessage, SendMessageFailure>) -> Void) -> UserMessage? {
         
         let dictionary: [String: String] = ["color": "#6a0dad", "fontSize": "14", "description": "Json data added with customized UI for message"]
         let encoder = JSONEncoder()
@@ -25,7 +25,7 @@ class AddStructuredDataUseCase: OpenChannelUserMessageUseCase {
         
         return channel.sendUserMessage(params: params) { message, error in
             if let error = error {
-                completion(.failure(error))
+                completion(.failure(SendMessageFailure(error: error, failedMessage: message)))
                 return
             }
             guard let message = message else { return }

@@ -11,44 +11,36 @@ import SendbirdChatSDK
 extension GroupChannelViewController {
     
     func handleLongPress(for message: BaseMessage) {
+        // Pending and failed messages have no message ID yet, so they can't have reactions.
+        guard message.sendingStatus == .succeeded else { return }
         presentEditUserMessageAlert(for: message)
     }
     
     private func presentEditUserMessageAlert(for message: BaseMessage) {
         let alert = UIAlertController(title: "Choose action for message", message: message.message, preferredStyle: .actionSheet)
         
+        for reaction in ["👍", "👏", "😂", "😵‍💫", "😡"] {
+            let title = reactToMessageUseCase.hasReacted(to: message, with: reaction) ? "Remove \(reaction)" : reaction
+            alert.addAction(
+                UIAlertAction(title: title, style: .default) { [weak self] _ in
+                    self?.toggleReaction(reaction, on: message)
+                }
+            )
+        }
+        
         alert.addAction(
-            UIAlertAction(title: "👍" , style: .default) { [weak self] _ in
-                self?.reacToMessage(message, reaction: "👍")
-            }
+            UIAlertAction(title: "Cancel", style: .cancel)
         )
-        alert.addAction(
-            UIAlertAction(title: "👏" , style: .default) { [weak self] _ in
-                self?.reacToMessage(message, reaction: "👏")
-            }
-        )
-        alert.addAction(
-            UIAlertAction(title: "😂" , style: .default) { [weak self] _ in
-                self?.reacToMessage(message, reaction: "😂")
-            }
-        )
-        alert.addAction(
-            UIAlertAction(title: "😵‍💫" , style: .default) { [weak self] _ in
-                self?.reacToMessage(message, reaction: "😵‍💫")
-            }
-        )
-        alert.addAction(
-            UIAlertAction(title: "😡" , style: .default) { [weak self] _ in
-                self?.reacToMessage(message, reaction: "😡")
-            }
-        )
-
         
         present(alert, animated: true)
     }
     
-    private func reacToMessage(_ message: BaseMessage, reaction: String) {
-        reactToMessageUseCase.reactToMessage(message, reaction: reaction)
+    private func toggleReaction(_ reaction: String, on message: BaseMessage) {
+        reactToMessageUseCase.toggleReaction(reaction, on: message) { [weak self] error in
+            if let error {
+                self?.presentAlert(error: error)
+            }
+        }
     }
 
     private func presentEditUserMessageAlert(for message: UserMessage) {

@@ -1,6 +1,6 @@
 //
 //  OrderedMemberOperatorsUseCase.swift
-//  OrderedMemberOperatorsGroupChannel
+//  OrderedMembersOperatorsGroupChannel
 //
 //  Created by Yogesh Veeraraj on 06.04.22.
 //  Copyright © 2022 Sendbird. All rights reserved.
@@ -24,7 +24,7 @@ class OrderedMemberOperatorsUseCase {
     
     private lazy var membersListQuery: MemberListQuery? = {
         let query = channel.createMemberListQuery {
-            $0.limit = 10
+            $0.limit = 20
             $0.order = .operatorThenMemberNicknameAlphabetical
         }
         return query
