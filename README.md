@@ -27,37 +27,6 @@ The samples connect with a user ID only, which the Read & Write access token per
 - Xcode 26 or later
 - [Tuist](https://github.com/tuist/tuist) 3.17.0, the version in [`.tuist-version`](.tuist-version). Tuist generates the Xcode workspace and fetches the Swift packages.
 
-## Build with Claude Code or Codex
-
-Two Sendbird plugins for Claude Code and Codex help you add this SDK to your iOS app:
-
-- The [Sendbird Client Plugin](https://tools.docs.sendbird.com/plugins/client) writes setup and feature code from verified Sendbird documentation and the Sendbird SDK you have installed.
-- The [Sendbird CLI plugin](https://tools.docs.sendbird.com/plugins/cli) signs you in to Sendbird and manages your apps, users, and channels with the Sendbird CLI. The client plugin can take the App ID from the app you choose there.
-
-In Claude Code:
-
-```bash
-claude plugin marketplace add sendbird/sendbird-plugins
-claude plugin install sendbird-client@sendbird
-claude plugin install sendbird-cli@sendbird
-```
-
-Start a new session, run `/sendbird-cli:sendbird-setup` to sign in and choose your app, and then run `/sendbird-client:setup --product chat` in your project.
-
-In Codex:
-
-```bash
-codex plugin marketplace add sendbird/sendbird-plugins
-codex plugin add sendbird-client@sendbird
-codex plugin add sendbird-cli@sendbird
-```
-
-Start a new session, call `$sendbird-cli:sendbird-setup` to sign in and choose your app, and then call `$sendbird-client:setup --product chat` in your project.
-
-See the [Client plugin guide](https://tools.docs.sendbird.com/plugins/client) and the [CLI plugin guide](https://tools.docs.sendbird.com/plugins/cli) for setup details and example requests.
-
-The client plugin runs local shell scripts as hooks. Review [What runs on your machine](https://github.com/sendbird/sendbird-client-plugin#what-runs-on-your-machine) before installing.
-
 ## 🚀 Get started
 
 ### 1. Install Tuist
@@ -96,6 +65,37 @@ The samples use a public sample application. To use your own application, change
 - UIKit samples: `ApplicationId.sample` in [`EnvironmentUseCase.swift`](Modules/CommonModule/Sources/UseCase/EnvironmentUseCase.swift).
 
 To run a sample on a device, change the team ID `RM4A5PXTUX` and the bundle ID prefix `com.sendbird.chat` in [`Project+Templates.swift`](Tuist/ProjectDescriptionHelpers/Project+Templates.swift) to yours, and run `tuist generate` again.
+
+## Build with Claude Code or Codex
+
+Two Sendbird plugins for Claude Code and Codex help you add this SDK to your iOS app:
+
+- The [Sendbird Client Plugin](https://tools.docs.sendbird.com/plugins/client) writes setup and feature code from verified Sendbird documentation and the Sendbird SDK you have installed.
+- The [Sendbird CLI plugin](https://tools.docs.sendbird.com/plugins/cli) signs you in to Sendbird and manages your apps, users, and channels with the Sendbird CLI. The client plugin can take the App ID from the app you choose there.
+
+In Claude Code:
+
+```bash
+claude plugin marketplace add sendbird/sendbird-plugins
+claude plugin install sendbird-client@sendbird
+claude plugin install sendbird-cli@sendbird
+```
+
+Start a new session, run `/sendbird-cli:sendbird-setup` to sign in and choose your app, and then run `/sendbird-client:setup --product chat` in your project.
+
+In Codex:
+
+```bash
+codex plugin marketplace add sendbird/sendbird-plugins
+codex plugin add sendbird-client@sendbird
+codex plugin add sendbird-cli@sendbird
+```
+
+Start a new session, call `$sendbird-cli:sendbird-setup` to sign in and choose your app, and then call `$sendbird-client:setup --product chat` in your project.
+
+See the [Client plugin guide](https://tools.docs.sendbird.com/plugins/client) and the [CLI plugin guide](https://tools.docs.sendbird.com/plugins/cli) for setup details and example requests.
+
+The client plugin runs local shell scripts as hooks. Review [What runs on your machine](https://github.com/sendbird/sendbird-client-plugin#what-runs-on-your-machine) before installing.
 
 ## Code snippets
 
