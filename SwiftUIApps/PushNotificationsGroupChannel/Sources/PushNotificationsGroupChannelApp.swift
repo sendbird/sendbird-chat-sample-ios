@@ -75,8 +75,9 @@ final class PushNotificationState: DisconnectPreparing {
     }
 
     /// Keeps `wantsPush`, so the token is registered again when the next user connects.
-    /// Throws when unregistering fails, so the user stays connected instead of leaving the token registered.
-    func prepareToDisconnect() async throws {
+    /// The user disconnects even if unregistering fails, and the token then stays registered to that user on the server,
+    /// so this device keeps receiving their notifications.
+    func prepareToDisconnect() async {
         guard isRegistered else { return }
         do {
             try await registration.unregister()
@@ -84,7 +85,6 @@ final class PushNotificationState: DisconnectPreparing {
             tokenStatus = "Registers when the user connects"
         } catch {
             tokenStatus = "Unregistration failed: \(error.localizedDescription)"
-            throw error
         }
     }
 }

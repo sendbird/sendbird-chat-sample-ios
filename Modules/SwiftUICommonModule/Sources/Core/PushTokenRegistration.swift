@@ -59,9 +59,10 @@ extension PushTokenRegistration: @preconcurrency ConnectionDelegate {
     }
 }
 
-/// Unregisters the token when the user disconnects in Settings.
+/// Unregisters the token when the user disconnects in Settings. The user disconnects even if unregistering fails,
+/// and the token then stays registered to that user on the server, so this device keeps receiving their notifications.
 extension PushTokenRegistration: DisconnectPreparing {
-    public func prepareToDisconnect() async throws {
-        try await unregister()
+    public func prepareToDisconnect() async {
+        try? await unregister()
     }
 }

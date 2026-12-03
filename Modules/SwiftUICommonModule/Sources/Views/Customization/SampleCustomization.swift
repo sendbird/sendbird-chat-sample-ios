@@ -77,8 +77,8 @@ public protocol GroupChannelCreateParamsConfiguring {
 
 /// Does the work that needs the connection, such as unregistering the push token, when the user disconnects in Settings.
 public protocol DisconnectPreparing: AnyObject {
-    /// If it throws, the user stays connected and sees the error.
-    @MainActor func prepareToDisconnect() async throws
+    /// The user is disconnected when it returns.
+    @MainActor func prepareToDisconnect() async
 }
 
 public extension View {
