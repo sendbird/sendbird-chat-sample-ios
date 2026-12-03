@@ -313,6 +313,7 @@ struct ChannelPushTriggerMenu: View {
 }
 
 // MARK: - Async wrappers
+// Async wrappers of the SDK's completion handler methods, written for this sample. The SDK doesn't have these methods.
 
 @MainActor
 extension SendbirdChat {
