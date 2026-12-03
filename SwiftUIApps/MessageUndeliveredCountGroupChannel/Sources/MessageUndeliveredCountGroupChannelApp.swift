@@ -4,7 +4,7 @@
 //
 //  Show whether your messages reached the devices of the other members with
 //  `GroupChannel.getUndeliveredMemberCount(_:)`: one check mark while some members have not received
-//  a message, two check marks once every member received it.
+//  a message, two check marks once every member received it or read it.
 //
 
 import SwiftUI
@@ -31,9 +31,10 @@ struct DeliveryStatusAccessory: ContentProvider {
     }
 }
 
-/// A member counts as undelivered until the message reaches their device: a connected member's SDK acknowledges it
-/// automatically, and an offline member's app marks it with `SendbirdChat.markAsDelivered(remoteNotificationPayload:)`
-/// when the push notification arrives. The message collection reports delivery updates as channel updates, so the
+/// A member counts as undelivered until their app calls `SendbirdChat.markAsDelivered(remoteNotificationPayload:)` for
+/// the push notification of the message. The SDK sends no other delivery receipt, so a member who reads the message
+/// without receiving its push notification, for example with the app open, stays undelivered. The label therefore
+/// checks the read receipts first. The message collection reports delivery and read updates as channel updates, so the
 /// label reads `model.channel` to redraw on them. Supergroup channels don't track delivery.
 struct DeliveryStatusLabel: View {
     let item: MessageItem
@@ -48,6 +49,12 @@ struct DeliveryStatusLabel: View {
         }
     }
 
+    /// Without read receipts, `getUnreadMemberCount(_:)` returns 0 for every message.
+    private var isReadByEveryone: Bool {
+        let hasReadData = model.channel.getReadStatus(with: true).values.contains { $0.lastSeenAt > 0 }
+        return hasReadData && model.channel.getUnreadMemberCount(item.message) == 0
+    }
+
     /// Without delivery data, for example when the delivery receipt feature is not enabled for the application,
     /// `getUndeliveredMemberCount(_:)` returns 0 for every message.
     private var hasDeliveryData: Bool {
@@ -55,10 +62,11 @@ struct DeliveryStatusLabel: View {
     }
 
     private var isDelivered: Bool {
-        hasDeliveryData && model.channel.getUndeliveredMemberCount(item.message) == 0
+        isReadByEveryone || (hasDeliveryData && model.channel.getUndeliveredMemberCount(item.message) == 0)
     }
 
     private var statusText: String {
+        if isReadByEveryone { return "✓✓ Read" }
         guard hasDeliveryData else { return "✓ Sent, delivery unknown" }
         let undeliveredCount = model.channel.getUndeliveredMemberCount(item.message)
         return undeliveredCount > 0 ? "✓ Sent, \(undeliveredCount) not delivered" : "✓✓ Delivered"
