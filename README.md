@@ -15,12 +15,66 @@ Each sample focuses on one feature. Open the app file of a SwiftUI sample, for e
 [`SwiftUIApps/ReactToMessageGroupChannel/Sources/ReactToMessageGroupChannelApp.swift`](SwiftUIApps/ReactToMessageGroupChannel/Sources/ReactToMessageGroupChannelApp.swift),
 to see the SDK calls of that feature.
 
+## Configure your application
+
+If you use the default sample App ID, skip this section. You don't need access to the sample application's Dashboard.
+
+To use your own application, create or select a test application in the [Sendbird Dashboard](https://dashboard.sendbird.com). Copy its App ID to the file for your sample.
+
+- SwiftUI samples: `sampleApplicationId` in [`SampleEnvironment.swift`](Modules/SwiftUICommonModule/Sources/Core/SampleEnvironment.swift).
+- UIKit samples: `ApplicationId.sample` in [`EnvironmentUseCase.swift`](Modules/CommonModule/Sources/UseCase/EnvironmentUseCase.swift).
+
+Guest login and SDK user list queries are **off by default for new applications**. Enable only what you need for the sample, and only in a **test application**. Never enable these settings in production for a sample.
+
+| Feature | Default | When to enable it |
+| --- | --- | --- |
+| Guest login | Deny login | Select **Read & Write** to sign in with just a user ID and create new users automatically. |
+| SDK user list queries | Off | Turn on **Allow retrieving user list** if the sample lists users when creating a channel or inviting members. |
+
+For guest login, use a new user ID or one that has never been issued an access or session token. Users who have been issued a token still need one to sign in.
+
+### Option 1. Use the Sendbird CLI
+
+Use a verified Sendbird account and [Sendbird CLI](https://tools.docs.sendbird.com/readme/quickstart) 0.7.0 or later. CLI 0.7.0 requires Node.js 22.23.4+ (22.x) or 24.22.1+ (24.x).
+
+```sh
+npm install -g @sendbird/cli@latest
+sendbird login
+sendbird org list
+sendbird app list
+```
+
+Replace `YOUR_ORG_ID` and `YOUR_APP_ID` below with your organization ID and the same test App ID you used in the sample. Check both IDs before running any command. If an AI assistant is helping, it should explain which settings it needs to change and ask for your approval first.
+
+Run only the commands you need. To preview a change, replace `--yes` with `--dry-run`.
+
+```sh
+# Allow sign-in without a token.
+sendbird app auth-policy set --org-id YOUR_ORG_ID --app-id YOUR_APP_ID --guest-user-policy 0 --yes
+
+# Allow the Chat SDK to retrieve the user list.
+sendbird app sdk-acl set --org-id YOUR_ORG_ID --app-id YOUR_APP_ID --allow-user-list-from-sdk true --yes
+```
+
+### Option 2. Use the Sendbird Dashboard
+
+Select the same test application in the [Sendbird Dashboard](https://dashboard.sendbird.com) and go to **Settings > Application > Security**.
+
+- For guest login, select **Read & Write** under **Access token permission** and click **Save**.
+- For SDK user list queries, turn on **Allow retrieving user list** under **Access control list** and click **Save**.
+
+### After testing
+
+Restore the settings you changed. To return to the defaults, select **Deny login** and turn off **Allow retrieving user list**, saving each section separately. Or run the corresponding commands for the same test application.
+
+```sh
+sendbird app auth-policy set --org-id YOUR_ORG_ID --app-id YOUR_APP_ID --guest-user-policy 2 --yes
+sendbird app sdk-acl set --org-id YOUR_ORG_ID --app-id YOUR_APP_ID --allow-user-list-from-sdk false --yes
+```
+
 ## 🔒 Security tip
-When a new Sendbird application is created in the dashboard the default security settings are set permissive to simplify running samples and implementing your first code.
 
-Before launching make sure to review the security tab under ⚙️ Settings -> Security, and set Access token permission to Read Only or Disabled so that unauthenticated users can not login as someone else. And review the Access Control lists. Most apps will want to disable "Allow retrieving user list" as that could expose usage numbers and other information.
-
-The samples connect with a user ID only, which the Read & Write access token permission allows. It isn't secure, and the SDK creates the user if none exists. In production, set the permission to Deny login, and [authenticate users](https://sendbird.com/docs/chat/v4/ios/guides/authentication#2-connect-to-sendbird-server-with-a-user-id-and-an-access-token) with a session token that Sendbird generates.
+In production, disable **Allow retrieving user list** unless your app needs it. Set **Access token permission** to **Deny login** and [authenticate users](https://sendbird.com/docs/chat/v4/ios/guides/authentication#2-connect-to-sendbird-server-with-a-user-id-and-an-access-token) with a session token that Sendbird generates.
 
 ## Requirements
 
@@ -57,12 +111,9 @@ tuist generate
 
 1. Open `Samples.xcworkspace`.
 2. Select the scheme of the feature. The SwiftUI sample of a feature is `<Feature>SwiftUI`, the UIKit sample is `<Feature>`.
-3. Run it on a simulator, and connect with any user ID.
+3. Run it on a simulator, and connect with a new user ID.
 
-The samples use a public sample application. To use your own application, change the application ID in one place:
-
-- SwiftUI samples: `sampleApplicationId` in [`SampleEnvironment.swift`](Modules/SwiftUICommonModule/Sources/Core/SampleEnvironment.swift).
-- UIKit samples: `ApplicationId.sample` in [`EnvironmentUseCase.swift`](Modules/CommonModule/Sources/UseCase/EnvironmentUseCase.swift).
+To use your own App ID, see [Configure your application](#configure-your-application).
 
 To run a sample on a device, change the team ID `RM4A5PXTUX` and the bundle ID prefix `com.sendbird.chat` in [`Project+Templates.swift`](Tuist/ProjectDescriptionHelpers/Project+Templates.swift) to yours, and run `tuist generate` again.
 
