@@ -166,7 +166,7 @@ struct GroupChannelMenu: ViewModifier {
 struct InviteMembersView: View {
     let channel: GroupChannel
     @Environment(\.dismiss) private var dismiss
-    @State private var selectedUsers: [User] = []
+    @State private var selectedUserIds: [String] = []
     @State private var isInviting = false
     @State private var error: (any Error)?
 
@@ -176,7 +176,7 @@ struct InviteMembersView: View {
 
     var body: some View {
         NavigationStack {
-            UserPickerView(selection: $selectedUsers, excludedUserIds: Set(channel.members.map(\.userId)))
+            UserPickerView(selection: $selectedUserIds, excludedUserIds: Set(channel.members.map(\.userId)))
                 .navigationTitle("Invite Members")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -189,14 +189,14 @@ struct InviteMembersView: View {
                                 isInviting = true
                                 defer { isInviting = false }
                                 do {
-                                    try await channel.inviteUsers(selectedUsers)
+                                    try await channel.inviteUserIds(selectedUserIds)
                                     dismiss()
                                 } catch {
                                     self.error = error
                                 }
                             }
                         }
-                        .disabled(selectedUsers.isEmpty || isInviting)
+                        .disabled(selectedUserIds.isEmpty || isInviting)
                     }
                 }
                 .errorAlert($error)

@@ -16,8 +16,8 @@ open class GroupChannelSettingUseCase {
         self.channel = channel
     }
     
-    open func invite(users: [User], completion: @escaping (Result<Void, SBError>) -> Void) {
-        channel.inviteUsers(users) { error in
+    open func invite(users: [SampleUser], completion: @escaping (Result<Void, SBError>) -> Void) {
+        channel.inviteUserIds(users.map(\.userId)) { error in
             if let error = error {
                 completion(.failure(error))
                 return

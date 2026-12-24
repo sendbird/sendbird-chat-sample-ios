@@ -7,13 +7,14 @@
 //
 
 import Foundation
+import CommonModule
 import SendbirdChatSDK
 
 class CreateGroupChannelWithTypeUseCase {
     
-    private let users: [User]
+    private let users: [SampleUser]
     
-    init(users: [User]) {
+    init(users: [SampleUser]) {
         self.users = users
     }
     
@@ -21,7 +22,7 @@ class CreateGroupChannelWithTypeUseCase {
         let params = GroupChannelCreateParams()
         
         params.coverImage = imageData
-        params.addUsers(users)
+        params.addUserIds(users.map(\.userId))
         params.name = channelName
         
         switch channelType {

@@ -21,8 +21,6 @@ class iOSTrueUseCase: NSObject {
     
     private let channel: GroupChannel?
     
-    private var userListQuery: ApplicationUserListQuery?
-    
     /// The SDK clears the current user on disconnect.
     private let currentUserId: String?
     
@@ -39,33 +37,10 @@ class iOSTrueUseCase: NSObject {
         SendbirdChat.removeConnectionDelegate(forIdentifier: delegateIdentifier)
     }
         
-    /// The application user list needs
-    /// "Allow retrieving user list" in the Sendbird Dashboard. When the request fails, for example without
-    /// a network connection, this device's connection state answers instead.
+    /// Reads this device's connection state. The delegate methods below report the changes.
     func checkUserConnectionStatus() {
-        guard let currentUserId else {
-            delegate?.userConnection(self, didUpdateUserStatus: false)
-            return
-        }
-        userListQuery = createApplicationUserListQuery(userId: currentUserId)
-        
-        guard let userListQuery = userListQuery, userListQuery.hasNext else { return }
-        
-        userListQuery.loadNextPage { [weak self] users, error in
-            guard let self = self else { return }
-            guard error == nil, let user = users?.first else {
-                self.delegate?.userConnection(self, didUpdateUserStatus: SendbirdChat.getConnectState() == .open)
-                return
-            }
-            
-            self.delegate?.userConnection(self, didUpdateUserStatus: user.connectionStatus == .online)
-        }
-    }
-        
-    private func createApplicationUserListQuery(userId: String) -> ApplicationUserListQuery {
-        SendbirdChat.createApplicationUserListQuery {
-            $0.userIdsFilter = [userId]
-        }
+        let isOnline = currentUserId != nil && SendbirdChat.getConnectState() == .open
+        delegate?.userConnection(self, didUpdateUserStatus: isOnline)
     }
 }
 

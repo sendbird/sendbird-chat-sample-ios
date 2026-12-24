@@ -7,13 +7,14 @@
 //
 
 import Foundation
+import CommonModule
 import SendbirdChatSDK
 
 final class CreateWithCategoryGroupChannelUseCase {
     
-    private let users: [User]
+    private let users: [SampleUser]
     
-    init(users: [User]) {
+    init(users: [SampleUser]) {
         self.users = users
     }
     
@@ -24,7 +25,7 @@ final class CreateWithCategoryGroupChannelUseCase {
         params.customType = customTypes[random]
         
         params.coverImage = imageData
-        params.addUsers(users)
+        params.addUserIds(users.map(\.userId))
         params.name = channelName
         
         if let operatorUserId = SendbirdChat.getCurrentUser()?.userId {

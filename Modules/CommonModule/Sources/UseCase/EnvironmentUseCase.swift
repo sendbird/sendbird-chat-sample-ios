@@ -10,6 +10,16 @@ import SendbirdChatSDK
 
 public class EnvironmentUseCase {
     
+    /// The test users that the samples offer when you create a channel or invite members.
+    /// Replace them with the user IDs of test users in your own application. Never put an access token here.
+    ///
+    /// The samples do not request the application's user list, so **Allow retrieving user list** can stay off
+    /// in the Sendbird Dashboard. In production, get the users that a user can chat with from your own server.
+    public static let sampleUsers: [SampleUser] = [
+        SampleUser(userId: "sample-alice"),
+        SampleUser(userId: "sample-bob"),
+    ]
+    
     public enum ApplicationId {
         case sample
         case custom(String)

@@ -34,15 +34,29 @@ public final class ChatSession {
 
     private static let lastUserIdKey = "sendbird_swiftui_last_user_id"
 
+    /// Whether the last sign-in used an access token. The sample does not store the token, so that user
+    /// enters it again after the app restarts.
+    private var lastSignInUsedAccessToken: Bool {
+        get { UserDefaults.standard.bool(forKey: Self.lastSignInUsedAccessTokenKey) }
+        set { UserDefaults.standard.set(newValue, forKey: Self.lastSignInUsedAccessTokenKey) }
+    }
+
+    private static let lastSignInUsedAccessTokenKey = "sendbird_swiftui_last_sign_in_used_access_token"
+
+    public var canReconnect: Bool { lastUserId != nil && lastSignInUsedAccessToken == false }
+
     /// The error of the last reconnection on launch, which the login screen shows.
     public var reconnectError: (any Error)?
 
     public init() { }
 
-    public func connect(userId: String, nickname: String? = nil) async throws {
+    /// - Parameter accessToken: The user's access token. A new Sendbird application requires it. The sample passes it
+    ///   to the SDK and does not store it. In production, get the token from your own server, which issues it with
+    ///   the Platform API, and get a new one when it expires. Never put a Platform API token in the app.
+    public func connect(userId: String, accessToken: String? = nil, nickname: String? = nil) async throws {
         state = .connecting
         do {
-            let user = try await SendbirdChat.connect(userId: userId)
+            let user = try await SendbirdChat.connect(userId: userId, authToken: accessToken)
             if let nickname, nickname.isEmpty == false, nickname != user.nickname {
                 let params = UserUpdateParams()
                 params.nickname = nickname
@@ -55,6 +69,7 @@ public final class ChatSession {
             }
             currentUser = SendbirdChat.getCurrentUser() ?? user
             lastUserId = userId
+            lastSignInUsedAccessToken = accessToken != nil
             state = .connected
         } catch {
             state = .disconnected
@@ -63,7 +78,7 @@ public final class ChatSession {
     }
 
     public func reconnectIfPossible() async {
-        guard state == .disconnected, let lastUserId else { return }
+        guard state == .disconnected, canReconnect, let lastUserId else { return }
         do {
             try await connect(userId: lastUserId)
         } catch {

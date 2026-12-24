@@ -10,9 +10,9 @@ import SendbirdChatSDK
 
 open class CreateGroupChannelUseCase {
     
-    private let users: [User]
+    private let users: [SampleUser]
     
-    public init(users: [User]) {
+    public init(users: [SampleUser]) {
         self.users = users
     }
     
@@ -20,7 +20,7 @@ open class CreateGroupChannelUseCase {
         let params = GroupChannelCreateParams()
         
         params.coverImage = imageData
-        params.addUsers(users)
+        params.addUserIds(users.map(\.userId))
         params.name = channelName
         
         if let operatorUserId = SendbirdChat.getCurrentUser()?.userId {

@@ -66,7 +66,7 @@ public class SelectableUserTableViewCell: UITableViewCell {
         ])
     }
     
-    public func configure(with user: User, isSelected: Bool) {
+    public func configure(with user: any UserProfileDisplayable, isSelected: Bool) {
         nicknameLabel.text = user.nickname
         profileImageView.setProfileImageView(for: user)
         selectedUser = isSelected

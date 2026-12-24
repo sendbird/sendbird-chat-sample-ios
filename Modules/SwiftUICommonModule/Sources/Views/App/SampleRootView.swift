@@ -22,7 +22,7 @@ public struct SampleRootView<Content: View>: View {
         Group {
             if session.state == .connected {
                 content()
-            } else if didTryReconnect == false, session.lastUserId != nil {
+            } else if didTryReconnect == false, session.canReconnect {
                 ProgressView("Connecting…")
             } else {
                 LoginView(title: title)
@@ -36,11 +36,12 @@ public struct SampleRootView<Content: View>: View {
     }
 }
 
-/// The sample application allows users to connect without a token.
+/// The shared sample application allows users to connect without a token. Your own application requires one by default.
 struct LoginView: View {
     let title: String
     @Environment(ChatSession.self) private var session
     @State private var userId = ""
+    @State private var accessToken = ""
     @State private var nickname = ""
     @State private var error: (any Error)?
 
@@ -55,9 +56,13 @@ struct LoginView: View {
                     TextField("User ID", text: $userId)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                    SecureField("Access token", text: $accessToken)
+                        .textContentType(.oneTimeCode) // Keeps iOS from offering to save the token as a password.
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
                     TextField("Nickname (optional)", text: $nickname)
                 } footer: {
-                    Text("The sample application creates the user when the user ID is new.")
+                    Text("Enter the access token of a test user in your application. Leave it empty for the shared sample application.")
                 }
 
                 Section {
@@ -88,8 +93,14 @@ struct LoginView: View {
     }
 
     private func connect() async {
+        let token = accessToken.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
-            try await session.connect(userId: userId.trimmingCharacters(in: .whitespaces), nickname: nickname)
+            try await session.connect(
+                userId: userId.trimmingCharacters(in: .whitespaces),
+                accessToken: token.isEmpty ? nil : token,
+                nickname: nickname
+            )
+            accessToken = ""
         } catch {
             self.error = error
         }

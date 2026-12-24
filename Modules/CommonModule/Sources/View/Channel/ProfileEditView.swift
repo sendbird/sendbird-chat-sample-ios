@@ -108,7 +108,7 @@ public class ProfileEditView: UIView {
         profileImageView.setUsers([])
     }
     
-    public func setUsers(_ newUsers: [User]) {
+    public func setUsers(_ newUsers: [any UserProfileDisplayable]) {
         profileImageView.setUsers(newUsers)
     }
     
