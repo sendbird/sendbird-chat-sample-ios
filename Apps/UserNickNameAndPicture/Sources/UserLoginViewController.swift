@@ -30,7 +30,31 @@ public final class UserLoginViewController: UIViewController {
         userIdTextField.textColor = .label
         userIdTextField.tintColor = .systemPurple
         userIdTextField.borderStyle = .roundedRect
+        userIdTextField.autocapitalizationType = .none
+        userIdTextField.autocorrectionType = .no
         return userIdTextField
+    }()
+    
+    private lazy var accessTokenLabel: UILabel = {
+        let accessTokenLabel: UILabel = UILabel()
+        accessTokenLabel.text = "ACCESS TOKEN"
+        accessTokenLabel.font = .boldSystemFont(ofSize: 13)
+        accessTokenLabel.textColor = .secondaryLabel
+        return accessTokenLabel
+    }()
+    
+    private lazy var accessTokenTextField: UITextField = {
+        let accessTokenTextField = UITextField()
+        accessTokenTextField.placeholder = "ACCESS TOKEN"
+        accessTokenTextField.font = .systemFont(ofSize: 24)
+        accessTokenTextField.textColor = .label
+        accessTokenTextField.tintColor = .systemPurple
+        accessTokenTextField.borderStyle = .roundedRect
+        accessTokenTextField.isSecureTextEntry = true
+        accessTokenTextField.textContentType = .oneTimeCode // Keeps iOS from offering to save the token as a password.
+        accessTokenTextField.autocapitalizationType = .none
+        accessTokenTextField.autocorrectionType = .no
+        return accessTokenTextField
     }()
     
     private lazy var connectButton: UIButton = {
@@ -76,10 +100,26 @@ public final class UserLoginViewController: UIViewController {
             userIdTextField.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -20)
         ])
         
+        view.addSubview(accessTokenLabel)
+        accessTokenLabel.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            accessTokenLabel.topAnchor.constraint(equalTo: userIdTextField.bottomAnchor, constant: 20),
+            accessTokenLabel.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 20),
+            accessTokenLabel.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -20)
+        ])
+        
+        view.addSubview(accessTokenTextField)
+        accessTokenTextField.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            accessTokenTextField.topAnchor.constraint(equalTo: accessTokenLabel.bottomAnchor, constant: 5),
+            accessTokenTextField.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 20),
+            accessTokenTextField.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -20)
+        ])
+        
         view.addSubview(connectButton)
         connectButton.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            connectButton.topAnchor.constraint(equalTo: userIdTextField.bottomAnchor, constant: 30),
+            connectButton.topAnchor.constraint(equalTo: accessTokenTextField.bottomAnchor, constant: 30),
             connectButton.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 20),
             connectButton.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -20),
             connectButton.heightAnchor.constraint(equalToConstant: 50)
@@ -107,13 +147,17 @@ public final class UserLoginViewController: UIViewController {
             return
         }
         
+        let input = (accessTokenTextField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let accessToken: String? = input.isEmpty ? nil : input
+        
         updateUIForConnecting()
         
-        UserConnectionUseCase.shared.login(userId: userId) { [weak self] result in
+        UserConnectionUseCase.shared.login(userId: userId, accessToken: accessToken) { [weak self] result in
             self?.updateUIForDefault()
             
             switch result {
             case .success(let user):
+                self?.accessTokenTextField.text = nil
                 if user.nickname.isEmpty {
                     self?.presentEditViewController(user: user)
                 } else {
@@ -141,12 +185,14 @@ public final class UserLoginViewController: UIViewController {
     
     private func updateUIForDefault() {
         userIdTextField.isEnabled = true
+        accessTokenTextField.isEnabled = true
         connectButton.isEnabled = true
         connectButton.setTitle("Connect", for: .normal)
     }
 
     private func updateUIForConnecting() {
         userIdTextField.isEnabled = false
+        accessTokenTextField.isEnabled = false
         connectButton.isEnabled = false
         connectButton.setTitle("Connecting...", for: .normal)
     }

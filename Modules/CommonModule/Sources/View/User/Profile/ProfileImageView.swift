@@ -11,7 +11,7 @@ import Kingfisher
 
 public class ProfileImageView: UIView {
     
-    public var users: [User] = [] {
+    public var users: [any UserProfileDisplayable] = [] {
         didSet {
             let maxLength = min(4, users.count)
             users = Array(users.prefix(maxLength))
@@ -79,7 +79,7 @@ public class ProfileImageView: UIView {
         setupImageStack()
     }
     
-    public func setUsers(_ newUsers: [User]) {
+    public func setUsers(_ newUsers: [any UserProfileDisplayable]) {
         self.users = newUsers
     }
     
@@ -166,12 +166,12 @@ public class ProfileImageView: UIView {
 
 extension UIImageView {
     
-    public convenience init(with user: User) {
+    public convenience init(with user: any UserProfileDisplayable) {
         self.init()
         setProfileImageView(for: user)
     }
     
-    public func setProfileImageView(for user: User) {
+    public func setProfileImageView(for user: any UserProfileDisplayable) {
         if let url = URL(string: transformUserProfileImage(user: user)){
             kf.setImage(with: url, placeholder: defaultUserProfileImage(user: user))
         } else {
@@ -179,7 +179,7 @@ extension UIImageView {
         }
     }
     
-    private func transformUserProfileImage(user: User) -> String {
+    private func transformUserProfileImage(user: any UserProfileDisplayable) -> String {
         if let profileUrl = user.profileURL {
             if profileUrl.hasPrefix("https://sendbird.com/main/img/profiles") {
                 return ""
@@ -192,7 +192,7 @@ extension UIImageView {
         return ""
     }
     
-    private func defaultUserProfileImage(user: User) -> UIImage? {
+    private func defaultUserProfileImage(user: any UserProfileDisplayable) -> UIImage? {
         if let image = UIImage.named("img_default_profile_image_\(user.nickname.count % 4)") {
             return image
         }

@@ -123,13 +123,13 @@ struct CreateGroupChannelView: View {
     @Environment(\.groupChannelCreateParamsConfiguration) private var paramsConfiguration
     @Environment(GroupChannelNavigation.self) private var navigation: GroupChannelNavigation?
     @State private var name = ""
-    @State private var selectedUsers: [User] = []
+    @State private var selectedUserIds: [String] = []
     @State private var isCreating = false
     @State private var error: (any Error)?
 
     var body: some View {
         NavigationStack {
-            UserPickerView(selection: $selectedUsers) {
+            UserPickerView(selection: $selectedUserIds) {
                 Section("Channel Name") {
                     TextField("Name (optional)", text: $name)
                 }
@@ -154,7 +154,7 @@ struct CreateGroupChannelView: View {
         defer { isCreating = false }
         let params = GroupChannelCreateParams()
         params.name = name.isEmpty ? nil : name
-        params.addUsers(selectedUsers)
+        params.addUserIds(selectedUserIds)
         params.operatorUserIds = [SendbirdChat.getCurrentUser()?.userId].compactMap { $0 }
         paramsConfiguration?.configure(params)
         do {
@@ -167,14 +167,13 @@ struct CreateGroupChannelView: View {
     }
 }
 
+/// Shows the test users in `SampleEnvironment.sampleUserIds`, without the current user.
 struct UserPickerView<Header: View>: View {
-    @Binding var selection: [User]
+    @Binding var selection: [String]
     let excludedUserIds: Set<String>
     let header: Header
-    @State private var users = PagedListModel<User> { .applicationUsers() }
-    @State private var searchText = ""
 
-    init(selection: Binding<[User]>, excludedUserIds: Set<String> = [], @ViewBuilder header: () -> Header = { EmptyView() }) {
+    init(selection: Binding<[String]>, excludedUserIds: Set<String> = [], @ViewBuilder header: () -> Header = { EmptyView() }) {
         _selection = selection
         self.excludedUserIds = excludedUserIds
         self.header = header()
@@ -183,53 +182,39 @@ struct UserPickerView<Header: View>: View {
     var body: some View {
         List {
             header
-            Section("Users") {
-                TextField("Search by nickname", text: $searchText)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                ForEach(visibleUsers, id: \.userId) { user in
+            Section {
+                ForEach(visibleUserIds, id: \.self) { userId in
                     Button {
-                        toggle(user)
+                        toggle(userId)
                     } label: {
                         HStack {
-                            AvatarView(user: user, size: 32)
-                            Text(user.displayName).foregroundStyle(Color.primary)
+                            AvatarView(url: nil, name: userId, size: 32)
+                            Text(userId).foregroundStyle(Color.primary)
                             Spacer()
-                            if isSelected(user) {
+                            if selection.contains(userId) {
                                 Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor)
                             }
                         }
                     }
                 }
-                // The first page comes from `.task(id: searchText)`.
-                if users.hasNext, users.items.isEmpty == false {
-                    NextPageRow(id: users.items.count, hasFailed: users.hasFailedNextPage, load: users.loadNextPage)
-                }
+            } header: {
+                Text("Users")
+            } footer: {
+                Text("The test users in SampleEnvironment.swift.")
             }
         }
-        .task(id: searchText) {
-            if searchText.isEmpty == false { try? await Task.sleep(for: .milliseconds(300)) }
-            guard Task.isCancelled == false else { return }
-            let prefix = searchText
-            await users.reload { .applicationUsers(nicknamePrefix: prefix) }
-        }
-        .errorAlert($users.error)
     }
 
-    private var visibleUsers: [User] {
+    private var visibleUserIds: [String] {
         let currentUserId = SendbirdChat.getCurrentUser()?.userId
-        return users.items.filter { $0.userId != currentUserId && excludedUserIds.contains($0.userId) == false }
+        return SampleEnvironment.sampleUserIds.filter { $0 != currentUserId && excludedUserIds.contains($0) == false }
     }
 
-    private func isSelected(_ user: User) -> Bool {
-        selection.contains { $0.userId == user.userId }
-    }
-
-    private func toggle(_ user: User) {
-        if isSelected(user) {
-            selection.removeAll { $0.userId == user.userId }
+    private func toggle(_ userId: String) {
+        if selection.contains(userId) {
+            selection.removeAll { $0 == userId }
         } else {
-            selection.append(user)
+            selection.append(userId)
         }
     }
 }

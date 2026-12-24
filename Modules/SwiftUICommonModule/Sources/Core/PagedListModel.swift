@@ -97,14 +97,6 @@ public struct PageSource<Item> {
 @MainActor
 public extension PageSource where Item == User {
 
-    static func applicationUsers(nicknamePrefix: String = "", limit: UInt = 20) -> PageSource<User> {
-        let query = SendbirdChat.createApplicationUserListQuery {
-            $0.limit = limit
-            if nicknamePrefix.isEmpty == false { $0.nicknameStartsWithFilter = nicknamePrefix }
-        }
-        return PageSource(hasNext: { query.hasNext }, loadNext: { try await query.loadNextPage() })
-    }
-
     static func participants(of channel: OpenChannel) -> PageSource<User> {
         let query = channel.createParticipantListQuery()
         return PageSource(hasNext: { query?.hasNext ?? false }, loadNext: { try await query?.loadNextPage() ?? [] })

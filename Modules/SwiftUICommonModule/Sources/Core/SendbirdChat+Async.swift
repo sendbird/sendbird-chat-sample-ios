@@ -137,9 +137,9 @@ public extension GroupChannel {
         }
     }
 
-    internal func inviteUsers(_ users: [User]) async throws {
+    internal func inviteUserIds(_ userIds: [String]) async throws {
         try await withSendbirdCompletion { completion in
-            inviteUsers(users, completionHandler: completion)
+            inviteUserIds(userIds, completionHandler: completion)
         }
     }
 
@@ -209,13 +209,6 @@ public extension OpenChannel {
 }
 
 // MARK: - Queries
-
-@MainActor
-public extension ApplicationUserListQuery {
-    func loadNextPage() async throws -> [User] {
-        try await withSendbirdResult { completion in loadNextPage(completionHandler: completion) }
-    }
-}
 
 @MainActor
 public extension MemberListQuery {

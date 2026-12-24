@@ -27,9 +27,13 @@ public class UserConnectionUseCase {
         
     private init() { }
     
+    /// - Parameter accessToken: The user's access token. A new Sendbird application requires it. The sample passes it
+    ///   to the SDK and does not store it. In production, get the token from your own server, which issues it with
+    ///   the Platform API, and get a new one when it expires. Never put a Platform API token in the app.
     public func login(userId: String,
+                      accessToken: String?,
                       completion: @escaping (Result<User, SBError>) -> Void) {
-        SendbirdChat.connect(userId: userId) { [weak self] user, error in
+        SendbirdChat.connect(userId: userId, authToken: accessToken) { [weak self] user, error in
             if let error = error {
                 completion(.failure(error))
                 return
@@ -39,7 +43,7 @@ public class UserConnectionUseCase {
             
             self?.registerPushTokenIfNeeded()
             self?.updatePreferredLanguages()
-            self?.storeUserInfo(user)
+            self?.storeUserInfo(user, usedAccessToken: accessToken != nil)
             completion(.success(user))
         }
     }
@@ -88,9 +92,10 @@ public class UserConnectionUseCase {
         })
     }
     
-    private func storeUserInfo(_ user: User) {
+    /// A user who logged in with an access token enters it again after the app restarts, because the sample does not store it.
+    private func storeUserInfo(_ user: User, usedAccessToken: Bool) {
         userId = user.userId
-        isAutoLogin = true
+        isAutoLogin = usedAccessToken == false
     }
             
 }

@@ -9,24 +9,22 @@ import Foundation
 import SendbirdChatSDK
 
 public protocol GroupChannelUserSelectionUseCaseDelegate: AnyObject {
-    func userSelectionUseCase(_ userSelectionUseCase: GroupChannelUserSelectionUseCase, didReceiveError error: SBError)
-    func userSelectionUseCase(_ userSelectionUseCase: GroupChannelUserSelectionUseCase, didUpdateUsers users: [User])
-    func userSelectionUseCase(_ userSelectionUseCase: GroupChannelUserSelectionUseCase, didUpdateSelectedUsers selectedUsers: [User])
+    func userSelectionUseCase(_ userSelectionUseCase: GroupChannelUserSelectionUseCase, didUpdateUsers users: [SampleUser])
+    func userSelectionUseCase(_ userSelectionUseCase: GroupChannelUserSelectionUseCase, didUpdateSelectedUsers selectedUsers: [SampleUser])
 }
 
 // MARK: - UserSelectionUseCase
 
+/// Offers the test users in `EnvironmentUseCase.sampleUsers`, without the current user and the channel's members.
 open class GroupChannelUserSelectionUseCase {
     
     public weak var delegate: GroupChannelUserSelectionUseCaseDelegate?
     
-    public private(set) var users: [User] = []
+    public private(set) var users: [SampleUser] = []
     
-    public private(set) var selectedUsers: Set<User> = []
+    public private(set) var selectedUsers: Set<SampleUser> = []
     
     private let channel: GroupChannel?
-    
-    private var userListQuery: ApplicationUserListQuery?
 
     /// Call `reloadUsers()` after changing it.
     public var nicknamePrefix: String = ""
@@ -36,56 +34,11 @@ open class GroupChannelUserSelectionUseCase {
     }
         
     open func reloadUsers() {
-        let query = createApplicationUserListQuery()
-        userListQuery = query
-
-        query.loadNextPage { [weak self] users, error in
-            guard let self = self, query === self.userListQuery else { return }
-
-            if let error = error {
-                self.delegate?.userSelectionUseCase(self, didReceiveError: error)
-                return
+        users = filterUsers(EnvironmentUseCase.sampleUsers)
+        delegate?.userSelectionUseCase(self, didUpdateUsers: users)
             }
             
-            guard let users = users else { return }
-            
-            self.users = self.filterUsers(users)
-            self.delegate?.userSelectionUseCase(self, didUpdateUsers: self.users)
-        }
-    }
-    
-    open func loadNextPage() {
-        guard let userListQuery = userListQuery,
-              userListQuery.hasNext,
-              userListQuery.isLoading == false else { return }
-
-        userListQuery.loadNextPage { [weak self] users, error in
-            guard let self = self, userListQuery === self.userListQuery else { return }
-
-            if let error = error {
-                self.delegate?.userSelectionUseCase(self, didReceiveError: error)
-                return
-            }
-            
-            guard let users = users else { return }
-            
-            self.users.append(contentsOf: self.filterUsers(users))
-            self.delegate?.userSelectionUseCase(self, didUpdateUsers: self.users)
-        }
-    }
-    
-    open func createApplicationUserListQuery() -> ApplicationUserListQuery {
-        let nicknamePrefix = nicknamePrefix
-        let query = SendbirdChat.createApplicationUserListQuery {
-            $0.limit = 20
-            if nicknamePrefix.isEmpty == false {
-                $0.nicknameStartsWithFilter = nicknamePrefix
-            }
-        }
-        return query
-    }
-    
-    public func toggleSelectUser(_ user: User) {
+    public func toggleSelectUser(_ user: SampleUser) {
         if isSelectedUser(user) {
             selectedUsers.remove(user)
         } else {
@@ -95,16 +48,17 @@ open class GroupChannelUserSelectionUseCase {
         delegate?.userSelectionUseCase(self, didUpdateSelectedUsers: Array(selectedUsers))
     }
     
-    public func isSelectedUser(_ user: User) -> Bool {
+    public func isSelectedUser(_ user: SampleUser) -> Bool {
         selectedUsers.contains(user)
     }
     
-    private func filterUsers(_ users: [User]) -> [User] {
+    private func filterUsers(_ users: [SampleUser]) -> [SampleUser] {
         let currentUser = SendbirdChat.getCurrentUser()
 
         return users.filter {
             $0.userId != currentUser?.userId
             && hasMember(ofUserId: $0.userId) == false
+            && (nicknamePrefix.isEmpty || $0.nickname.lowercased().hasPrefix(nicknamePrefix.lowercased()))
         }
     }
     

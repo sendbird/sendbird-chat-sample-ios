@@ -10,7 +10,7 @@ import SendbirdChatSDK
 
 public class UserSelectionViewController: UIViewController {
     
-    public typealias DidSelectUserHandler = (UserSelectionViewController, [User]) -> Void
+    public typealias DidSelectUserHandler = (UserSelectionViewController, [SampleUser]) -> Void
     
     private let channel: GroupChannel?
     
@@ -141,12 +141,6 @@ extension UserSelectionViewController: UITableViewDataSource {
 
 extension UserSelectionViewController: UITableViewDelegate {
     
-    public func tableView(_ tableView: UITableView, willDisplay cell: UITableViewCell, forRowAt indexPath: IndexPath) {
-        guard useCase.users.count > 0 && indexPath.row == useCase.users.count - 1 else { return }
-        
-        useCase.loadNextPage()
-    }
-    
     public func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         let user = useCase.users[indexPath.row]
 
@@ -161,15 +155,11 @@ extension UserSelectionViewController: UITableViewDelegate {
 
 extension UserSelectionViewController: GroupChannelUserSelectionUseCaseDelegate {
 
-    public func userSelectionUseCase(_ userSelectionUseCase: GroupChannelUserSelectionUseCase, didReceiveError error: SBError) {
-        presentAlert(error: error)
-    }
-    
-    public func userSelectionUseCase(_ userSelectionUseCase: GroupChannelUserSelectionUseCase, didUpdateUsers users: [User]) {
+    public func userSelectionUseCase(_ userSelectionUseCase: GroupChannelUserSelectionUseCase, didUpdateUsers users: [SampleUser]) {
         tableView.reloadData()
     }
     
-    public func userSelectionUseCase(_ userSelectionUseCase: GroupChannelUserSelectionUseCase, didUpdateSelectedUsers users: [User]) {
+    public func userSelectionUseCase(_ userSelectionUseCase: GroupChannelUserSelectionUseCase, didUpdateSelectedUsers users: [SampleUser]) {
         updateOkButton()
     }
 
