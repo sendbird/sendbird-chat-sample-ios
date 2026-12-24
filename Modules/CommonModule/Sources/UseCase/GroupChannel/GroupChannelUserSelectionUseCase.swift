@@ -36,8 +36,8 @@ open class GroupChannelUserSelectionUseCase {
     open func reloadUsers() {
         users = filterUsers(EnvironmentUseCase.sampleUsers)
         delegate?.userSelectionUseCase(self, didUpdateUsers: users)
-            }
-            
+    }
+    
     public func toggleSelectUser(_ user: SampleUser) {
         if isSelectedUser(user) {
             selectedUsers.remove(user)
